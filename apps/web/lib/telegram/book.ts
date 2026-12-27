@@ -48,7 +48,7 @@ export function bookCard(strategies: FollowedStrategy[], { quotes, levels, now, 
     const blocks: Block[] = [
       ...(warning ? [{ kind: "lead" as const, text: seen, marked: phase === "overdue" }, { kind: "text" as const, lines: [warning] }] : after ? [{ kind: "lead" as const, text: after, marked: true }] : []),
       ...(!counts && facts.length ? [{ kind: "facts" as const, facts }] : []),
-      ...(counts && phase === "ended" ? [] : [{ kind: "sheet" as const, heads: ["", ...(counts ? ["비중", "가격", "수량", "금액"] : ["비중", "편입일", "편입가", "현재가", "수익률"])], rows: [...shown, ...(left > 0 ? [{ group: `외 ${left}종목` }] : [])] }]),
+      ...(counts && phase === "ended" ? [] : [{ kind: "sheet" as const, heads: ["", ...(counts ? ["비중", "가격", "수량", "금액"] : ["비중", "편입일", "편입가", "현재가", "원화 수익률"])], rows: [...shown, ...(left > 0 ? [{ group: `외 ${left}종목` }] : [])] }]),
       ...(counts && phase !== "ended" ? [{ kind: "pairs" as const, pairs: [{ label: "합계", text: won(spent) }, { label: "남는 현금", text: won(capital - spent) }] }] : []),
       ...(single && phase !== "ended" ? [{ kind: "pairs" as const, wide: true, pairs: [...(slipped.length ? [{ label: `${TOP3.stays}위 밖`, text: slipped.join(", ") }] : []), ...(next.length ? [{ label: "다음 순위", text: next.join(", ") }] : []), ...(small.length ? [{ label: "거래량 적음", text: small.join(", ") }] : [])] }] : []),
     ]

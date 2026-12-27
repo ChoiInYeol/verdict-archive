@@ -32,7 +32,7 @@ export function tradesCard(s: FollowedStrategy, traded: Traded, page: number, qu
     caption: [`${title}, 1Y`, ...(sold.scored ? [`WIN ${winsOf(sold).rate}, AVG ${pct(sold.avg_return_pct)}`] : [])],
     blocks: [
       ...(sold.scored ? [{ kind: "facts" as const, facts: [{ label: "편출", text: `${num(sold.scored)}종목` }, { label: "승률", text: winsOf(sold).rate }, { label: "평균 수익률", ...change(sold.avg_return_pct) }, { label: `${indexName(s.index)} 평균`, ...beside(sold.avg_index_pct) }] }] : []),
-      { kind: "sheet", heads: ["", "편입일", "편입가", "편출일", "편출/현재가", "수익률"], rows: rows.map((p) => ({ cells: [{ text: nameOf(p) }, { text: p.entry_date ? shortDay(p.entry_date) : "–" }, { text: priceText(p.price, p.market) }, { text: p.exit_date ? shortDay(p.exit_date) : "보유 중" }, { text: priceText(p.last, p.market) }, change(p.return_pct)] })) },
+      { kind: "sheet", heads: ["", "편입일", "편입가", "편출일", "편출/현재가", "원화 수익률"], rows: rows.map((p) => ({ cells: [{ text: nameOf(p) }, { text: p.entry_date ? shortDay(p.entry_date) : "–" }, { text: priceText(p.price, p.market) }, { text: p.exit_date ? shortDay(p.exit_date) : "보유 중" }, { text: priceText(p.last, p.market) }, change(p.return_pct)] })) },
     ],
   }
 }

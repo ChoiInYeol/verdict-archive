@@ -142,7 +142,7 @@ function followedOf({ share }: SharePage, { capital, strategies, trades, levels,
       rows.push({ cells: [{ text: s.short }, { text: p.entry_date ? shortDay(p.entry_date) : "–" }, { text: priceText(p.price, p.market) }, { text: p.exit_date ? shortDay(p.exit_date) : "보유 중" }, { text: priceText(p.last, p.market) }, change(p.return_pct)] })
     }
   }
-  return { blocks: [...blocks, ...(rows.length ? [{ kind: "sheet" as const, heads: ["", "편입일", "편입가", "편출일", "편출/현재가", "수익률"], rows: rows.slice(0, MOST_TRADES) }] : [])], pairs, flags, say }
+  return { blocks: [...blocks, ...(rows.length ? [{ kind: "sheet" as const, heads: ["", "편입일", "편입가", "편출일", "편출/현재가", "원화 수익률"], rows: rows.slice(0, MOST_TRADES) }] : [])], pairs, flags, say }
 }
 
 function reportsBlock({ share, reports }: SharePage): Block[] {
