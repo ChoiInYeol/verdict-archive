@@ -119,7 +119,7 @@ test("a choice changes the picture in its place, and a way on brings a new one",
 
 test("an amount asks for counts, and one that cannot be read is asked for again", async () => {
   const words = (await ask("3000만 텍스트")).sent[0]!.text
-  assert.ok(words.includes("₩30,000,000") && words.includes("QTY"), words)
+  assert.ok(words.includes("₩30,000,000") && words.includes("수량"), words)
   for (const text of ["/top3 5만", "/dual 2000억", "/buy 많이", "/asset 많이"]) {
     const { sent } = await ask(text)
     assert.ok(sent.length === 1 && sent[0]!.method === "sendMessage" && sent[0]!.text.startsWith("₩?") && sent[0]!.text.endsWith(`${text.split(" ")[0]} 3000만`), `${text}: ${sent[0]!.text}`)
@@ -131,7 +131,7 @@ test("the portfolio stands at the latest price, or at the published close where 
   assert.ok(strategies.top3!.items.every((i) => one.buttons.some((b) => b.callback_data === `/stock ${i.ticker}`)))
   assert.ok((await ask("/portfolio 텍스트")).sent[0]!.text.includes("$999.00"))
   const silent = (await ask("/portfolio 텍스트", { priced: false })).sent[0]!.text
-  assert.ok(silent.includes(`${strategies.top3!.as_of.slice(5).replace("-", ".")} CLOSE`) && !silent.includes("$999.00"), silent)
+  assert.ok(silent.includes(`${strategies.top3!.as_of.slice(5).replace("-", ".")} 종가`) && !silent.includes("$999.00"), silent)
 })
 
 test("rankings stand without the source of prices too, by the published order", async () => {
@@ -153,7 +153,7 @@ test("what is asked for unclearly comes back as buttons, and what nobody knows b
   assert.ok(["KOSPI", "S&P 500", "NASDAQ 100"].every((name) => names(which.buttons).includes(name)) && names(several.buttons).includes("삼성전자"))
   for (const { text, callback_data } of [...which.buttons, ...several.buttons]) {
     const [found] = (await ask(`${callback_data} 텍스트`, { pressed: true })).sent
-    assert.ok(Buffer.byteLength(callback_data!) <= 64 && found!.text.startsWith(text), `${callback_data}: ${found!.text.slice(0, 80)}`)
+    assert.ok(Buffer.byteLength(callback_data!) <= 64 && found!.text.startsWith({ KOSPI: "코스피", "NASDAQ 100": "나스닥 100" }[text] ?? text), `${callback_data}: ${found!.text.slice(0, 80)}`)
   }
   assert.match((await ask("/stock ZZZZ")).sent[0]!.text, /^ZZZZ \$999\.00/)
   for (const text of ["/stock 999999", "없는회사이름"]) assert.ok(names((await ask(text)).sent[0]!.buttons).includes("TODAY"), text)
@@ -162,7 +162,7 @@ test("what is asked for unclearly comes back as buttons, and what nobody knows b
 
 test("a picture that is not taken comes as text, and only a text that is not taken asks Telegram to try again", async () => {
   const { status, sent } = await ask("/dual 3000만", { refused: ["sendPhoto", "sendChatAction"] })
-  assert.ok(status === 200 && sent.every((m) => m.method === "sendMessage") && sent[0]!.text.includes("QTY"), JSON.stringify(sent))
+  assert.ok(status === 200 && sent.every((m) => m.method === "sendMessage") && sent[0]!.text.includes("수량"), JSON.stringify(sent))
   assert.equal((await ask("/dual 3000만", { refused: ["sendPhoto", "sendMessage"] })).status, 503)
   assert.deepEqual(kinds((await ask("/dual 3000만 text")).sent), ["sendMessage"])
   assert.ok(errors.mock.calls.length && !errors.mock.calls.some((c) => /botx|api\.telegram/.test(String(c.arguments))), "the log never holds the bot's address")

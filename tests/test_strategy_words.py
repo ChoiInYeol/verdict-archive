@@ -47,9 +47,12 @@ def test_the_rule_of_dual_momentum():
 def test_the_evening_message_and_the_bot_share_their_words():
     said = "".join((WEB / "telegram" / name).read_text(encoding="utf-8") for name in ("words.ts", "today.ts"))
     names = dict(re.findall(r'(\w+): "([^"]+)"', said[said.index("TAG:"):said.index("BACKTEST")]))
-    assert orders.TAG | orders.INDEX == names
-    assert re.findall(r'\["(\w+)", "([A-Z]+)"\]', said[said.index("const SIDES"):].split("\n")[0]) == [*orders.SIDES]
-    assert all(text in said for text in (orders.BACKTEST, orders.NO_TRADE, orders.POSTPONED, orders.WAITED, orders.FUNDS, *orders.HEADS))
+    assert orders.TAG.items() <= names.items() and orders.INDEX.keys() < names.keys()
+    assert orders.NAME == {f.key: re.search(r'short: "([^"]+)"', WORDS[f.key])[1] for f in FOLLOWED}
+    indexes = (WEB / "prices" / "instruments.ts").read_text(encoding="utf-8")
+    assert all(re.search(rf'{key}: {{[^}}]*name: "{name}"', indexes) for key, name in orders.INDEX.items())
+    assert re.findall(r'\["(\w+)", "([A-Z]+)", "([^"]+)"\]', said[said.index("const SIDES"):].split("\n")[0]) == [*orders.SIDES]
+    assert all(text in said for text in (orders.BACKTEST, *orders.NO_TRADE, *orders.POSTPONED, orders.WAITED, orders.FUNDS, *orders.HEADS))
 
 
 def test_the_evening_pictures_have_the_colours_of_the_bots_and_of_the_site():

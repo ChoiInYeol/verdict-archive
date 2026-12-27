@@ -133,12 +133,12 @@ def told(at="2026-12-24T19:00", **strategies):
 def test_the_picture_tells_both_strategies_what_to_trade_and_when():
     three = {"items": [share("MRNA"), share("PANW", signal=NEW, rank=2), share("OKTA", rank=8)], "waiting": [share("NEXT")], "signal": MADE}
     first, others, (head, top, dual), words = told(top3=three, dual=CALM)
-    assert first.caption == f"TOP 3: NO TRADE\nDUAL: NO TRADE\n{orders.SITE}" and not others and "KR 12.24, US 12.23 CLOSE" in head
+    assert first.caption == f"TOP 3: NO TRADE\nDUAL: NO TRADE\n{orders.SITE}" and not others and "국내 12.24, 미국 12.23 종가" in head
     # On an evening without a trade the few shares are named with what they have made, and whichever has slipped. Funds are named by the bot.
-    for said in ("|TOP 3|", "|NO TRADE|", "|MRNA|33.3%|+68.7%|", "|PANW|33.3%|NEW|", "|SINCE 26.08.24|+9.6%|BACKTEST|", "|NASDAQ 100|-7.6%|", "|NEXT|12.25 FRI|", "|OUT OF TOP 6|OKTA #8|"):
+    for said in ("|상위 3종목|", "|매매 없음|", "|MRNA|33.3%|+68.7%|", "|PANW|33.3%|편입 예정|", "|누적 수익률|+9.6%|26.08.24 이후, 백테스트|", "|나스닥 100|-7.6%|", "|다음 알림|12.25(금)|", "|6위 밖|OKTA 8위|"):
         assert said in top, f"{said}: {top}"
-    assert "|DUAL|NO TRADE|" in dual and "SPYM" not in dual and "|NEXT|12.30 WED|" in dual and "|KOSPI vs MA100|-12.9%|S&P 500 vs MA100|+1.2%|" in dual and "SINCE" not in dual
-    assert "[TOP 3]\nNO TRADE\nMRNA 33.3% +68.7%\n" in words and "SINCE 26.08.24 +9.6% (BACKTEST)\nNASDAQ 100 -7.6%\nNEXT 12.25 FRI\nOUT OF TOP 6 OKTA #8\n" in words
+    assert "|듀얼 모멘텀|매매 없음|" in dual and "SPYM" not in dual and "|다음 알림|12.30(수)|" in dual and "|코스피 100일선 대비|-12.9%|S&P 500 100일선 대비|+1.2%|" in dual and "누적" not in dual
+    assert "[상위 3종목]\n매매 없음\nMRNA 33.3% +68.7%\n" in words and "누적 수익률 +9.6% (26.08.24 이후, 백테스트)\n나스닥 100 -7.6%\n다음 알림 12.25(금)\n6위 밖 OKTA 8위\n" in words
 
     # Something to trade: when, which side, and how many shares there are of each afterwards for one amount.
     leaving = [{"market": "US", "ticker": "CRL", "name": "찰스 리버", "day": "2026-11-06", "exit_date": None, "return_pct": 3.25}]
@@ -150,10 +150,10 @@ def test_the_picture_tells_both_strategies_what_to_trade_and_when():
     assert first.caption == ("TOP 3: 12.28 MON 23:30 KST\nSELL CRL\nBUY PANW\nHOLD MRNA, OKTA\nDUAL: US 12.24 THU 23:30 KST\nBUY LLY\nETF MIX 100% → 90%\n"
                              f"DUAL: KR 12.28 MON 09:00 KST\nBUY 가나\n/buy 3000만\n{orders.SITE}")  # in a group the bot reads commands alone
     assert "₩100,000,000" in head and not others
-    assert "|12.28 MON 23:30 KST|WEIGHT|QTY AFTER|₩|SELL|CRL|0%|0|–|BUY|PANW|33.3%|94|" in top and "|HOLD|MRNA|33.3%|94|" in top
+    assert "|12.28(월) 23:30 매매|비중|매매 후 수량|금액|매도|CRL|0%|0|–|매수|PANW|33.3%|94|" in top and "|유지|MRNA|33.3%|94|" in top
     # A share at $4,000 costs more than 2% of the amount: none. Each fund stands under what the funds have before and after.
-    assert "|US 12.24 THU 23:30 KST|" in dual and "|LLY|2%|0|₩0|" in dual and "|ETF MIX 100% → 90%|SPYM|27%|" in dual and "|KR 12.28 MON 09:00 KST|" in dual and "|가나|5%|4,985|" in dual and "000009" not in dual
-    assert "12.28 MON 23:30 KST\n₩100,000,000\nSELL\nCRL 0% 0\nBUY\nPANW 33.3% 94\n" in words and "ETF MIX 100% → 90%\nSPYM 27% " in words
+    assert "|미국 12.24(목) 23:30 매매|" in dual and "|LLY|2%|0|₩0|" in dual and "|올웨더 ETF 100% → 90%|SPYM|27%|" in dual and "|국내 12.28(월) 09:00 매매|" in dual and "|가나|5%|4,985|" in dual and "000009" not in dual
+    assert "12.28(월) 23:30 매매\n₩100,000,000\n매도\nCRL 0% 0\n매수\nPANW 33.3% 94\n" in words and "올웨더 ETF 100% → 90%\nSPYM 27% " in words
 
     # Sent late, it says until when; once the session is over there is nothing left to trade in that market. New York closes early on Christmas Eve.
     assert "DUAL: US UNTIL 03:00 KST\n" in told("2026-12-25T01:00", **traded)[0].caption
@@ -164,21 +164,21 @@ def test_the_picture_tells_both_strategies_what_to_trade_and_when():
 def test_an_evening_without_its_data_is_no_evening_without_a_trade():
     blind = {"items": [share("MRNA", rank=None)], "waiting": []}
     first, _, (_, top, dual), words = told(top3=blind, dual=CALM | {"next": "2026-12-24", "waiting": []})
-    assert first.caption.startswith("TOP 3: NO TRADE\nDUAL: POSTPONED\n") and orders.UNRANKED in top and "OUT OF" not in top  # nobody knows the ranks: no share has slipped
-    assert f"|POSTPONED|12.24 THU {orders.WAITED}|" in dual and "|NEXT|" not in dual and orders.WAITED in words
+    assert first.caption.startswith("TOP 3: NO TRADE\nDUAL: POSTPONED, HOLD\n") and orders.UNRANKED in top and "위 밖" not in top  # nobody knows the ranks: no share has slipped
+    assert f"|리밸런싱 연기|12.24(목) {orders.WAITED}|" in dual and "|다음 알림|" not in dual and orders.WAITED in words
     # Only what was bought before anybody was told is a backtest, and before the first purchase nothing has been made.
     assert orders.BACKTEST not in told(top3={"items": [share("MRNA")], "signal": MADE | {"day": "2026-12-21"}})[3]
-    assert "SINCE" not in told(top3={"items": [share("MRNA", signal=None)]})[3]
+    assert "누적" not in told(top3={"items": [share("MRNA", signal=None)]})[3]
 
 
 def test_a_long_list_stands_on_pictures_of_its_own():
     """Telegram makes a high picture small. The first names every share, the others count them, and none is lost."""
     names = [f"T{n}" for n in range(60)]
     first, others, (_, _, dual), _ = told(dual={"items": [share(name, weight_pct=1.5) for name in names], "trades": [trade("US", "2026-12-24", sell=["OLD"], buy=names)]})
-    assert ", ".join(names) in dual and "|SELL|OLD|" in dual and "\nSELL OLD\nBUY 60\n" in first.caption and len(others) == 3
+    assert ", ".join(names) in dual and "|매도|OLD|" in dual and "\nSELL OLD\nBUY 60\n" in first.caption and len(others) == 3
     pages = [re.sub(r"(<[^>]+>)+", "|", photo.png.decode()) for photo in others]
     assert all(sum(page.count(f"|{name}|1.5%|") for page in pages) == 1 for name in names)
-    assert "|SELL|OLD|0%|0|–|BUY|T0|" in pages[0] and all("|QTY AFTER|₩|BUY|" in page for page in pages[1:]) and {photo.caption for photo in others} == {"DUAL: US 12.24 THU 23:30 KST"}
+    assert "|매도|OLD|0%|0|–|매수|T0|" in pages[0] and all("|매매 후 수량|금액|매수|" in page for page in pages[1:]) and {photo.caption for photo in others} == {"DUAL: US 12.24 THU 23:30 KST"}
 
 
 def test_a_return_is_rounded_as_the_site_rounds_it():
@@ -189,7 +189,7 @@ def test_a_picture_that_telegram_would_refuse_goes_out_as_text(monkeypatch):
     """Width and height together may come to 10,000 pixels."""
     monkeypatch.undo()  # the real card.render, in a browser
     try:
-        [png] = card.render([card.lead("NO TRADE", False)])
+        [png] = card.render([card.lead("매매 없음", False)])
     except Exception as error:  # noqa: BLE001 - no browser or typeface on this computer
         pytest.skip(str(error)[:80])
     assert png.startswith(b"\x89PNG") and int.from_bytes(png[16:20], "big") == 1080

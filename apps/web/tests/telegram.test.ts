@@ -20,7 +20,7 @@ import { rankCard } from "../lib/telegram/rank.ts"
 import { timeSteps } from "../lib/telegram/scale.ts"
 import { rangeOf, seek, shareCard } from "../lib/telegram/share.ts"
 import { todayCard } from "../lib/telegram/today.ts"
-import { bigText, dayName, nameOf, won } from "../lib/telegram/words.ts"
+import { bigText, dayName, nameOf, sumText, won } from "../lib/telegram/words.ts"
 
 const config = { secret: "s", chatId: "123", userId: "123", allowedChatIds: ["-1001"], githubToken: "t", repository: "owner/repo" }
 const update = (text = "/status", user = 123, chat = 123, type = "private"): TelegramUpdate => ({
@@ -127,10 +127,16 @@ test("a message is a command, a button, an amount or a share", () => {
   assert.deepEqual(argsOf("us 1m 하락 p2 dual 많이"), { key: "dual", market: "US", period: "1M", down: true, page: 2, rest: ["많이"] })
 })
 
-test("the words are few, and the same for whoever reads them", () => {
+test("a picture speaks Korean, and the text under it is read by whoever is in the room", () => {
   assert.deepEqual([nameOf({ market: "US", ticker: "MRNA", name: "모더나" }), nameOf({ market: "KR", ticker: "005930", name: "삼성전자" })], ["MRNA", "삼성전자"])
   assert.deepEqual([won(-1234567.4), won(-0.2), dayName("2026-12-28")], ["-₩1,234,567", "₩0", "12.28 MON"])
   assert.deepEqual([bigText(1287.4e12, "KR"), bigText(0.42e12, "KR"), bigText(5.02e12, "US"), bigText(38.44e9, "US")], ["₩1,287T", "₩0.42T", "$5.02T", "$38.4B"])
+  assert.deepEqual([sumText(1287.4e12, "KR"), sumText(0.42e12, "KR"), sumText(5.02e12, "US"), sumText(38.44e9, "US")], ["1,287조원", "4,200억원", "5.02조 달러", "384억 달러"])
+  const cards = [todayCard(strategies, 3e7, 1400, now), bookCard(strategies, { quotes: {}, levels: ideas, now, capital: null }), returnCard(strategies, nav, "5Y"), marketCard(rank, "KR", "10Y"), ...strategies.flatMap((s) => [tradesCard(s, trades.strategies[s.key], 1, {}, ideas), assetCard(s, trades.strategies[s.key], nav, 1e8)])]
+  for (const card of cards) {
+    assert.doesNotMatch(wordsOf(card), /\b(TODAY|PORTFOLIO|TOP 3|DUAL|BUY|SELL|HOLD|WEIGHT|QTY|PRICE|RETURN|NEXT|SINCE|TRADE|ASSET|CLOSE|KOSPI|BACKTEST)\b/)
+    assert.doesNotMatch(card.caption.join("\n").replaceAll(/: .*/g, ""), /[가-힣]/)
+  }
 })
 
 test("share counts fit the money", () => {
@@ -140,7 +146,7 @@ test("share counts fit the money", () => {
   for (const s of strategies) for (const capital of [1e6, 3e7, 1e9]) {
     const text = allOf([bookCard([s], { quotes: {}, levels: ideas, now, capital, page: 1 })])
     assert.ok(s.items.every((i) => text.includes(nameOf(i))), text)
-    assert.ok(Number(/TOTAL[^₩]*₩([\d,]+)/.exec(text)![1]!.replaceAll(",", "")) <= capital)
+    assert.ok(Number(/합계[^₩]*₩([\d,]+)/.exec(text)![1]!.replaceAll(",", "")) <= capital)
     assert.doesNotMatch(text, FLAWS)
   }
 })
@@ -159,26 +165,27 @@ test("today's card names both strategies, what each asks for and when, and count
   const both = [{ ...top3, as_of: "2026-12-24", next: "2026-12-31", items: [named("MRNA")], leaving, trades: [deal({ sell: ["CRL"], buy: ["MRNA"] })], signal: earned }, { ...dual, as_of: "2026-12-28", next: "2026-12-30", trades: [], signal: null }]
   const card = todayCard(both, null, 1400, evening), text = wordsOf(card)
   assert.deepEqual(card.caption, ["TOP 3: 12.28 MON 23:30 KST\nSELL CRL\nBUY MRNA", "DUAL: NO TRADE"])
-  for (const said of ["[TOP 3]", "12.28 MON 23:30 KST", "SINCE 26.08.24 +9.6%", "BACKTEST", "NASDAQ 100 -7.6%", "NEXT 01.01 FRI", "[DUAL]", "NO TRADE", "KOSPI vs MA100"]) assert.ok(text.includes(said), `${said}: ${text}`)
+  for (const said of ["[상위 3종목]", "12.28(월) 23:30 매매", "누적 수익률 +9.6% (26.08.24 이후, 백테스트)", "나스닥 100 -7.6%", "다음 알림 01.01(금)", "[듀얼 모멘텀]", "매매 없음", "코스피 100일선 대비"]) assert.ok(text.includes(said), `${said}: ${text}`)
   const counted = wordsOf(todayCard(both, 3e7, 1400, evening))
   assert.ok(/MRNA[^\n]*53/.test(counted) && /CRL[^\n]*0%[^\n]*0/.test(counted) && counted.includes("₩30,000,000"), counted)
   assert.doesNotMatch(allOf([card]) + counted, FLAWS)
   // Each market has its hour, and the funds their part before and after.
   const two = todayCard([{ ...dual, as_of: "2026-12-28", next: "2026-12-30", items: [named("MRNA"), share, named("SPYM", { rs: null })], trades: [deal({ buy: ["MRNA"], funds: [100, 90] }), deal({ market: "KR", day: "2026-12-29", sell: ["000880"] })] }], 3e7, 1400, evening)
-  assert.ok(["US 12.28 MON 23:30 KST", "KR 12.29 TUE 09:00 KST", "ETF MIX 100% → 90%", "SPYM"].every((said) => wordsOf(two).includes(said)), wordsOf(two))
+  assert.ok(["미국 12.28(월) 23:30 매매", "국내 12.29(화) 09:00 매매", "올웨더 ETF 100% → 90%", "SPYM"].every((said) => wordsOf(two).includes(said)), wordsOf(two))
   // The open is behind us, and the session still runs.
   assert.equal(todayCard(both, null, 1400, new Date("2026-12-29T01:00:00+09:00")).caption[0]!.split("\n")[0], "TOP 3: UNTIL 06:00 KST")
 })
 
 test("an evening whose decision did not come is never one without a trade, and what has ended gives no counts", () => {
   const s = { ...top3, as_of: "2026-12-24", next: "2026-12-31", trades: [] }, on = (at: string, over = {}) => allOf([todayCard([{ ...s, ...over }], 3e7, 1400, new Date(`${at}:00+09:00`))])
-  assert.match(on("2026-12-28T19:00"), /NO TRADE/)
+  assert.match(on("2026-12-28T19:00"), /매매 없음[^]*NO TRADE|NO TRADE[^]*매매 없음/)
+  const NONE = /NO TRADE|매매 없음/
   const overdue = on("2027-01-01T22:00"), lacking = on("2026-12-28T19:00", { next: "2026-12-24" })
-  assert.ok(overdue.includes("UPDATE LATE") && overdue.includes("TRADES POSSIBLE") && !overdue.includes("NO TRADE"), overdue)
-  assert.ok(lacking.includes("POSTPONED") && lacking.includes("자료 대기") && !lacking.includes("NO TRADE"), lacking)
+  assert.ok(overdue.includes("갱신 지연") && overdue.includes("TRADES POSSIBLE") && !NONE.test(overdue), overdue)
+  assert.ok(lacking.includes("POSTPONED") && lacking.includes("그대로 보유하세요") && !NONE.test(lacking), lacking)
   const ended = allOf([todayCard(strategies, 3e7, 1400, long)])
-  assert.ok(ended.includes("ENDED") && ended.includes("DO NOT TRADE") && !ended.includes("NO TRADE"), ended)
-  assert.doesNotMatch(allOf(strategies.map((one) => bookCard([one], { quotes: {}, levels: ideas, now: long, capital: 3e7, page: 1 }))), /₩\d[\d,]*\n?.*QTY|TOTAL/)
+  assert.ok(ended.includes("매매하지 마세요") && ended.includes("DO NOT TRADE") && !NONE.test(ended), ended)
+  assert.doesNotMatch(allOf(strategies.map((one) => bookCard([one], { quotes: {}, levels: ideas, now: long, capital: 3e7, page: 1 }))), /수량 \d|합계/)
 })
 
 const quote = (price: number, previous: number) => ({ price, previous, at: Date.parse("2026-12-28T21:00:00Z") / 1000, day: [] })
@@ -189,8 +196,8 @@ test("the portfolio carries what each share has made since it came in on to the 
   const s = { ...top3, as_of: "2026-12-24", next: "2026-12-31", trades: [], track: null, leaving: [], signal: earned, items: [{ ...share, weight_pct: 50, signal }, named("PANW", { weight_pct: 50, rank: 2, signal: { ...signal, day: "2026-12-24", entry_date: null, price: null, return_pct: null, index_pct: null } })] }
   const at = new Date("2026-12-29T08:00:00+09:00"), card = (quotes = {}) => wordsOf(bookCard([s], { quotes, levels, now: at, capital: null, page: 1 }))
   const text = card({ NVDA: quote(110, 100), NASDAQ100: quote(1020, 1000), USDKRW: quote(1400, 1400) })
-  assert.ok(/NVDA[^\n]*50%[^\n]*26\.12\.21[^\n]*\$90\.00[^\n]*\$110\.00[^\n]*\+21\.0%/.test(text) && /PANW[^\n]*NEW/.test(text) && text.includes("SINCE 26.08.24 +9.6%"), text)
-  assert.ok(/NVDA[^\n]*\$100\.00[^\n]*\+10\.0%/.test(card()) && card().includes("12.24 CLOSE"), card())
+  assert.ok(/NVDA[^\n]*50%[^\n]*26\.12\.21[^\n]*\$90\.00[^\n]*\$110\.00[^\n]*\+21\.0%/.test(text) && /PANW[^\n]*편입 예정/.test(text) && text.includes("누적 수익률 +9.6% (26.08.24 이후"), text)
+  assert.ok(/NVDA[^\n]*\$100\.00[^\n]*\+10\.0%/.test(card()) && card().includes("12.24 종가"), card())
   for (const page of [1, 2]) assert.doesNotMatch(allOf([bookCard(strategies, { quotes: {}, levels: ideas, now, capital: null, page })]), FLAWS)
 })
 
@@ -212,7 +219,7 @@ test("every purchase of a year stands in the sheet, and the sums of the account 
 test("the strategies stand beside the indexes they have to beat, and the account ends where the comparison does", () => {
   const card = returnCard(strategies, nav, "1Y"), [plot, table] = card.blocks
   assert.ok(plot!.kind === "chart" && table!.kind === "table")
-  assert.deepEqual(plot.chart.lines.map((line) => line.name), ["TOP 3", "DUAL", "NASDAQ 100", "KOSPI"])
+  assert.deepEqual(plot.chart.lines.map((line) => line.name), ["상위 3종목", "듀얼 모멘텀", "나스닥 100", "코스피"])
   assert.ok(allOf([assetCard(strategies[0]!, trades.strategies.top3, nav, 1e8)]).includes(`(${table.rows[0]!.figures[1]!.text})`), "a year is the same year in both")
   assert.doesNotMatch(allOf([card, returnCard(strategies, nav, "ALL"), ...(["KR", "US"] as const).flatMap((m) => (["1Y", "ALL"] as const).map((r) => marketCard(rank, m, r)))]), FLAWS)
 })
@@ -220,8 +227,8 @@ test("the strategies stand beside the indexes they have to beat, and the account
 test("a ranking says of when it is, and holds twenty", () => {
   const rows = Array.from({ length: 30 }, (_, i) => ({ market: "US" as const, ticker: `T${i}`, name: `이름${i}`, value: 3e12 - i * 1e10, price: 100, day: 1, at: Date.parse("2026-12-24T18:00:00Z") / 1000 }))
   const live = wordsOf(rankCard("cap", "US", rows, { period: "1D", now: evening })), silent = wordsOf(rankCard("cap", "US", rows.map((r) => ({ ...r, value: null, price: null, day: null, at: null })), { period: "1D", now: evening, asOf: "2026-12-24" }))
-  assert.ok(live.includes("US 12.24 CLOSE") && live.includes("$3.00T") && live.includes("T19") && !live.includes("T20"), live)
-  assert.ok(silent.includes("12.24 CLOSE") && silent.includes("T19"), silent)
+  assert.ok(live.includes("미국 12.24 종가") && live.includes("3.00조 달러") && live.includes("T19") && !live.includes("T20"), live)
+  assert.ok(silent.includes("12.24 종가") && silent.includes("T19"), silent)
   assert.doesNotMatch(live + silent, FLAWS)
 })
 
@@ -246,15 +253,15 @@ test("the analysis of a share shows its price, its rank and what the strategies 
   const none = { since: "2025-12-24", picks: [] }, picks = [{ market: "US" as const, ticker: "NVDA", name: "엔비디아", entry_date: "2026-12-21", price: 90, exit_date: null, last: 100, return_pct: 10, made_pct: 3 }]
   const ask = (own: Parameters<typeof shareCard>[2]["strategies"], over = {}) => { const card = shareCard(page, past((i) => 100 + i), { range: "1Y", capital: 3e7, strategies: own, trades: { ...trades, strategies: { top3: none, dual: none } }, levels, quotes: {}, now: evening, ...over }); return { card, text: wordsOf(card) } }
   const alone = ask([])
-  assert.ok(alone.text.startsWith("NVDA\n엔비디아, 반도체, US") && alone.text.includes("$399.00") && alone.text.includes("+1.00 (+0.25%)"), alone.text)
+  assert.ok(alone.text.startsWith("NVDA\n엔비디아, 반도체, 미국") && alone.text.includes("$399.00") && alone.text.includes("+1.00 (+0.25%)"), alone.text)
   const entered = { ...top3, as_of: "2026-12-24", items: [{ ...share, signal }], trades: [] }, held = ask([entered], { quotes: { NVDA: quote(110, 100) }, trades: { ...trades, strategies: { top3: { ...none, picks }, dual: none } } })
-  assert.ok(/TOP 3[^\n]*26\.12\.21[^\n]*\$90\.00[^\n]*HOLD[^\n]*\$110\.00[^\n]*\+21\.0%/.test(held.text) && /TOP 3 WEIGHT 25%/.test(held.text) && /TOP 3 QTY \d/.test(held.text), held.text)
+  assert.ok(/상위 3종목[^\n]*26\.12\.21[^\n]*\$90\.00[^\n]*보유 중[^\n]*\$110\.00[^\n]*\+21\.0%/.test(held.text) && /상위 3종목 비중 25%/.test(held.text) && /상위 3종목 수량 \d/.test(held.text), held.text)
   const [chart] = held.card.blocks.flatMap((block) => (block.kind === "chart" ? [block.chart] : [])), points = chart!.dates.length
-  assert.deepEqual(chart!.flags!.map(({ at, name }) => [chart!.dates[at], name]), [["2026-12-21", "TOP 3 BUY"]])
+  assert.deepEqual(chart!.flags!.map(({ at, name }) => [chart!.dates[at], name]), [["2026-12-21", "상위 3종목 편입"]])
   assert.ok(points > 200 && [...chart!.lines.map((line) => line.values), ...Object.values(chart!.candles!).filter(Array.isArray)].every((column) => column.length === points), "one of each a day")
   // What is to be done with it tonight.
-  assert.match(ask([{ ...top3, as_of: "2026-12-24", items: [named("MRNA")], trades: [deal({ sell: ["NVDA"], buy: ["MRNA"] })] }]).text, /TOP 3 SELL 12\.28 MON 23:30 KST/)
-  assert.doesNotMatch(ask([entered], { now: long }).text, /QTY/, "the updates have ended")
+  assert.match(ask([{ ...top3, as_of: "2026-12-24", items: [named("MRNA")], trades: [deal({ sell: ["NVDA"], buy: ["MRNA"] })] }]).text, /상위 3종목 매도 12\.28\(월\) 23:30/)
+  assert.doesNotMatch(ask([entered], { now: long }).text, /수량/, "the updates have ended")
   assert.doesNotMatch(allOf([alone.card, held.card]), FLAWS)
 })
 
@@ -278,7 +285,7 @@ test("a plan is read in the order people say it, and what is left out is as usua
   for (const [text, of] of cases) assert.deepEqual(read(text), usual.map((v, i) => of[i] ?? v), text)
   const lines = nav.lines.slice(0, 4).map(({ key, name, values }) => ({ key, name, index: { top3: "NASDAQ100", dual: "KOSPI" }[key] ?? key, months: monthsOf(nav.dates, values) }))
   const answer = (query: string) => oddsAnswer(query, lines), words = (query: string) => { const a = answer(query); return "card" in a ? wordsOf(a.card) : a.text }, text = words("3000만 월 200만 10억 6년")
-  assert.ok(text.startsWith("₩1,000,000,000 IN 6Y") && text.includes("₩174,000,000") && /TOP 3: \d/.test(text) && text.includes("SIMULATION"), text)
+  assert.ok(text.startsWith("6년 안에 ₩1,000,000,000") && text.includes("₩174,000,000") && /상위 3종목: \d/.test(text) && text.includes("시뮬레이션"), text)
   assert.doesNotMatch(text, FLAWS)
   for (const query of ["부자", "20억 월 200만 목표 10억"]) assert.ok(!("card" in answer(query)) && words(query).includes("/odds"), words(query))
   // What a button asks is read back as the plan it was written for.

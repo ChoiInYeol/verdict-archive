@@ -2,17 +2,21 @@ import type { Market } from "@/lib/schemas"
 
 import { num, pct } from "../format.ts"
 import { dayOf, hourText, momentText, monthDay } from "../moments.ts"
+import { INSTRUMENTS } from "../prices/instruments.ts"
 import { closing, isMoving, localTime } from "../prices/session.ts"
 import type { FundOf } from "../signals.ts"
 import type { StrategyKey } from "../strategies.ts"
 
 /**
- * The few words of the bot and of its pictures. People who share no language read them in one room, so there are names, figures and
- * the short words every trading screen has, and no sentences. Money is ₩ or $ in full digits, or in T (조) and B.
+ * The words of the bot. Its pictures are in Korean, in the words that brokers use. What Telegram itself writes, the lines under a
+ * picture and the buttons, is read by people who share no language: names, figures and the short English of every trading screen.
+ * Neither has sentences.
  */
 export const TAG: Record<StrategyKey, string> = { top3: "TOP 3", dual: "DUAL" }
 export const INDEX: Record<FundOf | "KOSDAQ", string> = { KOSPI: "KOSPI", KOSDAQ: "KOSDAQ", SP500: "S&P 500", NASDAQ100: "NASDAQ 100" }
-export const BACKTEST = "BACKTEST"
+export const BACKTEST = "백테스트"
+/** 코스피, 나스닥 100: an index in a picture. */
+export const indexName = (key: keyof typeof INDEX) => INSTRUMENTS[key].name
 
 /** An American share goes by its ticker, a Korean one by its name: its code says nothing to anyone. */
 export const nameOf = ({ market, ticker, name }: { market: Market; ticker: string; name: string }) => (market === "US" ? ticker : name)
@@ -24,6 +28,11 @@ export const priceText = (value: number | null, market: Market) => (value === nu
 export function bigText(value: number, market: Market): string {
   const [sign, unit, size] = market === "KR" ? ["₩", "T", 1e12] : ["$", value >= 1e12 ? "T" : "B", value >= 1e12 ? 1e12 : 1e9], n = value / (size as number)
   return `${sign}${num(n, n < 10 ? 2 : n < 1000 ? 1 : 0)}${unit}`
+}
+/** The same in a picture: 1,287조원, 4,200억원, 5.02조 달러. */
+export function sumText(value: number, market: Market): string {
+  const n = value / (value >= 1e12 ? 1e12 : 1e8)
+  return `${value >= 1e12 ? `${num(n, n < 10 ? 2 : n < 1000 ? 1 : 0)}조` : `${num(n)}억`}${market === "KR" ? "원" : " 달러"}`
 }
 export const weightOf = (weight: number) => pct(weight, Number.isInteger(weight) ? 0 : 1, false)
 

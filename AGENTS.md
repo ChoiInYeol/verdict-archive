@@ -72,8 +72,8 @@ other docs only for the area you touch.
   the licence asks for it); small multiples and marks are SVG. One value axis per plot, a colour belongs to one thing, two or more series
   have a legend, and every chart has a name, a text or table alternative and keyboard access.
 - **Pictures in Telegram** (the bot's in `lib/telegram/image.tsx`, the evening message's in `verdict/telegram/card.py`; they look alike): one command, one picture,
-  one thing on it. Names, figures and the short English of every trading screen (`words.ts`), no sentences: a Korean and an American in one room must both follow it. Korean shares by
-  name, American ones by ticker. Only a warning that something is wrong is said in words, in both languages. No rule, box or outline: room parts one group from another, and every other
+  one thing on it. The picture is in Korean: names, figures and the labels brokers use, no sentences but a warning that something is wrong. Only what Telegram itself writes, the caption
+  and the buttons, is in the short English of every trading screen (`words.ts`), for a Korean and an American in one room. Korean shares by name, American ones by ticker. No rule, box or outline: room parts one group from another, and every other
   row of a sheet is shaded. Colour is for a strategy's own returns, grey for what it is compared with. No higher than 1,900 px at 1,080 px wide: Telegram shrinks a higher one until it
   cannot be read; a longer list has pages.
 - **Colors**: semantic tokens only (`bg-primary`, `text-muted-foreground`, `--chart-1..5`). Korean convention: **up = red (`text-up`),

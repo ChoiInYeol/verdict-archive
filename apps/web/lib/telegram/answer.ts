@@ -10,6 +10,7 @@ import { shareOf } from "@/lib/universe"
 
 import type { Quotes } from "../book.ts"
 import { SITE, stockPath } from "../links.ts"
+import { PLACE } from "../moments.ts"
 import { INSTRUMENTS } from "../prices/instruments.ts"
 import type { RangeKey } from "../ranges.ts"
 import { indexOf, type Index } from "../search.ts"
@@ -101,7 +102,7 @@ async function stock({ query, capital }: Intent, strategies: FollowedStrategy[],
   const since = sinceOf(range, now)
   if (sought.kind === "index") {
     const { name, symbol, market } = INSTRUMENTS[sought.key], fund = symbol.endsWith(".KS"), past = await pricesOf(sought.key, symbol, since), title = sought.key === "USDKRW" ? "USD/KRW" : sought.key in INDEX ? INDEX[sought.key as keyof typeof INDEX] : name
-    return past && past !== "unknown" ? { card: priceCard({ title, sub: fund ? `${symbol.slice(0, -3)}, ETF` : "", market, index: !fund }, past, range, now), press: [...periods(name.replace("원/달러", "환율")), ...(sought.key in INDEX && sought.key !== "NASDAQ100" ? [[go("MARKET", `/market ${market.toLowerCase()}`)]] : [])] } : { text: SILENT }
+    return past && past !== "unknown" ? { card: priceCard({ title: name, tag: title, sub: fund ? `${symbol.slice(0, -3)}, ETF` : "", market, index: !fund }, past, range, now), press: [...periods(name.replace("원/달러", "환율")), ...(sought.key in INDEX && sought.key !== "NASDAQ100" ? [[go("MARKET", `/market ${market.toLowerCase()}`)]] : [])] } : { text: SILENT }
   }
   if (sought.kind === "code") {
     const { code } = sought, korean = /^\d/.test(code)
@@ -110,7 +111,7 @@ async function stock({ query, capital }: Intent, strategies: FollowedStrategy[],
     if (past === "unknown") return unknown(words)
     if (!past) return { text: SILENT }
     const market = korean ? "KR" as const : "US" as const
-    return { card: priceCard({ title: korean ? past.name ?? code : code, sub: [korean ? code : past.name, market].filter(Boolean).join(", "), market, index: false }, past, range, now), press: periods(code) }
+    return { card: priceCard({ title: korean ? past.name ?? code : code, sub: [korean ? code : past.name, PLACE[market]].filter(Boolean).join(", "), market, index: false }, past, range, now), press: periods(code) }
   }
   const page = sharePage(sought.ticker)!, held = strategies.some((s) => s.items.some((i) => i.ticker === sought.ticker && i.signal))
   const [past, others] = await Promise.all([page.share.symbol ? pricesOf(sought.ticker, page.share.symbol, since) : null, held ? pricesNow(["KOSPI", "SP500", "NASDAQ100", "USDKRW"]) : {}]), known = past === "unknown" ? null : past
@@ -159,7 +160,7 @@ async function ranking(kind: Ranking, { market, period: asked }: Args, now: Date
   if (!rows.length) return { text: SILENT }
   const command = by ? "/gainers" : `/${kind}`, words = (where: Market, when: Period, down: boolean) => [command, where.toLowerCase(), ...(by ? [when, ...(down ? ["down"] : [])] : [])].join(" "), down = kind === "losers"
   return {
-    card: rankCard(kind, place, rows, { period, now, ...(published ? { asOf: marketData.as_of_by_market[place] } : {}), ...(by ? { note: `LARGEST ${LARGE}` } : {}) }),
+    card: rankCard(kind, place, rows, { period, now, ...(published ? { asOf: marketData.as_of_by_market[place] } : {}), ...(by ? { note: `시가총액 ${LARGE}위 안` } : {}) }),
     press: [
       (["KR", "US"] as const).map((where) => turn(where, words(where, period, down), where === place)),
       ...(by ? [PERIODS.map((when) => turn(when, words(place, when, down), when === period)), [turn("GAINERS", words(place, period, false), !down), turn("LOSERS", words(place, period, true), down)]] : []),

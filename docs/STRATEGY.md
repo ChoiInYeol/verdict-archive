@@ -164,7 +164,7 @@
 
 ## 화면과 봇이 하는 말
 
-화면과 봇은 할 일과 수익률을 같은 코드(`apps/web/lib/todo.ts`, `lib/signals.ts`)로 계산한다. 화면은 한국어 문장으로, 봇과 저녁 알림은 짧은 영어로 말한다. 봇의 말은 `lib/telegram/words.ts`와 `today.ts`, 저녁 알림의 말은 `verdict/telegram/orders.py`에 있고, 둘이 다르면 `tests/test_strategy_words.py`가 실패한다.
+화면과 봇은 할 일과 수익률을 같은 코드(`apps/web/lib/todo.ts`, `lib/signals.ts`)로 계산한다. 화면은 한국어 문장으로, 봇과 저녁 알림의 그림은 한국어 이름표로, 그림 아래 글은 짧은 영어로 말한다. 봇의 말은 `lib/telegram/words.ts`와 `today.ts`, 저녁 알림의 말은 `verdict/telegram/orders.py`에 있고, 둘이 다르면 `tests/test_strategy_words.py`가 실패한다.
 
 사고팔 것은 그 장이 끝날 때까지 보여 준다. 장이 열린 뒤에는 화면에서는 "열렸습니다"로, 봇과 알림에서는 `UNTIL 06:00 KST`로 바뀐다. 리밸런싱 결과가 나왔어야 할 저녁이 지났는데 올라오지 않았으면 "매매 없음"이라고 하지 않는다.
 

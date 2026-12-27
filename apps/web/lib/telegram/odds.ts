@@ -1,9 +1,9 @@
 import { lookOf } from "../../components/strategy/lines.ts"
 import { chanceText, LONGEST, oddsOf, USUAL, type MonthLine, type Plan } from "../odds.ts"
 import { parseAmount } from "../sizing.ts"
-import type { StrategyKey } from "../strategies.ts"
+import { STRATEGIES, type StrategyKey } from "../strategies.ts"
 import type { Bar, Card } from "./card.ts"
-import { INDEX, TAG, won } from "./words.ts"
+import { INDEX, indexName, TAG, won } from "./words.ts"
 
 const ASKED = "/odds 3000만 월 200만 10억 10년"
 
@@ -69,16 +69,17 @@ export function oddsAnswer(query: string, lines: MonthLine[]): { card: Card; pla
   const { start, monthly, goal, years } = plan
   if (start >= goal) return { text: `${won(start)} ≥ ${won(goal)}\n${ASKED}` }
   const odds = oddsOf(lines, plan), title = `${won(goal)} IN ${years}Y`
+  const tagOf = (key: string) => TAG[key as StrategyKey] ?? INDEX[key as "KOSPI"]
   const bars = lines.map(({ key }): Bar => {
-    const [same, half, none] = odds[key]!, usual = half ?? same!, own = TAG[key as StrategyKey]
+    const [same, half, none] = odds[key]!, usual = half ?? same!
     return {
-      name: own ?? INDEX[key as "KOSPI"], color: lookOf({ key }).color, value: chance(usual.reached), at: usual.reached, ...(half ? { most: same!.reached } : {}),
-      ...(none ? { range: `${chance(none.reached)} – ${chance(same!.reached)}` } : {}), note: `MEDIAN ${rounded(usual.mid)}, WORST 10% ${rounded(usual.low)}`,
+      name: STRATEGIES[key as StrategyKey]?.short ?? indexName(key as "KOSPI"), color: lookOf({ key }).color, value: chanceText(usual.reached), at: usual.reached, ...(half ? { most: same!.reached } : {}),
+      ...(none ? { range: `${chanceText(none.reached)} ~ ${chanceText(same!.reached)}` } : {}), note: `중간 ${rounded(usual.mid)}, 하위 10% ${rounded(usual.low)}`,
     }
   })
   return { plan, card: {
-    title, stamp: "SIMULATION", caption: [title, ...bars.map((b) => `${b.name} ${b.value}`)],
-    blocks: [{ kind: "facts", facts: [{ label: "START", text: won(start) }, { label: "MONTHLY", text: won(monthly) }, { label: "PAID IN", text: won(start + 12 * years * monthly) }] }, { kind: "bars", bars }],
+    title: `${years}년 안에 ${won(goal)}`, stamp: "시뮬레이션", caption: [title, ...lines.map(({ key }, i) => `${tagOf(key)} ${chance(bars[i]!.at)}`)],
+    blocks: [{ kind: "facts", facts: [{ label: "시작 금액", text: won(start) }, { label: "매월 적립", text: won(monthly) }, { label: "총 납입액", text: won(start + 12 * years * monthly) }] }, { kind: "bars", bars }],
   } }
 }
 const chance = (value: number) => chanceText(value).replace("1% 미만", "< 1%").replace("99% 이상", "> 99%")

@@ -79,12 +79,12 @@ def lead(text: str, todo: bool) -> str:
 
 
 def said(lines: list[str]) -> str:
-    """What has to be understood, in both languages."""
+    """What has to be understood, in a sentence."""
     return "".join(f'<p class="said">{e(line)}</p>' for line in lines)
 
 
 def names(rows: list[tuple[str, str]]) -> str:
-    """BUY and what is bought."""
+    """매수 and what is bought."""
     return f'<dl class="names">{"".join(f"<dt>{e(label)}</dt><dd>{e(text)}</dd>" for label, text in rows)}</dl>'
 
 

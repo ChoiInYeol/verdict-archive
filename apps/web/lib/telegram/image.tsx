@@ -175,7 +175,7 @@ function chart({ title, dates, lines, candles, ends, reports = [], targets: expe
   low = Math.min(low, ...targets.map((t) => t.price)); high = Math.max(high, ...targets.map((t) => t.price))
   const named = [
     ...lines.flatMap(({ name, color, dashed, quiet, values }) => { const value = values.at(-1); return value == null ? [] : [{ name, color: c(color), text: quiet ? QUIET : INK, dashed, quiet, value }] }),
-    ...(lasting ? [{ name: "TARGET", color: GOAL, text: "#96690a", dashed: true, quiet: true, value: lasting.price }] : []),
+    ...(lasting ? [{ name: "목표가", color: GOAL, text: "#96690a", dashed: true, quiet: true, value: lasting.price }] : []),
   ]
   const width = ROOM - widest(named.map((n) => n.name), AXIS) - (candles ? 18 : 44), step = width / dates.length, x = (i: number) => (i + 0.5) * step, floor = TALL - (reports.length || marks.length ? TAG + 12 : 0), margin = ends ? TAG + 10 : 6
 
@@ -199,7 +199,7 @@ function chart({ title, dates, lines, candles, ends, reports = [], targets: expe
     const flags = entries.map(({ at, name, color }) => ({ ...put(x(at), name, 23, over(at) - TAG - 20, -1, 22), color, x: x(at), to: over(at) - 4 }))
     const highest = tops.indexOf(Math.max(...tops)), lowest = bottoms.indexOf(Math.min(...bottoms)), goal = lasting ? undefined : targets.at(-1)
     const texts = ends ? [put(x(highest), ends.high, AXIS, y(tops[highest]!) - TAG - 4, -1), put(x(lowest), ends.low, AXIS, y(bottoms[lowest]!) + 4, 1)] : []
-    const wanted = goal && put(x(goal.from) + widthOf("TARGET", 23) / 2, "TARGET", 23, y(goal.price) - TAG - 4, -1)
+    const wanted = goal && put(x(goal.from) + widthOf("목표가", 23) / 2, "목표가", 23, y(goal.price) - TAG - 4, -1)
     return { y, texts, wanted, flags, least: Math.min(0, ...taken.map((t) => t.top)) }
   }
   const first = laid(margin), { y, texts, wanted, flags } = first.least < 0 ? laid(margin - first.least) : first, at = (i: number, value: number) => `${x(i).toFixed(1)},${y(value).toFixed(1)}`

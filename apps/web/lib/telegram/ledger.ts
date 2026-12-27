@@ -9,7 +9,7 @@ import type { Quotes } from "../book.ts"
 import { entryOf, upToNow, winsOf, type Levels } from "../signals.ts"
 import { pagesOf } from "./book.ts"
 import { beside, change, type Block, type Card, type Chart, type Side } from "./card.ts"
-import { BACKTEST, INDEX, nameOf, priceText, shortDay, TAG, won, wonChange } from "./words.ts"
+import { BACKTEST, indexName, nameOf, priceText, shortDay, TAG, won, wonChange } from "./words.ts"
 
 type Traded = Trades["strategies"]["top3"]
 const early = (s: FollowedStrategy, day: string) => (day < (s.record.since ?? s.as_of) ? BACKTEST : null)
@@ -28,11 +28,11 @@ export function upToDate(p: Traded["picks"][number], s: Pick<FollowedStrategy, "
 export function tradesCard(s: FollowedStrategy, traded: Traded, page: number, quotes: Quotes, levels: Levels): Card {
   const pages = tradePages(traded), at = Math.min(page, pages), rows = traded.picks.slice((at - 1) * 24, at * 24).map((p) => upToDate(p, s, quotes, levels)), { sold } = s, title = `${TAG[s.key]} TRADES`
   return {
-    title, color: lookOf(s).color, stamp: ["1Y", early(s, traded.since), pages > 1 && `${at}/${pages}`].filter(Boolean).join(", "),
+    title: `${s.short} 매매 내역`, color: lookOf(s).color, stamp: ["최근 1년", early(s, traded.since), pages > 1 && `${at}/${pages}`].filter(Boolean).join(", "),
     caption: [`${title}, 1Y`, ...(sold.scored ? [`WIN ${winsOf(sold).rate}, AVG ${pct(sold.avg_return_pct)}`] : [])],
     blocks: [
-      ...(sold.scored ? [{ kind: "facts" as const, facts: [{ label: "SOLD", text: num(sold.scored) }, { label: "WIN", text: winsOf(sold).rate }, { label: "AVG", ...change(sold.avg_return_pct) }, { label: `AVG ${INDEX[s.index]}`, ...beside(sold.avg_index_pct) }] }] : []),
-      { kind: "sheet", heads: ["", "BUY", "PRICE", "SELL", "PRICE", "RETURN"], rows: rows.map((p) => ({ cells: [{ text: nameOf(p) }, { text: p.entry_date ? shortDay(p.entry_date) : "–" }, { text: priceText(p.price, p.market) }, { text: p.exit_date ? shortDay(p.exit_date) : "HOLD" }, { text: priceText(p.last, p.market) }, change(p.return_pct)] })) },
+      ...(sold.scored ? [{ kind: "facts" as const, facts: [{ label: "편출", text: `${num(sold.scored)}종목` }, { label: "승률", text: winsOf(sold).rate }, { label: "평균 수익률", ...change(sold.avg_return_pct) }, { label: `${indexName(s.index)} 평균`, ...beside(sold.avg_index_pct) }] }] : []),
+      { kind: "sheet", heads: ["", "편입일", "편입가", "편출일", "편출/현재가", "수익률"], rows: rows.map((p) => ({ cells: [{ text: nameOf(p) }, { text: p.entry_date ? shortDay(p.entry_date) : "–" }, { text: priceText(p.price, p.market) }, { text: p.exit_date ? shortDay(p.exit_date) : "보유 중" }, { text: priceText(p.last, p.market) }, change(p.return_pct)] })) },
     ],
   }
 }
@@ -61,15 +61,15 @@ export function assetCard(s: FollowedStrategy, traded: Traded, nav: Nav, capital
   const by = traded.picks.flatMap((p) => (p.made_pct === null ? [] : [{ name: nameOf(p), day: p.entry_date, gain: (capital * p.made_pct) / 100 }])).sort((a, b) => b.gain - a.gain)
   const gains = by.filter((p) => p.gain > 0), losses = by.filter((p) => p.gain <= 0), told = by.length <= GAINS + LOSSES + 1 ? by : [...gains.slice(0, GAINS), ...losses.slice(-LOSSES)], others = by.filter((p) => !told.includes(p)), sum = (list: { gain: number }[]) => list.reduce((all, p) => all + p.gain, 0)
   const rest = made - sum(by) // the all-weather funds and what rounding leaves
-  const rows = [...told.map((p) => ({ name: p.name, gain: p.gain })), ...(others.length ? [{ name: `OTHER ${others.length}`, gain: sum(others) }] : []), ...(Math.abs(rest) > capital / 1000 ? [{ name: s.trend ? "ETF MIX" : "CASH", gain: rest }] : [])], most = Math.max(...rows.map((r) => Math.abs(r.gain)), 1)
+  const rows = [...told.map((p) => ({ name: p.name, gain: p.gain })), ...(others.length ? [{ name: `그 외 ${others.length}종목`, gain: sum(others) }] : []), ...(Math.abs(rest) > capital / 1000 ? [{ name: s.trend ? "올웨더 ETF" : "현금", gain: rest }] : [])], most = Math.max(...rows.map((r) => Math.abs(r.gain)), 1)
   const title = `${TAG[s.key]} ASSET`, words = `${won(capital)} → ${won(now)}`
   return {
-    title, color, stamp: [`${shortDay(dates[0]!)} – ${shortDay(nav.as_of)}`, early(s, traded.since)].filter(Boolean).join(", "),
+    title: `${s.short} 자산 변화`, color, stamp: [`${shortDay(dates[0]!)} – ${shortDay(nav.as_of)}`, early(s, traded.since)].filter(Boolean).join(", "),
     caption: [title, words, `${wonChange(made)} (${pct((made / capital) * 100)})`],
     blocks: [
-      { kind: "hero", label: won(capital), figure: { text: won(now) }, beside: [{ text: `${wonChange(made)} (${pct((made / capital) * 100)})`, way: made > 0 ? "up" : made < 0 ? "down" : "flat" }, { text: `MDD ${pct(mdd)}` }] },
-      { kind: "chart", chart: { words: `${words}, HIGH ${won(own[high]!)} ${monthDay(dates[high]!)}, LOW ${won(own[low]!)} ${monthDay(dates[low]!)}`, dates, ends: { high: won(own[high]!), low: won(own[low]!) }, lines: [{ name: TAG[s.key], color, values: own }, { name: INDEX[s.index], color: "--chart-muted", quiet: true, values: index }], ...eventsOf(traded.picks, dates, color) } },
-      { kind: "pairs", pairs: [{ label: INDEX[s.index], text: won(index.at(-1)!) }, { label: "DIFF", text: wonChange(now - index.at(-1)!) }] },
+      { kind: "hero", label: won(capital), figure: { text: won(now) }, beside: [{ text: `${wonChange(made)} (${pct((made / capital) * 100)})`, way: made > 0 ? "up" : made < 0 ? "down" : "flat" }, { text: `최대 낙폭 ${pct(mdd)}` }] },
+      { kind: "chart", chart: { words: `${words}, 최고 ${won(own[high]!)} ${monthDay(dates[high]!)}, 최저 ${won(own[low]!)} ${monthDay(dates[low]!)}`, dates, ends: { high: won(own[high]!), low: won(own[low]!) }, lines: [{ name: s.short, color, values: own }, { name: indexName(s.index), color: "--chart-muted", quiet: true, values: index }], ...eventsOf(traded.picks, dates, color) } },
+      { kind: "pairs", pairs: [{ label: indexName(s.index), text: won(index.at(-1)!) }, { label: "차이", text: wonChange(now - index.at(-1)!) }] },
       { kind: "shares", title: `${won(capital)} ${wonChange(made)}`, rows: rows.map(({ name, gain }) => ({ name, part: gain / most, figure: { text: wonChange(gain), way: gain > 0 ? "up" : gain < 0 ? "down" : "flat" } })) },
     ] satisfies Block[],
   }
