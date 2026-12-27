@@ -2,7 +2,7 @@
  "as_of": "2026-12-24",
  "strategies": {
   "top3": {
-   "since": "2025-12-23",
+   "since": "2025-12-24",
    "picks": [
     {
      "market": "US",
@@ -13,7 +13,7 @@
      "exit_date": null,
      "last": 230.47,
      "return_pct": 33.95,
-     "made_pct": 24.837
+     "made_pct": 24.416
     },
     {
      "market": "US",
@@ -24,7 +24,7 @@
      "exit_date": null,
      "last": 360.28,
      "return_pct": 3.25,
-     "made_pct": 2.375
+     "made_pct": 2.335
     },
     {
      "market": "US",
@@ -35,7 +35,7 @@
      "exit_date": null,
      "last": 250.86,
      "return_pct": 68.73,
-     "made_pct": 53.126
+     "made_pct": 52.225
     },
     {
      "market": "US",
@@ -46,7 +46,7 @@
      "exit_date": "2026-11-09",
      "last": 547.925,
      "return_pct": -32.39,
-     "made_pct": -24.065
+     "made_pct": -23.657
     },
     {
      "market": "US",
@@ -57,7 +57,7 @@
      "exit_date": "2026-11-09",
      "last": 107.055,
      "return_pct": 19.46,
-     "made_pct": 21.829
+     "made_pct": 21.459
     },
     {
      "market": "US",
@@ -68,7 +68,7 @@
      "exit_date": "2026-08-24",
      "last": 445.97,
      "return_pct": 151.63,
-     "made_pct": 42.523
+     "made_pct": 41.505
     },
     {
      "market": "US",
@@ -79,7 +79,7 @@
      "exit_date": "2026-03-30",
      "last": 391.9589,
      "return_pct": 38.91,
-     "made_pct": 13.706
+     "made_pct": 13.474
     },
     {
      "market": "US",
@@ -90,7 +90,7 @@
      "exit_date": "2026-03-30",
      "last": 362.5472,
      "return_pct": 50.36,
-     "made_pct": 10.884
+     "made_pct": 9.39
     },
     {
      "market": "US",
@@ -101,12 +101,12 @@
      "exit_date": "2026-01-05",
      "last": 117.92,
      "return_pct": -21.16,
-     "made_pct": -1.354
+     "made_pct": -1.418
     }
    ]
   },
   "dual": {
-   "since": "2025-12-23",
+   "since": "2025-12-24",
    "picks": [
     {
      "market": "US",
@@ -117,7 +117,7 @@
      "exit_date": "2026-11-23",
      "last": 173.32,
      "return_pct": -36.01,
-     "made_pct": -0.781
+     "made_pct": -0.783
     },
     {
      "market": "US",
@@ -128,7 +128,7 @@
      "exit_date": "2026-11-23",
      "last": 291.925,
      "return_pct": -27.68,
-     "made_pct": -0.602
+     "made_pct": -0.603
     },
     {
      "market": "US",
@@ -150,7 +150,7 @@
      "exit_date": "2026-11-23",
      "last": 206.25,
      "return_pct": -25.69,
-     "made_pct": -1.023
+     "made_pct": -1.025
     },
     {
      "market": "US",
@@ -172,7 +172,7 @@
      "exit_date": "2026-11-23",
      "last": 44.76,
      "return_pct": 4.36,
-     "made_pct": 0.462
+     "made_pct": 0.463
     },
     {
      "market": "US",
@@ -194,7 +194,7 @@
      "exit_date": "2026-11-23",
      "last": 332.8,
      "return_pct": 17.1,
-     "made_pct": 1.141
+     "made_pct": 1.143
     },
     {
      "market": "US",
@@ -205,7 +205,7 @@
      "exit_date": "2026-11-23",
      "last": 318.4,
      "return_pct": -21.01,
-     "made_pct": -0.873
+     "made_pct": -0.874
     },
     {
      "market": "US",
@@ -216,7 +216,7 @@
      "exit_date": "2026-11-23",
      "last": 47.04,
      "return_pct": -10.43,
-     "made_pct": -0.68
+     "made_pct": -0.681
     },
     {
      "market": "US",
@@ -227,7 +227,7 @@
      "exit_date": "2026-11-23",
      "last": 241.81,
      "return_pct": 2.31,
-     "made_pct": 0.516
+     "made_pct": 0.517
     },
     {
      "market": "US",
@@ -238,7 +238,7 @@
      "exit_date": "2026-11-23",
      "last": 368.78,
      "return_pct": 9.16,
-     "made_pct": 1.495
+     "made_pct": 1.497
     },
     {
      "market": "US",
@@ -249,7 +249,7 @@
      "exit_date": "2026-11-23",
      "last": 281.65,
      "return_pct": -10.44,
-     "made_pct": -0.625
+     "made_pct": -0.626
     },
     {
      "market": "US",
@@ -260,7 +260,7 @@
      "exit_date": "2026-11-23",
      "last": 336.5096,
      "return_pct": 0.65,
-     "made_pct": 0.76
+     "made_pct": 0.761
     },
     {
      "market": "US",
@@ -271,7 +271,7 @@
      "exit_date": "2026-11-23",
      "last": 62.81,
      "return_pct": -17.65,
-     "made_pct": -0.728
+     "made_pct": -0.729
     },
     {
      "market": "US",
@@ -293,7 +293,7 @@
      "exit_date": "2026-11-23",
      "last": 131.08,
      "return_pct": -27.39,
-     "made_pct": -2.26
+     "made_pct": -2.264
     },
     {
      "market": "US",
@@ -304,7 +304,7 @@
      "exit_date": "2026-11-23",
      "last": 377.2904,
      "return_pct": -16.84,
-     "made_pct": -0.525
+     "made_pct": -0.526
     },
     {
      "market": "US",
@@ -315,7 +315,7 @@
      "exit_date": "2026-11-23",
      "last": 172.67,
      "return_pct": -7.24,
-     "made_pct": 0.195
+     "made_pct": 0.196
     },
     {
      "market": "US",
@@ -326,7 +326,7 @@
      "exit_date": "2026-11-23",
      "last": 361.82,
      "return_pct": -6.58,
-     "made_pct": -0.892
+     "made_pct": -0.894
     },
     {
      "market": "US",
@@ -337,7 +337,7 @@
      "exit_date": "2026-11-16",
      "last": 255.25,
      "return_pct": 9.09,
-     "made_pct": 0.209
+     "made_pct": 0.21
     },
     {
      "market": "US",
@@ -381,7 +381,7 @@
      "exit_date": "2026-11-16",
      "last": 20.7623,
      "return_pct": 11.09,
-     "made_pct": 0.256
+     "made_pct": 0.257
     },
     {
      "market": "US",
@@ -392,7 +392,7 @@
      "exit_date": "2026-11-16",
      "last": 169.53,
      "return_pct": -5.29,
-     "made_pct": -0.129
+     "made_pct": -0.13
     },
     {
      "market": "US",
@@ -403,7 +403,7 @@
      "exit_date": "2026-11-16",
      "last": 216.74,
      "return_pct": 23.39,
-     "made_pct": 0.853
+     "made_pct": 0.855
     },
     {
      "market": "US",
@@ -414,7 +414,7 @@
      "exit_date": "2026-11-16",
      "last": 146.9636,
      "return_pct": -5.5,
-     "made_pct": -0.284
+     "made_pct": -0.285
     },
     {
      "market": "US",
@@ -436,7 +436,7 @@
      "exit_date": "2026-11-09",
      "last": 99.72,
      "return_pct": -24.51,
-     "made_pct": -0.62
+     "made_pct": -0.621
     },
     {
      "market": "US",
@@ -447,7 +447,7 @@
      "exit_date": "2026-11-09",
      "last": 473.39,
      "return_pct": -23.87,
-     "made_pct": -1.047
+     "made_pct": -1.049
     },
     {
      "market": "US",
@@ -458,7 +458,7 @@
      "exit_date": "2026-11-09",
      "last": 547.925,
      "return_pct": -42.97,
-     "made_pct": -1.606
+     "made_pct": -1.608
     },
     {
      "market": "US",
@@ -469,7 +469,7 @@
      "exit_date": "2026-11-09",
      "last": 45.7844,
      "return_pct": -25.86,
-     "made_pct": -1.32
+     "made_pct": -1.322
     },
     {
      "market": "US",
@@ -480,7 +480,7 @@
      "exit_date": "2026-11-09",
      "last": 278.5,
      "return_pct": -23.28,
-     "made_pct": -0.368
+     "made_pct": -0.369
     },
     {
      "market": "US",
@@ -491,7 +491,7 @@
      "exit_date": "2026-11-09",
      "last": 337.35,
      "return_pct": -28.26,
-     "made_pct": -1.307
+     "made_pct": -1.31
     },
     {
      "market": "US",
@@ -502,7 +502,7 @@
      "exit_date": "2026-11-02",
      "last": 154.0453,
      "return_pct": -10.03,
-     "made_pct": -0.611
+     "made_pct": -0.612
     },
     {
      "market": "US",
@@ -513,7 +513,7 @@
      "exit_date": "2026-10-26",
      "last": 87.94,
      "return_pct": -30.2,
-     "made_pct": -0.675
+     "made_pct": -0.676
     },
     {
      "market": "US",
@@ -535,7 +535,7 @@
      "exit_date": "2026-10-19",
      "last": 165.39,
      "return_pct": -18.76,
-     "made_pct": -0.772
+     "made_pct": -0.773
     },
     {
      "market": "US",
@@ -546,7 +546,7 @@
      "exit_date": "2026-10-09",
      "last": 162.94,
      "return_pct": -17.47,
-     "made_pct": -0.635
+     "made_pct": -0.636
     },
     {
      "market": "US",
@@ -579,7 +579,7 @@
      "exit_date": "2026-10-01",
      "last": 264.1276,
      "return_pct": -23.62,
-     "made_pct": -0.599
+     "made_pct": -0.601
     },
     {
      "market": "US",
@@ -612,7 +612,7 @@
      "exit_date": "2026-09-15",
      "last": 842.705,
      "return_pct": -16.01,
-     "made_pct": -0.404
+     "made_pct": -0.405
     },
     {
      "market": "US",
@@ -623,7 +623,7 @@
      "exit_date": "2026-09-15",
      "last": 211.03,
      "return_pct": -27.93,
-     "made_pct": -0.701
+     "made_pct": -0.702
     },
     {
      "market": "US",
@@ -634,7 +634,7 @@
      "exit_date": "2026-09-15",
      "last": 798.5672,
      "return_pct": -23.62,
-     "made_pct": -0.594
+     "made_pct": -0.595
     },
     {
      "market": "US",
@@ -645,7 +645,7 @@
      "exit_date": "2026-09-15",
      "last": 337.6155,
      "return_pct": -24.83,
-     "made_pct": -0.624
+     "made_pct": -0.625
     },
     {
      "market": "US",
@@ -656,7 +656,7 @@
      "exit_date": "2026-09-15",
      "last": 1613.4814,
      "return_pct": -18.26,
-     "made_pct": -0.824
+     "made_pct": -0.826
     },
     {
      "market": "US",
@@ -667,7 +667,7 @@
      "exit_date": "2026-09-15",
      "last": 224.06,
      "return_pct": -22.26,
-     "made_pct": -1.66
+     "made_pct": -1.663
     },
     {
      "market": "US",
@@ -678,7 +678,7 @@
      "exit_date": "2026-09-15",
      "last": 501.7,
      "return_pct": -10.16,
-     "made_pct": -1.489
+     "made_pct": -1.491
     },
     {
      "market": "US",
@@ -689,7 +689,7 @@
      "exit_date": "2026-09-08",
      "last": 281.05,
      "return_pct": -30.92,
-     "made_pct": -0.531
+     "made_pct": -0.532
     },
     {
      "market": "US",
@@ -700,7 +700,7 @@
      "exit_date": "2026-09-08",
      "last": 78.9878,
      "return_pct": -16.26,
-     "made_pct": -0.537
+     "made_pct": -0.538
     },
     {
      "market": "US",
@@ -711,7 +711,7 @@
      "exit_date": "2026-09-08",
      "last": 240.7636,
      "return_pct": -11.0,
-     "made_pct": -0.432
+     "made_pct": -0.433
     },
     {
      "market": "US",
@@ -722,7 +722,7 @@
      "exit_date": "2026-09-08",
      "last": 108.9476,
      "return_pct": -16.53,
-     "made_pct": -0.574
+     "made_pct": -0.575
     },
     {
      "market": "US",
@@ -733,7 +733,7 @@
      "exit_date": "2026-09-01",
      "last": 758.1522,
      "return_pct": -15.64,
-     "made_pct": -0.23
+     "made_pct": -0.231
     },
     {
      "market": "US",
@@ -744,7 +744,7 @@
      "exit_date": "2026-09-01",
      "last": 94.314,
      "return_pct": -12.95,
-     "made_pct": -0.191
+     "made_pct": -0.192
     },
     {
      "market": "US",
@@ -766,7 +766,7 @@
      "exit_date": "2026-09-01",
      "last": 16.5184,
      "return_pct": -8.05,
-     "made_pct": -0.327
+     "made_pct": -0.328
     },
     {
      "market": "US",
@@ -777,7 +777,7 @@
      "exit_date": "2026-09-01",
      "last": 176.32,
      "return_pct": -32.69,
-     "made_pct": -2.443
+     "made_pct": -2.448
     },
     {
      "market": "US",
@@ -788,7 +788,7 @@
      "exit_date": "2026-09-01",
      "last": 69.32,
      "return_pct": -29.44,
-     "made_pct": -1.929
+     "made_pct": -1.933
     },
     {
      "market": "US",
@@ -799,7 +799,7 @@
      "exit_date": "2026-08-25",
      "last": 141.4617,
      "return_pct": -36.27,
-     "made_pct": -0.905
+     "made_pct": -0.906
     },
     {
      "market": "US",
@@ -810,7 +810,7 @@
      "exit_date": "2026-08-25",
      "last": 260.9626,
      "return_pct": -14.25,
-     "made_pct": -0.777
+     "made_pct": -0.778
     },
     {
      "market": "US",
@@ -821,7 +821,7 @@
      "exit_date": "2026-08-17",
      "last": 278.64,
      "return_pct": -15.01,
-     "made_pct": -0.405
+     "made_pct": -0.406
     },
     {
      "market": "US",
@@ -832,7 +832,7 @@
      "exit_date": "2026-08-17",
      "last": 861.98,
      "return_pct": -14.77,
-     "made_pct": -0.663
+     "made_pct": -0.664
     },
     {
      "market": "US",
@@ -843,7 +843,7 @@
      "exit_date": "2026-08-17",
      "last": 1072.0429,
      "return_pct": -7.89,
-     "made_pct": -0.416
+     "made_pct": -0.417
     },
     {
      "market": "KR",
@@ -854,7 +854,7 @@
      "exit_date": "2026-08-10",
      "last": 70100.0,
      "return_pct": -5.52,
-     "made_pct": -0.109
+     "made_pct": -0.11
     },
     {
      "market": "KR",
@@ -876,7 +876,7 @@
      "exit_date": "2026-08-10",
      "last": 382500.0,
      "return_pct": -4.99,
-     "made_pct": -0.099
+     "made_pct": -0.1
     },
     {
      "market": "US",
@@ -887,7 +887,7 @@
      "exit_date": "2026-08-10",
      "last": 59.75,
      "return_pct": -28.41,
-     "made_pct": -0.547
+     "made_pct": -0.548
     },
     {
      "market": "KR",
@@ -898,7 +898,7 @@
      "exit_date": "2026-08-10",
      "last": 424500.0,
      "return_pct": -45.37,
-     "made_pct": -1.821
+     "made_pct": -1.825
     },
     {
      "market": "KR",
@@ -909,7 +909,7 @@
      "exit_date": "2026-08-03",
      "last": 540000.0,
      "return_pct": -36.12,
-     "made_pct": -0.844
+     "made_pct": -0.845
     },
     {
      "market": "US",
@@ -920,7 +920,7 @@
      "exit_date": "2026-08-03",
      "last": 184.085,
      "return_pct": -34.01,
-     "made_pct": -1.352
+     "made_pct": -1.354
     },
     {
      "market": "KR",
@@ -931,7 +931,7 @@
      "exit_date": "2026-08-03",
      "last": 81500.0,
      "return_pct": -41.05,
-     "made_pct": -2.372
+     "made_pct": -2.376
     },
     {
      "market": "KR",
@@ -942,7 +942,7 @@
      "exit_date": "2026-08-03",
      "last": 93900.0,
      "return_pct": -46.95,
-     "made_pct": -2.833
+     "made_pct": -2.838
     },
     {
      "market": "US",
@@ -953,7 +953,7 @@
      "exit_date": "2026-08-03",
      "last": 297.5,
      "return_pct": -23.61,
-     "made_pct": -0.869
+     "made_pct": -0.87
     },
     {
      "market": "US",
@@ -964,7 +964,7 @@
      "exit_date": "2026-08-03",
      "last": 180.4806,
      "return_pct": -45.17,
-     "made_pct": -3.243
+     "made_pct": -3.249
     },
     {
      "market": "KR",
@@ -975,7 +975,7 @@
      "exit_date": "2026-08-03",
      "last": 248000.0,
      "return_pct": -9.85,
-     "made_pct": -1.2
+     "made_pct": -1.202
     },
     {
      "market": "KR",
@@ -986,7 +986,7 @@
      "exit_date": "2026-08-03",
      "last": 129900.0,
      "return_pct": 12.51,
-     "made_pct": 0.64
+     "made_pct": 0.641
     },
     {
      "market": "US",
@@ -997,7 +997,7 @@
      "exit_date": "2026-08-03",
      "last": 88.4,
      "return_pct": -31.14,
-     "made_pct": -1.608
+     "made_pct": -1.611
     },
     {
      "market": "US",
@@ -1008,7 +1008,7 @@
      "exit_date": "2026-08-03",
      "last": 786.2362,
      "return_pct": 64.65,
-     "made_pct": 0.488
+     "made_pct": 0.489
     },
     {
      "market": "US",
@@ -1019,7 +1019,7 @@
      "exit_date": "2026-08-03",
      "last": 144.98,
      "return_pct": 19.5,
-     "made_pct": 1.477
+     "made_pct": 1.48
     },
     {
      "market": "KR",
@@ -1030,7 +1030,7 @@
      "exit_date": "2026-08-03",
      "last": 1221000.0,
      "return_pct": 169.05,
-     "made_pct": 11.323
+     "made_pct": 11.343
     },
     {
      "market": "KR",
@@ -1041,7 +1041,7 @@
      "exit_date": "2026-08-03",
      "last": 189000.0,
      "return_pct": 56.61,
-     "made_pct": 2.55
+     "made_pct": 2.555
     },
     {
      "market": "KR",
@@ -1052,7 +1052,7 @@
      "exit_date": "2026-08-03",
      "last": 102300.0,
      "return_pct": 39.01,
-     "made_pct": 3.687
+     "made_pct": 3.694
     },
     {
      "market": "KR",
@@ -1063,7 +1063,7 @@
      "exit_date": "2026-08-03",
      "last": 126400.0,
      "return_pct": 70.36,
-     "made_pct": 5.005
+     "made_pct": 5.013
     },
     {
      "market": "KR",
@@ -1074,7 +1074,7 @@
      "exit_date": "2026-08-03",
      "last": 64800.0,
      "return_pct": 49.06,
-     "made_pct": 3.119
+     "made_pct": 3.125
     },
     {
      "market": "KR",
@@ -1085,7 +1085,7 @@
      "exit_date": "2026-08-03",
      "last": 1642000.0,
      "return_pct": 203.98,
-     "made_pct": 3.115
+     "made_pct": 3.112
     },
     {
      "market": "KR",
@@ -1096,7 +1096,7 @@
      "exit_date": "2026-07-23",
      "last": 77100.0,
      "return_pct": -15.33,
-     "made_pct": -0.825
+     "made_pct": -0.827
     },
     {
      "market": "KR",
@@ -1107,7 +1107,7 @@
      "exit_date": "2026-07-23",
      "last": 71900.0,
      "return_pct": -11.04,
-     "made_pct": -0.775
+     "made_pct": -0.777
     },
     {
      "market": "KR",
@@ -1118,7 +1118,7 @@
      "exit_date": "2026-07-23",
      "last": 1291000.0,
      "return_pct": 90.21,
-     "made_pct": 5.398
+     "made_pct": 5.408
     },
     {
      "market": "US",
@@ -1129,7 +1129,7 @@
      "exit_date": "2026-07-23",
      "last": 903.1082,
      "return_pct": 73.53,
-     "made_pct": 1.22
+     "made_pct": 1.222
     },
     {
      "market": "US",
@@ -1140,7 +1140,7 @@
      "exit_date": "2026-07-23",
      "last": 555.2469,
      "return_pct": 53.24,
-     "made_pct": 2.737
+     "made_pct": 2.741
     },
     {
      "market": "KR",
@@ -1151,7 +1151,7 @@
      "exit_date": "2026-07-15",
      "last": 12600.0,
      "return_pct": -43.97,
-     "made_pct": -1.318
+     "made_pct": -1.321
     },
     {
      "market": "US",
@@ -1162,7 +1162,7 @@
      "exit_date": "2026-07-15",
      "last": 813.95,
      "return_pct": -16.08,
-     "made_pct": -0.486
+     "made_pct": -0.487
     },
     {
      "market": "KR",
@@ -1173,7 +1173,7 @@
      "exit_date": "2026-07-15",
      "last": 74000.0,
      "return_pct": -17.83,
-     "made_pct": -0.735
+     "made_pct": -0.736
     },
     {
      "market": "KR",
@@ -1217,7 +1217,7 @@
      "exit_date": "2026-07-08",
      "last": 312.15,
      "return_pct": -24.89,
-     "made_pct": -0.52
+     "made_pct": -0.521
     },
     {
      "market": "US",
@@ -1272,7 +1272,7 @@
      "exit_date": "2026-07-08",
      "last": 90.61,
      "return_pct": -27.38,
-     "made_pct": -0.572
+     "made_pct": -0.573
     },
     {
      "market": "US",
@@ -1283,7 +1283,7 @@
      "exit_date": "2026-07-08",
      "last": 670.57,
      "return_pct": -26.91,
-     "made_pct": -0.562
+     "made_pct": -0.563
     },
     {
      "market": "US",
@@ -1305,7 +1305,7 @@
      "exit_date": "2026-07-01",
      "last": 202500.0,
      "return_pct": -46.22,
-     "made_pct": -1.1
+     "made_pct": -1.102
     },
     {
      "market": "KR",
@@ -1316,7 +1316,7 @@
      "exit_date": "2026-07-01",
      "last": 54000.0,
      "return_pct": -31.05,
-     "made_pct": -0.741
+     "made_pct": -0.742
     },
     {
      "market": "KR",
@@ -1327,7 +1327,7 @@
      "exit_date": "2026-07-01",
      "last": 541000.0,
      "return_pct": -42.12,
-     "made_pct": -1.003
+     "made_pct": -1.005
     },
     {
      "market": "KR",
@@ -1349,7 +1349,7 @@
      "exit_date": "2026-07-01",
      "last": 466.2,
      "return_pct": 2.75,
-     "made_pct": -1.029
+     "made_pct": -1.031
     },
     {
      "market": "KR",
@@ -1360,7 +1360,7 @@
      "exit_date": "2026-07-01",
      "last": 153700.0,
      "return_pct": 234.25,
-     "made_pct": 7.526
+     "made_pct": 7.565
     },
     {
      "market": "KR",
@@ -1371,7 +1371,7 @@
      "exit_date": "2026-06-23",
      "last": 43200.0,
      "return_pct": 17.08,
-     "made_pct": 0.605
+     "made_pct": 0.606
     },
     {
      "market": "KR",
@@ -1382,7 +1382,7 @@
      "exit_date": "2026-06-23",
      "last": 251000.0,
      "return_pct": 45.01,
-     "made_pct": 1.74
+     "made_pct": 1.743
     },
     {
      "market": "KR",
@@ -1393,7 +1393,7 @@
      "exit_date": "2026-06-23",
      "last": 198000.0,
      "return_pct": 157.45,
-     "made_pct": 4.606
+     "made_pct": 4.614
     },
     {
      "market": "KR",
@@ -1404,7 +1404,7 @@
      "exit_date": "2026-06-23",
      "last": 142300.0,
      "return_pct": 28.15,
-     "made_pct": 1.331
+     "made_pct": 1.334
     },
     {
      "market": "KR",
@@ -1415,7 +1415,7 @@
      "exit_date": "2026-06-16",
      "last": 95100.0,
      "return_pct": -24.04,
-     "made_pct": -0.571
+     "made_pct": -0.572
     },
     {
      "market": "KR",
@@ -1426,7 +1426,7 @@
      "exit_date": "2026-06-16",
      "last": 33900.0,
      "return_pct": -43.16,
-     "made_pct": -1.848
+     "made_pct": -1.852
     },
     {
      "market": "KR",
@@ -1437,7 +1437,7 @@
      "exit_date": "2026-06-09",
      "last": 106900.0,
      "return_pct": -40.75,
-     "made_pct": -1.31
+     "made_pct": -1.313
     },
     {
      "market": "KR",
@@ -1448,7 +1448,7 @@
      "exit_date": "2026-06-09",
      "last": 35267.05,
      "return_pct": -30.92,
-     "made_pct": -1.085
+     "made_pct": -1.087
     },
     {
      "market": "US",
@@ -1481,7 +1481,7 @@
      "exit_date": "2026-06-01",
      "last": 360000.0,
      "return_pct": 80.64,
-     "made_pct": 0.895
+     "made_pct": 0.897
     },
     {
      "market": "KR",
@@ -1492,7 +1492,7 @@
      "exit_date": "2026-06-01",
      "last": 25050.0,
      "return_pct": 104.01,
-     "made_pct": 3.93
+     "made_pct": 3.937
     },
     {
      "market": "KR",
@@ -1503,7 +1503,7 @@
      "exit_date": "2026-05-27",
      "last": 3893000.0,
      "return_pct": 70.59,
-     "made_pct": 2.11
+     "made_pct": 2.114
     },
     {
      "market": "KR",
@@ -1536,7 +1536,7 @@
      "exit_date": "2026-05-19",
      "last": 34400.0,
      "return_pct": 11.97,
-     "made_pct": 0.695
+     "made_pct": 0.696
     },
     {
      "market": "KR",
@@ -1547,7 +1547,7 @@
      "exit_date": "2026-05-12",
      "last": 290000.0,
      "return_pct": 34.97,
-     "made_pct": 0.541
+     "made_pct": 0.542
     },
     {
      "market": "KR",
@@ -1591,7 +1591,7 @@
      "exit_date": "2026-05-12",
      "last": 676000.0,
      "return_pct": 58.42,
-     "made_pct": 1.784
+     "made_pct": 1.788
     },
     {
      "market": "KR",
@@ -1602,7 +1602,7 @@
      "exit_date": "2026-05-12",
      "last": 190200.0,
      "return_pct": 24.22,
-     "made_pct": 0.575
+     "made_pct": 0.576
     },
     {
      "market": "KR",
@@ -1635,7 +1635,7 @@
      "exit_date": "2026-05-12",
      "last": 240500.0,
      "return_pct": 40.91,
-     "made_pct": 0.614
+     "made_pct": 0.615
     },
     {
      "market": "KR",
@@ -1646,7 +1646,7 @@
      "exit_date": "2026-05-04",
      "last": 72700.0,
      "return_pct": 16.41,
-     "made_pct": 0.269
+     "made_pct": 0.27
     },
     {
      "market": "KR",
@@ -1657,7 +1657,7 @@
      "exit_date": "2026-05-04",
      "last": 48000.0,
      "return_pct": 21.34,
-     "made_pct": 0.351
+     "made_pct": 0.352
     },
     {
      "market": "KR",
@@ -1679,7 +1679,7 @@
      "exit_date": "2026-05-04",
      "last": 300000.0,
      "return_pct": 24.76,
-     "made_pct": 0.408
+     "made_pct": 0.409
     },
     {
      "market": "KR",
@@ -1690,7 +1690,7 @@
      "exit_date": "2026-05-04",
      "last": 162300.0,
      "return_pct": 26.59,
-     "made_pct": 0.438
+     "made_pct": 0.439
     },
     {
      "market": "KR",
@@ -1734,7 +1734,7 @@
      "exit_date": "2026-05-04",
      "last": 525000.0,
      "return_pct": 33.91,
-     "made_pct": 0.56
+     "made_pct": 0.561
     },
     {
      "market": "KR",
@@ -1745,7 +1745,7 @@
      "exit_date": "2026-05-04",
      "last": 98800.0,
      "return_pct": 35.36,
-     "made_pct": 0.584
+     "made_pct": 0.585
     },
     {
      "market": "KR",
@@ -1778,7 +1778,7 @@
      "exit_date": "2026-04-22",
      "last": 292000.0,
      "return_pct": -13.05,
-     "made_pct": -0.559
+     "made_pct": -0.56
     },
     {
      "market": "KR",
@@ -1789,7 +1789,7 @@
      "exit_date": "2026-04-22",
      "last": 97700.0,
      "return_pct": -8.03,
-     "made_pct": -0.386
+     "made_pct": -0.387
     },
     {
      "market": "KR",
@@ -1800,7 +1800,7 @@
      "exit_date": "2026-04-22",
      "last": 463000.0,
      "return_pct": -43.56,
-     "made_pct": -1.964
+     "made_pct": -1.968
     },
     {
      "market": "KR",
@@ -1811,7 +1811,7 @@
      "exit_date": "2026-04-22",
      "last": 22550.0,
      "return_pct": 132.74,
-     "made_pct": 4.241
+     "made_pct": 4.249
     },
     {
      "market": "KR",
@@ -1822,7 +1822,7 @@
      "exit_date": "2026-04-22",
      "last": 44000.0,
      "return_pct": 101.84,
-     "made_pct": -0.72
+     "made_pct": -0.729
     },
     {
      "market": "KR",
@@ -1833,7 +1833,7 @@
      "exit_date": "2026-04-15",
      "last": 112400.0,
      "return_pct": -12.61,
-     "made_pct": -0.392
+     "made_pct": -0.393
     },
     {
      "market": "KR",
@@ -1866,7 +1866,7 @@
      "exit_date": "2026-04-15",
      "last": 58900.0,
      "return_pct": 12.17,
-     "made_pct": -0.366
+     "made_pct": -0.367
     },
     {
      "market": "KR",
@@ -1877,7 +1877,7 @@
      "exit_date": "2026-04-15",
      "last": 173200.0,
      "return_pct": 63.36,
-     "made_pct": 1.272
+     "made_pct": 1.275
     },
     {
      "market": "KR",
@@ -1888,7 +1888,7 @@
      "exit_date": "2026-04-15",
      "last": 54700.0,
      "return_pct": 66.36,
-     "made_pct": 2.227
+     "made_pct": 2.231
     },
     {
      "market": "KR",
@@ -1899,7 +1899,7 @@
      "exit_date": "2026-04-15",
      "last": 94700.0,
      "return_pct": 55.65,
-     "made_pct": 0.571
+     "made_pct": 0.572
     },
     {
      "market": "KR",
@@ -1910,7 +1910,7 @@
      "exit_date": "2026-04-15",
      "last": 24250.0,
      "return_pct": 18.69,
-     "made_pct": 0.929
+     "made_pct": 0.985
     },
     {
      "market": "KR",
@@ -1932,7 +1932,7 @@
      "exit_date": "2026-04-08",
      "last": 153200.0,
      "return_pct": -12.61,
-     "made_pct": -0.219
+     "made_pct": -0.22
     },
     {
      "market": "KR",
@@ -1943,7 +1943,7 @@
      "exit_date": "2026-04-08",
      "last": 87700.0,
      "return_pct": 14.93,
-     "made_pct": 0.252
+     "made_pct": 0.253
     },
     {
      "market": "KR",
@@ -1965,7 +1965,7 @@
      "exit_date": "2026-04-08",
      "last": 54700.0,
      "return_pct": -28.97,
-     "made_pct": -0.489
+     "made_pct": -0.49
     },
     {
      "market": "KR",
@@ -1976,7 +1976,7 @@
      "exit_date": "2026-04-08",
      "last": 122400.0,
      "return_pct": 76.94,
-     "made_pct": 1.583
+     "made_pct": 1.586
     },
     {
      "market": "KR",
@@ -1987,7 +1987,7 @@
      "exit_date": "2026-04-08",
      "last": 103700.0,
      "return_pct": 56.73,
-     "made_pct": 0.443
+     "made_pct": 0.528
     },
     {
      "market": "US",
@@ -1998,7 +1998,7 @@
      "exit_date": "2026-04-01",
      "last": 81.5362,
      "return_pct": 5.93,
-     "made_pct": 0.417
+     "made_pct": 0.418
     },
     {
      "market": "KR",
@@ -2009,7 +2009,7 @@
      "exit_date": "2026-04-01",
      "last": 47643.61,
      "return_pct": -20.35,
-     "made_pct": -0.88
+     "made_pct": -0.882
     },
     {
      "market": "KR",
@@ -2020,7 +2020,7 @@
      "exit_date": "2026-04-01",
      "last": 381000.0,
      "return_pct": 27.34,
-     "made_pct": 0.492
+     "made_pct": 0.522
     },
     {
      "market": "US",
@@ -2031,7 +2031,7 @@
      "exit_date": "2026-04-01",
      "last": 734.875,
      "return_pct": 96.7,
-     "made_pct": 5.226
+     "made_pct": 5.206
     },
     {
      "market": "KR",
@@ -2042,7 +2042,7 @@
      "exit_date": "2026-04-01",
      "last": 110300.0,
      "return_pct": 131.04,
-     "made_pct": 1.525
+     "made_pct": 1.689
     },
     {
      "market": "US",
@@ -2053,7 +2053,7 @@
      "exit_date": "2026-04-01",
      "last": 348.8015,
      "return_pct": 46.88,
-     "made_pct": 2.31
+     "made_pct": 2.089
     },
     {
      "market": "US",
@@ -2064,7 +2064,7 @@
      "exit_date": "2026-04-01",
      "last": 280.1881,
      "return_pct": 146.54,
-     "made_pct": 2.313
+     "made_pct": 2.271
     },
     {
      "market": "KR",
@@ -2075,7 +2075,7 @@
      "exit_date": "2026-04-01",
      "last": 508000.0,
      "return_pct": 112.15,
-     "made_pct": 3.7
+     "made_pct": 3.604
     },
     {
      "market": "KR",
@@ -2086,7 +2086,7 @@
      "exit_date": "2026-03-24",
      "last": 14560.0,
      "return_pct": -26.2,
-     "made_pct": -0.5
+     "made_pct": -0.501
     },
     {
      "market": "US",
@@ -2097,7 +2097,7 @@
      "exit_date": "2026-03-24",
      "last": 405.0,
      "return_pct": 18.83,
-     "made_pct": 0.353
+     "made_pct": 0.354
     },
     {
      "market": "US",
@@ -2108,7 +2108,7 @@
      "exit_date": "2026-03-24",
      "last": 401.0318,
      "return_pct": 43.77,
-     "made_pct": 2.022
+     "made_pct": 1.961
     },
     {
      "market": "KR",
@@ -2119,7 +2119,7 @@
      "exit_date": "2026-03-17",
      "last": 116200.0,
      "return_pct": -8.29,
-     "made_pct": -0.137
+     "made_pct": -0.138
     },
     {
      "market": "KR",
@@ -2130,7 +2130,7 @@
      "exit_date": "2026-03-17",
      "last": 39275.12,
      "return_pct": -7.19,
-     "made_pct": -0.298
+     "made_pct": -0.299
     },
     {
      "market": "US",
@@ -2163,7 +2163,7 @@
      "exit_date": "2026-03-10",
      "last": 45450.0,
      "return_pct": 32.56,
-     "made_pct": 0.411
+     "made_pct": 0.412
     },
     {
      "market": "KR",
@@ -2174,7 +2174,7 @@
      "exit_date": "2026-03-03",
      "last": 278000.0,
      "return_pct": -16.35,
-     "made_pct": -0.273
+     "made_pct": -0.274
     },
     {
      "market": "KR",
@@ -2207,7 +2207,7 @@
      "exit_date": "2026-02-26",
      "last": 37400.0,
      "return_pct": 173.1,
-     "made_pct": 3.825
+     "made_pct": 3.679
     },
     {
      "market": "KR",
@@ -2218,7 +2218,7 @@
      "exit_date": "2026-02-26",
      "last": 152600.0,
      "return_pct": 61.86,
-     "made_pct": 1.854
+     "made_pct": 1.853
     },
     {
      "market": "KR",
@@ -2229,7 +2229,7 @@
      "exit_date": "2026-02-19",
      "last": 143937.23,
      "return_pct": -11.08,
-     "made_pct": -0.157
+     "made_pct": -0.158
     },
     {
      "market": "KR",
@@ -2240,7 +2240,7 @@
      "exit_date": "2026-02-19",
      "last": 186700.0,
      "return_pct": 8.43,
-     "made_pct": 0.006
+     "made_pct": -0.007
     },
     {
      "market": "KR",
@@ -2251,7 +2251,7 @@
      "exit_date": "2026-02-19",
      "last": 265000.0,
      "return_pct": 23.63,
-     "made_pct": 0.469
+     "made_pct": 0.475
     },
     {
      "market": "KR",
@@ -2306,7 +2306,7 @@
      "exit_date": "2026-02-02",
      "last": 28700.0,
      "return_pct": 1.01,
-     "made_pct": -0.241
+     "made_pct": -0.246
     },
     {
      "market": "KR",
@@ -2317,7 +2317,7 @@
      "exit_date": "2026-02-02",
      "last": 80900.0,
      "return_pct": 34.07,
-     "made_pct": 0.618
+     "made_pct": 0.737
     },
     {
      "market": "KR",
@@ -2328,7 +2328,7 @@
      "exit_date": "2026-02-02",
      "last": 212500.0,
      "return_pct": 4.01,
-     "made_pct": -0.007
+     "made_pct": -0.097
     },
     {
      "market": "KR",
@@ -2339,7 +2339,7 @@
      "exit_date": "2026-01-23",
      "last": 504000.0,
      "return_pct": 11.18,
-     "made_pct": 0.001
+     "made_pct": 0.055
     },
     {
      "market": "KR",
@@ -2350,7 +2350,7 @@
      "exit_date": "2026-01-23",
      "last": 245500.0,
      "return_pct": -15.54,
-     "made_pct": -0.324
+     "made_pct": -0.188
     },
     {
      "market": "KR",
@@ -2361,7 +2361,7 @@
      "exit_date": "2026-01-23",
      "last": 26037.41,
      "return_pct": -11.78,
-     "made_pct": -0.326
+     "made_pct": -0.389
     },
     {
      "market": "KR",
@@ -2372,7 +2372,7 @@
      "exit_date": "2026-01-23",
      "last": 192000.0,
      "return_pct": 9.09,
-     "made_pct": -0.057
+     "made_pct": -0.02
     },
     {
      "market": "KR",
@@ -2383,7 +2383,7 @@
      "exit_date": "2026-01-23",
      "last": 64400.0,
      "return_pct": 30.64,
-     "made_pct": 0.405
+     "made_pct": 0.411
     },
     {
      "market": "KR",
@@ -2394,7 +2394,7 @@
      "exit_date": "2026-01-23",
      "last": 23500.0,
      "return_pct": 4.96,
-     "made_pct": 0.036
+     "made_pct": 0.02
     },
     {
      "market": "KR",
@@ -2405,7 +2405,7 @@
      "exit_date": "2026-01-16",
      "last": 57400.0,
      "return_pct": -6.74,
-     "made_pct": 0.045
+     "made_pct": 0.075
     },
     {
      "market": "KR",
@@ -2416,7 +2416,7 @@
      "exit_date": "2026-01-16",
      "last": 910000.0,
      "return_pct": 8.03,
-     "made_pct": 0.175
+     "made_pct": 0.193
     },
     {
      "market": "KR",
@@ -2427,7 +2427,7 @@
      "exit_date": "2026-01-16",
      "last": 45250.0,
      "return_pct": -5.52,
-     "made_pct": -0.023
+     "made_pct": -0.056
     },
     {
      "market": "KR",
@@ -2438,7 +2438,7 @@
      "exit_date": "2026-01-16",
      "last": 124300.0,
      "return_pct": 91.35,
-     "made_pct": -0.113
+     "made_pct": -0.053
     },
     {
      "market": "KR",
@@ -2449,7 +2449,7 @@
      "exit_date": "2026-01-16",
      "last": 239000.0,
      "return_pct": 134.53,
-     "made_pct": -0.094
+     "made_pct": -0.049
     },
     {
      "market": "KR",
@@ -2460,7 +2460,7 @@
      "exit_date": "2026-01-09",
      "last": 95700.0,
      "return_pct": 30.57,
-     "made_pct": 0.391
+     "made_pct": 0.479
     },
     {
      "market": "KR",
@@ -2471,7 +2471,7 @@
      "exit_date": "2026-01-09",
      "last": 759000.0,
      "return_pct": 2.16,
-     "made_pct": -0.034
+     "made_pct": -0.077
     },
     {
      "market": "KR",
@@ -2482,7 +2482,7 @@
      "exit_date": "2026-01-09",
      "last": 43150.0,
      "return_pct": -3.85,
-     "made_pct": -0.162
+     "made_pct": -0.142
     },
     {
      "market": "KR",
@@ -2493,7 +2493,7 @@
      "exit_date": "2026-01-09",
      "last": 26318.59,
      "return_pct": 32.0,
-     "made_pct": -0.082
+     "made_pct": -0.07
     },
     {
      "market": "KR",
@@ -2504,7 +2504,7 @@
      "exit_date": "2026-01-02",
      "last": 113000.0,
      "return_pct": 1.21,
-     "made_pct": 0.07
+     "made_pct": 0.095
     },
     {
      "market": "KR",
@@ -2515,7 +2515,7 @@
      "exit_date": "2026-01-02",
      "last": 45550.0,
      "return_pct": -19.13,
-     "made_pct": 0.034
+     "made_pct": 0.027
     },
     {
      "market": "KR",
@@ -2526,7 +2526,7 @@
      "exit_date": "2026-01-02",
      "last": 12970.0,
      "return_pct": -4.31,
-     "made_pct": -0.019
+     "made_pct": -0.017
     },
     {
      "market": "KR",
@@ -2537,7 +2537,7 @@
      "exit_date": "2026-01-02",
      "last": 256000.0,
      "return_pct": -17.62,
-     "made_pct": 0.092
+     "made_pct": 0.124
     },
     {
      "market": "KR",
@@ -2548,7 +2548,7 @@
      "exit_date": "2026-01-02",
      "last": 75000.0,
      "return_pct": 32.68,
-     "made_pct": 0.125
+     "made_pct": 0.17
     }
    ]
   }

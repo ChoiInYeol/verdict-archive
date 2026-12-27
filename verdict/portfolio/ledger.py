@@ -15,7 +15,6 @@ from verdict.factory.live import Quotes
 from verdict.factory.spec import Plan
 
 WAIT = 5  # factory/engine.py
-YEAR = 366  # days, as the pages count one (apps/web/lib/ranges.ts)
 
 
 def _part(plan: Plan, quotes: Quotes, asked: dict[int, list[int]], idle_return: np.ndarray, first: int) -> tuple[np.ndarray, np.ndarray]:
@@ -98,7 +97,8 @@ def year(one: Followed, records: list[dict], quotes: Quotes, picks: list[dict]) 
     total, made = account(one, records, quotes)
     if total.empty:  # no session has followed its first evening yet
         return {"since": f"{quotes.days[-1]:%Y-%m-%d}", "picks": [{**{k: pick[k] for k in told}, "made_pct": None} for pick in picks]}
-    start = total.index[total.index >= quotes.days[-1] - pd.Timedelta(days=YEAR)][0]
+    ago = total.index[total.index <= quotes.days[-1] - pd.DateOffset(years=1)]  # as the pages count a year (apps/web/lib/ranges.ts)
+    start = ago[-1] if len(ago) else total.index[0]
     share = made[made.index > start] / total[start] * 100
     rows, left = [], {name: share[name].copy() for name in share.columns if share[name].any()}
     for pick in sorted(picks, key=lambda p: p["entry_date"] or "9999", reverse=True):  # a share bought twice: each day belongs to the later purchase that had begun

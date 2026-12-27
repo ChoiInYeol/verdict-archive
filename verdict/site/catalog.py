@@ -94,12 +94,20 @@ WAYS: dict[str, tuple[str, str]] = {
     "KOSPI": (BENCHMARKS["KOSPI"], "배당을 포함한 수익률입니다."), "SP500": (BENCHMARKS["SP500"], "배당을 포함해 원화로 계산한 수익률입니다."),
 }
 FOLLOWED = "이 사이트가 따르는 두 전략 중 하나입니다. 과거 성적을 보고 만든 규칙이라 실제보다 좋게 나왔을 수 있습니다."
-# States of the market at the start of a month: name, and how it is told.
+# States of the market at the start of a month: name, and where its index is.
 MARKET_STATES: dict[str, tuple[str, str]] = {
-    "turned_up": ("막 오르기 시작한 시장", "코스피가 200일선 위로 올라온 지 3개월이 안 된 때"), "up": ("오르던 시장", "코스피가 200일선 위에 3개월 넘게 있던 때"),
-    "turned_down": ("막 내리기 시작한 시장", "코스피가 200일선 아래로 내려온 지 3개월이 안 된 때"), "down": ("내리던 시장", "코스피가 200일선 아래에 3개월 넘게 있던 때"),
+    "turned_up": ("막 오르기 시작한 시장", "200일선 위로 올라온 지 3개월이 안 된 때"), "up": ("오르던 시장", "200일선 위에 3개월 넘게 있던 때"),
+    "turned_down": ("막 내리기 시작한 시장", "200일선 아래로 내려온 지 3개월이 안 된 때"), "down": ("내리던 시장", "200일선 아래에 3개월 넘게 있던 때"),
 }
-POOLS: dict[str, str] = {**INDEXES, "REPORTS": "학회 리포트 종목", "POOL": "한국·미국 대표 지수 종목과 학회 리포트 종목", "US": "S&P 500과 나스닥 100 종목"}
+
+# What the strategies on the board have in common, by the `family` of their files: name, and the idea behind it.
+FAMILIES: dict[str, tuple[str, str]] = {
+    "momentum": ("모멘텀", "많이 오른 종목을 삽니다."), "trend": ("추세", "지수가 오를 때만 주식을 보유합니다."), "value": ("저평가·낙폭", "이익이나 자산에 비해 싸거나 많이 내린 종목을 삽니다."),
+    "quality": ("퀄리티", "돈을 잘 버는 회사를 삽니다."), "defensive": ("저변동성", "주가가 덜 출렁이는 종목을 삽니다."), "small": ("소형주", "작은 회사를 삽니다."),
+    "multi": ("멀티팩터", "여러 기준을 함께 봅니다."), "mix": ("전략 배분", "위의 전략 여러 개에 나눠 투자합니다."),
+}
+COUNTRIES: dict[str, str] = {"KR": "한국", "US": "미국"}
+POOLS: dict[str, str] = {**INDEXES, "REPORTS": "학회 리포트 종목", "POOL": "한국·미국 대표 지수 종목과 학회 리포트 종목", "KR": "코스피 200과 코스닥 150 종목", "US": "S&P 500과 나스닥 100 종목"}
 
 # Retired strategies that the parameter tests still show, as the evidence for retiring them.
 RETIRED: dict[str, str] = {"W_allweather_chandelier": "리포트 종목을 사서 고점에서 크게 내리면 매도 (예전 전략)",

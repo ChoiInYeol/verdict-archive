@@ -62,14 +62,19 @@ class Table:
 
 # ── The method ───────────────────────────────────────────────────────────────
 
-def states(close: pd.Series, months: pd.PeriodIndex) -> np.ndarray:
-    """The place in STATES of each month, by the closes before its first day. The first averages are those of the closes there are."""
+def standing(close: pd.Series) -> pd.Series:
+    """The place in STATES of the market at each close. The first averages are those of the closes there are."""
     above = close > close.rolling(AVERAGE, min_periods=AVERAGE // 2).mean()
     turned = (above.astype(float).diff() != 0).rolling(LATELY, min_periods=1).max() > 0
+    return pd.Series(np.where(above, 0, 2) + np.where(turned, 0, 1), close.index)
+
+
+def states(close: pd.Series, months: pd.PeriodIndex) -> np.ndarray:
+    """That of each month, by the closes before its first day."""
     before = close.index.searchsorted(months.start_time) - 1
     if before.min() < 0:
         raise ValueError(f"no close before {months[before < 0][0]}")
-    return (np.where(above, 0, 2) + np.where(turned, 0, 1))[before]
+    return standing(close).to_numpy()[before]
 
 
 def worth(t: Table) -> np.ndarray:

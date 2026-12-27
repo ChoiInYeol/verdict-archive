@@ -13,8 +13,10 @@ from __future__ import annotations
 import datetime as dt
 import functools
 import json
+import math
 import time
 
+import numpy as np
 import pandas as pd
 
 from verdict import lake
@@ -65,6 +67,28 @@ def without_payouts(answer: pd.DataFrame) -> pd.DataFrame:
     kept = (own["Close"] / (own["Close"] + own["Dividends"])).where(large, 1.0)
     before = kept[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
     return pd.DataFrame({name.lower(): own[name] * before for name in ("Open", "High", "Low", "Close")} | {"volume": own["Volume"]}).rename_axis("date")
+
+
+@functools.cache
+def _splits() -> list[tuple[str, pd.Timestamp, float, bool]]:
+    """share, day, ratio, and whether the number of shares changed: a company that hands out a part of its business is stated as a split of an
+    odd ratio, 1.281 for one, and has as many shares as before."""
+    found = json.loads(lake.US_SPLITS.read_text(encoding="utf-8"))
+    return [(f"US_{ticker}", pd.Timestamp(day), ratio, abs(4 * max(ratio, 1 / ratio) % 1 - 0.5) > 0.499) for ticker, own in found.items() for day, ratio in (own or {}).items()]
+
+
+def split_since(shares: pd.Series, days: pd.Series) -> pd.Series:
+    """How many shares of today one of that day has become."""
+    return pd.Series([math.prod(ratio for name, day, ratio, real in _splits() if real and name == share and day > then) for share, then in zip(shares, days)], index=shares.index, dtype=float)
+
+
+def handed_out(days: pd.DatetimeIndex, shares: list[str]) -> np.ndarray:
+    """By how much the adjusted closes of a share lie under what was paid for it that day, for the parts of the company that were handed out since."""
+    at, out = {share: j for j, share in enumerate(shares)}, np.ones((len(days), len(shares)))
+    for share, day, ratio, real in _splits():
+        if not real and share in at:
+            out[days < day, at[share]] *= ratio
+    return out
 
 
 def fetch() -> None:

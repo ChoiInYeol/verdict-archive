@@ -39,6 +39,8 @@ SILVER_NAME_TICKER = SILVER_REFERENCE / "kr_name_ticker.json"
 SILVER_CORRECTIONS = SILVER_REFERENCE / "corrections.json"  # curated manual corrections
 SILVER_BOARDS = SILVER_REFERENCE / "kr_boards.json"         # KOSPI or KOSDAQ per code (prices/warm.py), for Yahoo's symbols
 SILVER_US_MEMBERS = SILVER_REFERENCE / "us_index_members.json"  # S&P 500 and Nasdaq 100 by day (market/us_members.py); others' work, licence inside
+SILVER_CIKS = SILVER_REFERENCE / "us_ciks.csv"              # the SEC's number of each American share (market/accounts.py)
+SILVER_US_ACCOUNTS = SILVER / "accounts" / "us.parquet"     # earnings and net worth by quarter, as filed with the SEC (market/accounts.py)
 SILVER_PRICES = SILVER / "prices"                        # {MARKET}_{ticker}.csv, IDX_{name}.csv (git-ignored)
 
 # ── Gold: purpose-built outputs of the pipeline (everything the web and Telegram read) ──
@@ -55,6 +57,11 @@ GOLD_EXITS = GOLD_STRATEGY / "exits.json"                      # factory/exits.p
 GOLD_BENCHMARKS = GOLD_STRATEGY / "benchmarks.csv"             # prices/benchmarks.py: indices and top-10 baskets to compare with
 GOLD_IDEAS = GOLD / "portfolio" / "ideas.json"                 # what each strategy holds and decided (portfolio/ideas.py)
 GOLD_IDEAS_LOG = GOLD / "portfolio" / "ideas"                  # {as_of}.json append-only: each day's decisions and shares; of dual momentum, factory/followed.py names the others
+GOLD_STRATEGIES = GOLD / "strategies"                          # every strategy on the board (strategies/*.toml with a [show] table)
+GOLD_PASTS = GOLD_STRATEGIES / "past"                          # {key}.json, factory/past.py, once per rule on the PC with the private prices: its line until it was published
+GOLD_DECISIONS = GOLD_STRATEGIES / "decisions"                 # {key}.jsonl append-only, factory/board.py: the shares it chose at each month's end since
+GOLD_LINES = GOLD_STRATEGIES / "lines.json"                    # factory/board.py: the daily value of each, of its index and of an ETF of the same idea
+GOLD_BOARD = GOLD_STRATEGIES / "board.json"                    # factory/board.py: what each holds now, and how the two markets stand and stood
 GOLD_MARKET = GOLD / "market"                                  # market/publish.py: RS, industries, RS backtests
 GOLD_MARKET_RS = GOLD_MARKET / "rs.json"
 GOLD_MARKET_HISTORY = GOLD_MARKET / "history.json"             # market/history.py: weekly industries and share ranks
@@ -69,7 +76,9 @@ GOLD_HEALTH = GOLD / "ops" / "health.json"
 MARCAP_CACHE = ROOT / "cache" / "marcap"  # marcap-{year}.parquet through 2026-12-11, not downloadable again; listing/{date}.csv (git-ignored)
 NAVER_CACHE = ROOT / "cache" / "naver"    # naver-stock's database, private (git-ignored); verdict/market/naver.py
 US_MEMBER_BARS = ROOT / "cache" / "us-members" / "bars.parquet"  # bars of American index members naver-stock lacks (git-ignored); market/us_members.py
+US_SPLITS = US_MEMBER_BARS.with_name("splits.json")  # the splits of every American share of the lists since 2015 (git-ignored); market/us_members.py
 RESEARCH_CACHE = ROOT / "cache" / "research"  # verdict/research: tables, lists and the prices they asked for (git-ignored)
+ACCOUNTS_CACHE = ROOT / "cache" / "accounts"  # market/accounts.py: dart/ OpenDART's files of all statements, kr.parquet the table made of them (git-ignored)
 GOLD_CACHE = GOLD / "_cache"                                   # parsed files, kept between runs (git-ignored)
 
 # ── Serving: page models for the website, written only by verdict/site/export.py ──

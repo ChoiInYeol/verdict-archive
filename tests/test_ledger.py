@@ -48,7 +48,7 @@ def test_what_a_share_has_made_belongs_to_the_purchase_that_was_held(quotes):
     told = records(TOP3, lambda n: ["US_A", "US_B", "US_C"] if n % 2 else ["US_A", "US_D", "US_E"])
     picks = [{"market": "US", "ticker": "D", "name": "D", "entry_date": entry, "price": 1, "exit_date": out, "last": 1, "return_pct": 0} for entry, out in (("2026-11-02", None), ("2025-10-30", "2026-10-30"))]
     out, (total, made) = ledger.year(TOP3, told, quotes, picks), ledger.account(TOP3, told, quotes)
-    assert out["since"] == "2025-12-17" and [p["exit_date"] for p in out["picks"]] == [None, "2026-10-30"]  # 366 days, as the pages count a year
+    assert out["since"] == "2025-12-18" and [p["exit_date"] for p in out["picks"]] == [None, "2026-10-30"]  # the same day a year ago, as the pages count one
     share = made.loc[made.index > out["since"], "US_D"].sum() / total[out["since"]] * 100
     assert sum(p["made_pct"] for p in out["picks"]) == pytest.approx(share, abs=0.002)
 

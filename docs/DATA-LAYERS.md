@@ -33,12 +33,17 @@ data/silver/
   reference/kr_name_ticker.json        종목명으로 찾은 코드
   reference/report_sectors.json        신호 연구에 쓰는 리포트 종목의 업종
   reference/us_index_members.json      S&P 500과 나스닥 100에 언제 들어오고 나갔는지. 남이 만든 목록이라 라이선스를 함께 적었다
+  reference/us_ciks.csv                미국 구성 종목의 SEC 회사 번호. 지주회사가 바뀐 곳은 예전 번호까지
+  accounts/us.parquet                  미국 회사의 분기마다 최근 1년 순이익, 자기자본, 주식 수와 그것을 알게 된 날 (아래)
   _rejects/{코드}.jsonl *              검사에 걸린 시세 행과 이유
 data/gold/
   reports/performance.csv, .json       리포트마다 한 행의 성적. stats.json은 발간 시점의 특징과 1년 뒤 성과
   strategy/nav.json, benchmarks.csv    두 전략과 지수의 일별 값
   strategy/exits.json                  두 전략에 손절과 익절을 더하면 어땠을지. PC에서 `va factory exits`로 만든다 (ALPHA-FACTORY.md)
   strategy/backtest.json, backtest-top3.json  2020년부터의 백테스트와 마지막 1년의 판단. 전략을 더할 때 한 번만 만든다 (STRATEGY.md)
+  strategies/past/{키}.json            전략 순위에 올리기 전의 백테스트. 규칙마다 한 번 (STRATEGY.md)
+  strategies/decisions/{키}.jsonl      전략 순위의 매달 결정. 추가만 한다
+  strategies/board.json, lines.json    지금 보유 종목과 시장 상황, 2020년부터의 일별 값. 밤마다 쓴다
   signals/{날짜}.json                  2026-12-24까지 공개한 예전 전략의 신호. 다시 쓰지 않는다
   portfolio/ideas.json                 두 전략이 지금 보유할 것과 사고팔 것, 편입하고 편출한 종목의 수익률
   portfolio/ideas/{날짜}, ideas/top3/{날짜}  그날의 판단(듀얼 모멘텀, 상위 3종목). 다시 쓰지 않고, 같은 종가로 다시 판단하면 {날짜}_2에 쓴다
@@ -56,13 +61,15 @@ apps/web/data/
   market, sectors                      RS와 단계가 있는 업종 116개와 업종 ETF 순위, 업종의 3년 이력
   calendar                             두 거래소의 휴장일과 특별 거래 시간. 브라우저의 시계가 읽는다
   reports, clubs, stats                리포트, 학회, 특징
-  ideas, nav, exits                    두 전략의 보유와 판단, 일별 값, 손절과 익절을 더했을 때
+  strategies, strategy-lines           전략 순위: 전략마다의 성적, 시장 상황별 성적, 보유 종목, 일별 값
+  ideas, nav, exits                    매일 알리는 두 전략의 보유와 판단, 일별 값, 손절과 익절을 더했을 때
   trend                                지수 추세
   lab, overfit, factory, growth        실험 화면
 apps/web/public/data/ *                브라우저가 한 번에 받는 목록. 빌드 직전에 scripts/publish-data.ts가 만든다
 cache/marcap/ *                        2026-12-11까지의 국내 시세. 다시 받을 수 없다 (OPS.md)
 cache/naver/ *                         비공개 naver-stock 자료 (아래)
 cache/us-members/ *                    naver-stock에 없는 미국 구성 종목의 일봉 (아래)
+cache/accounts/ *                      국내 회사의 회계 표와 OpenDART에서 받은 파일 (아래)
 cache/research/ *                      연구가 만든 표와 목록 (va research)
 ```
 
@@ -143,3 +150,19 @@ uv run python -m verdict.prices.rebuild --out-dir cache/check # 다른 곳에 �
 | 연도 | 2017 | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 시세가 없는 미국 구성 종목 | 16% | 13% | 11% | 9% | 8% | 7% | 5% | 4% | 3% | 1% |
+
+## 회사의 순이익과 자기자본
+
+가치, 퀄리티, 소형주, 멀티팩터 전략이 쓴다. 만드는 곳은 `verdict/market/accounts.py` 하나다. 어느 나라든 **그날까지 제출된 값만** 쓰고, 제출된 날의 다음 거래일부터 안 것으로 친다. 몇 시에 제출했는지는 모르기 때문이다.
+
+| | 미국 | 국내 |
+|---|---|---|
+| 과거 | SEC의 공개 자료(data.sec.gov). 분기마다 처음 제출된 값 | OpenDART가 내려받게 하는 재무제표 파일. 지금의 값이라 나중에 고친 것이 섞여 있다. 날짜는 첫 보고서의 접수일 |
+| 밤마다 | 같은 자료. 월말에 새 분기를 냈을 회사에만 다시 묻는다 | 네이버의 EPS와 PBR로 되돌린 값 |
+| 시가총액 | 주가 × 보고서 표지의 주식 수. 분할과 사업부 분리를 반영한다 | 과거는 보관 파일(`cache/marcap`), 밤은 네이버의 상장 주식 수. 우선주까지 더한다 |
+| 두는 곳 | `data/silver/accounts/us.parquet` | `cache/accounts/`. 원자료의 조건이 분명하지 않아 공개하지 않는다 |
+| 다시 만들기 | `uv run va factory accounts america` (약 5분) | `uv run va factory accounts` |
+
+- **틀린 주식 수**: 표지의 숫자는 사람이 적는다. 천 주 단위로 적거나 합병 전 빈 회사의 것을 적은 곳이 있어, 같은 보고서의 평균 주식 수나 앞 보고서의 숫자와 맞지 않으면 그것으로 바꾼다.
+- **모르는 것**: 주식 수를 종류별로만 적는 회사(비자, 버크셔 등)와 외국 회사는 백테스트에서 시가총액이 없다. 구성 종목의 3%쯤이다. 밤에는 네이버의 시가총액을 쓴다. 국내 은행, 보험사, 증권사의 2016~2022년 연간 값은 사업보고서의 요약에서 한 번 옮겨 적었다.
+- SEC에는 이름 없이 한 번에 둘씩만 묻는다. 거절하면 거기서 멈추고, 알던 값으로 판단한 다음 경고를 남긴다. 45일 넘게 새 값이 없으면 상태 검사가 알린다.

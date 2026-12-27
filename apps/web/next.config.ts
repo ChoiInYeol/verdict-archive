@@ -1,5 +1,8 @@
 import type { NextConfig } from "next"
 
+/** What the comparison of strategies keeps in its address. It stood on /strategy until the ranking took that place. */
+const COMPARED = ["of", "vs", "lines", "view", "from", "to"]
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@workspace/ui"],
   // Every route is a static shell at the CDN; what depends on the address or the reader streams in after it. A link
@@ -16,7 +19,8 @@ const nextConfig: NextConfig = {
     { source: "/ideas", destination: "/strategy", permanent: true },
     { source: "/strategy/growth", destination: "/lab/growth", permanent: true },
     { source: "/strategy/trend", destination: "/lab/trend", permanent: true },
-    { source: "/portfolio", destination: "/strategy#account", permanent: true },
+    { source: "/portfolio", destination: "/strategy/compare#account", permanent: true },
+    ...COMPARED.map((key) => ({ source: "/strategy", has: [{ type: "query" as const, key }], destination: "/strategy/compare", permanent: true })),
   ],
   // The daily refresh commits data only, on code that tests.yml already type-checked when it was pushed;
   // its build sets SKIP_TYPECHECK=1 and keeps the zod parse of apps/web/data as the gate.

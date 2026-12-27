@@ -96,9 +96,13 @@ def chosen(plan: Plan, ranked: list[str], held: set[str]) -> list[str]:
     return [s for s in ranked if s in own]
 
 
-def decide(plan: Plan, quotes: Quotes, held: set[str] = frozenset()) -> Decision:
+def refuse(plan: Plan) -> None:
     if plan.rebalance not in ("monthly", "weekly") or plan.parked not in ("allweather", "cash") or plan.market or plan.refill or plan.when or plan.weight or plan.exits != Exits():
         raise SpecError("a plan with one index for all shares, or one that trades between two decisions, cannot be followed from its last one")
+
+
+def decide(plan: Plan, quotes: Quotes, held: set[str] = frozenset()) -> Decision:
+    refuse(plan)
     n, f = average(plan), Formulas(quotes.fields, quotes.member, sessions=quotes.sessions)
     score = np.broadcast_to(f(plan.score), quotes.member.shape)[-1]
     ok, up = quotes.member[-1] & np.isfinite(score), np.ones(len(quotes.shares), bool)
@@ -117,13 +121,15 @@ def decide(plan: Plan, quotes: Quotes, held: set[str] = frozenset()) -> Decision
 
 
 def period_ended(plan: Plan, today: dt.date, after: int = 0) -> dt.date:
-    """The last close that decided a part of the money, `today` included. A list of American shares goes by New York's weeks."""
-    return week_ended(today, "US" if plan.universe == "US" else "KR") if plan.rebalance == "weekly" else month_ended(today, after)
+    """The last close that decided a part of the money, `today` included. A list of American shares goes by New York's weeks and months."""
+    market = "US" if plan.universe == "US" else "KR"
+    return week_ended(today, market) if plan.rebalance == "weekly" else month_ended(today, after, market)
 
 
 def period_end(plan: Plan, today: dt.date, after: int = 0) -> dt.date:
     """The next one."""
-    return week_end(today, "US" if plan.universe == "US" else "KR") if plan.rebalance == "weekly" else month_end(today, after)
+    market = "US" if plan.universe == "US" else "KR"
+    return week_end(today, market) if plan.rebalance == "weekly" else month_end(today, after, market)
 
 
 def decisions(plan: Plan, today: dt.date, quotes: Quotes, before: dict[int, dict], lacking: Callable[[dt.date], str]) -> list[dict]:

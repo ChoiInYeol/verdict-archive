@@ -1,0 +1,13 @@
+name = "팩터 순환 (시장 상황)"
+source = "이 사이트가 만든 방법. 시장 상황은 지수가 200일선 위인지, 최근 3개월 사이에 넘나들었는지로 구분"
+idea = "아홉 가지 팩터 전략 중 지금과 시장 상황이 같았던 달에 평균 수익률이 가장 높았던 세 전략에 나눠 투자하고 매달 다시 고릅니다. 국내는 2008년부터, 미국은 2018년부터의 기록을 봅니다."
+universe = ["KR", "US"]
+
+[show]
+family = "mix"
+by = "지금과 시장 상황이 같았던 달의 평균 수익률이 높은 순서"
+
+[mix]
+of = ["momentum", "high-52w", "trend", "value", "reversal", "quality", "low-volatility", "small", "multi-factor"]
+by = "state"
+pick = 3

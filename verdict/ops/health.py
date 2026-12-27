@@ -11,7 +11,7 @@ Telegram으로 운영 알림을 보낸다. "조용한 데이터 부패" 방지�
   * 파싱 이슈 급증 (경고, 비차단) — data/silver/reports/parse_issues.csv +15행 이상이면 소스 포맷 변경 의심.
   * 전략 신선도 — 보유 종목과 일별 평가액이 완료 거래일 기준으로 2세션 넘게 밀리면 갱신 실패.
   * 전략별 리밸런싱 (경고, 비차단) — 리밸런싱일의 종가가 나왔는데 판단하지 못했거나, 보유 종목의 시세가 없거나 늦음.
-  * 시장 자료 (경고, 비차단) — RS와 업종 자료가 2세션 이상 밀리면 토큰 만료나 적재 실패, 업종 ETF 순위가 밀리면 Yahoo 시세 실패.
+  * 시장 자료 (경고, 비차단) — RS와 업종 자료, 전략 순위가 2세션 이상 밀리면 토큰 만료나 적재 실패, 업종 ETF 순위가 밀리면 Yahoo 시세 실패.
   * 수집기 실패 (경고, 비차단) — 워크플로가 FAILED_COLLECTORS 로 넘긴 학회 이름.
 
 Behavior contract: quality failures return nonzero and block publication; Telegram notification is best-effort and independent. Dry-run is strictly read-only.
@@ -32,9 +32,11 @@ import re
 import sys
 from pathlib import Path
 
+import pandas as pd
 import requests
 
 from verdict import lake
+from verdict.factory import spec
 from verdict.factory.followed import FOLLOWED
 from verdict.prices.calendars import is_trading_day, previous_trading_day
 from verdict.prices.clock import closed_bar_end
@@ -53,6 +55,7 @@ RECENT_REPORT_DAYS = 14   # how long a new report with a doubtful price stays in
 LEAST_HELD = 80          # %: a share without a price is left out of the holdings; more missing than this, and than one share, is a failure
 MAX_MISSED_SESSIONS = 2  # distinct completed KR/US trading dates, excluding holidays
 MARKET_LATE = 2  # sessions the market data may not lag; it lags one every evening, as naver-stock loads later
+ACCOUNTS_LATE = 45  # days; the SEC is asked at the end of every month
 
 
 def _csv_rows(path: Path) -> int | None:
@@ -185,6 +188,12 @@ def undecided(ideas: dict, now: dt.datetime) -> list[str]:
     return [f"{STRATEGIES[one.key]} {day}" for one in FOLLOWED if dt.date.fromisoformat(day := ideas["strategies"][one.key]["next"]) <= closed_bar_end(one.markets[0], now=now)]
 
 
+def undecided_on_board(board: dict) -> list[str]:
+    """Those of the board that had the prices of their deciding close and did not decide. They get them hours after the evening's run."""
+    late = [key for key, own in board["strategies"].items() if own["next"] <= board["as_of"][key.rpartition("-")[2].upper()]]
+    return [f"전략 순위의 {len(late)}개({late[0]} 등)"] if late else []
+
+
 def _priced_rows() -> int | None:
     """Performance rows that actually got a price; failed vendor calls show up here, not in row counts."""
     try:
@@ -251,6 +260,17 @@ def collect_metrics() -> dict:
         metrics["sector_funds_as_of"] = {market: own["as_of"] for market, own in json.loads(lake.GOLD_SECTOR_FUNDS.read_text(encoding="utf-8")).items()}
     except Exception:
         metrics["sector_funds_as_of"] = None
+    try:
+        board = json.loads(lake.GOLD_BOARD.read_text(encoding="utf-8"))
+        metrics["board_as_of"], waiting = board["as_of"], undecided_on_board(board)
+        metrics["undecided"] = None if metrics["undecided"] is None else metrics["undecided"] + waiting
+        metrics["not_on_board"] = [s.key for s in spec.shown() if "follow" not in s.doc and s.key not in board["strategies"] and s.key not in board["mixes"]]
+    except Exception:
+        metrics["board_as_of"] = None
+    try:
+        metrics["accounts_filed"] = f"{pd.read_parquet(lake.SILVER_US_ACCOUNTS, columns=['filed'])['filed'].max():%Y-%m-%d}"
+    except Exception:
+        metrics["accounts_filed"] = None
     try:  # the next close the index rule decides on
         metrics["trend_due"] = min(i["next"] for i in json.loads(lake.GOLD_INDEX_TREND.read_text(encoding="utf-8"))["indexes"].values())
     except Exception:
@@ -338,10 +358,14 @@ def warnings_for(metrics: dict, prev: dict | None, *, now: dt.datetime | None = 
     for market, last in (metrics.get("latest_bar") or {}).items():
         if last and (behind := missed_sessions(last, (market,), instant)) and behind <= MAX_MISSED_SESSIONS:
             notes.append(f"{'한국' if market == 'KR' else '미국'} 시세 {behind}거래일 지연 (마지막 {last})")
-    for key, name, look in (("market_as_of", "RS와 업종 자료", "NAVER_STOCK_TOKEN과 naver-stock 실행 확인"), ("sector_funds_as_of", "업종 ETF 순위", "저녁 갱신 로그의 'sector fund' 확인")):
+    for key, name, look in (("market_as_of", "RS와 업종 자료", "NAVER_STOCK_TOKEN과 naver-stock 실행 확인"), ("board_as_of", "전략 순위", "refresh-market 로그의 strategies 단계 확인"), ("sector_funds_as_of", "업종 ETF 순위", "저녁 갱신 로그의 'sector fund' 확인")):
         for market, last in (metrics.get(key) or {}).items():
             if (behind := missed_sessions(last, (market,), instant)) >= MARKET_LATE:
                 notes.append(f"{'한국' if market == 'KR' else '미국'} {name} {behind}거래일 지연 (마지막 {last}), {look}")
+    if (filed := metrics.get("accounts_filed")) and (instant.date() - dt.date.fromisoformat(filed)).days > ACCOUNTS_LATE:
+        notes.append(f"미국 재무 자료가 {filed} 제출분까지만 있음, refresh-market 로그의 'accounts' 확인")
+    if metrics.get("not_on_board"):
+        notes.append(f"전략 순위에서 빠진 전략: {', '.join(metrics['not_on_board'])}. PC에서 'va factory past'를 돌려야 나옴")
     waits = [*(metrics.get("undecided") or []), *([f"지수 추세 {due}"] if (due := metrics.get("trend_due")) and dt.date.fromisoformat(due) <= closed_bar_end("KR", now=instant) else [])]
     if waits:
         notes.append(f"리밸런싱일이 지났는데 아직 리밸런싱하지 않음: {', '.join(waits)}. 저녁 갱신 로그의 'nothing is decided'와 NAVER_STOCK_TOKEN 확인")

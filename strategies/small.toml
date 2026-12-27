@@ -1,0 +1,18 @@
+name = "소형주"
+source = "Banz (1981), The Relationship between Return and Market Value of Common Stocks"
+idea = "작은 회사의 주식이 더 오른다고 보고, 지수 종목 중 시가총액이 가장 작은 20종목을 보유합니다."
+note = "지수 구성종목 안에서만 본다. 원문이 말하는 아주 작은 회사는 들어 있지 않다"
+universe = ["KR", "US"]
+rebalance = "monthly"
+
+[show]
+family = "small"
+by = "시가총액이 작은 순서"
+fund = { US = "SIZE" }
+
+[signal]
+score = "-cap"
+
+[portfolio]
+hold = 20
+keep = 1.5

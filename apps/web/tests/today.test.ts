@@ -144,4 +144,5 @@ test("a particle fits the last sound of the name before it", () => {
   assert.deepEqual(["코스피", "S&P 500", "나스닥 100", "코스닥"].map((name) => josa(name, "이/가")), ["코스피가", "S&P 500이", "나스닥 100이", "코스닥이"])
   assert.deepEqual(["코스피", "미국 시총 상위 10", "5", "KODEX 코스닥150"].map((name) => josa(name, "과/와")), ["코스피와", "미국 시총 상위 10과", "5와", "KODEX 코스닥150과"])
   assert.deepEqual([josa("상위 3종목", "은/는"), josa("코스피", "은/는"), josa("듀얼 모멘텀", "을/를")], ["상위 3종목은", "코스피는", "듀얼 모멘텀을"])
+  assert.deepEqual(["팩터 순환 (시장 상황)", "코스피 (배당 제외)", "MTUM", "QUAL", "VLUE"].map((name) => josa(name, "은/는")), ["팩터 순환 (시장 상황)은", "코스피 (배당 제외)는", "MTUM은", "QUAL은", "VLUE는"])
 })

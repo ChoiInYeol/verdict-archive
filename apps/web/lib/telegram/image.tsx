@@ -74,8 +74,8 @@ const dot = (color: string) => <div style={{ width: 18, height: 18, borderRadius
 const named = (title: string, color?: string) => <div style={flex({ alignItems: "center", columnGap: 16, flexShrink: 1 })}>{color && dot(color)}{words(title, NAME, { fontWeight: 700, lineHeight: 1.3 })}</div>
 const stroke = ({ color, dashed }: Pick<Line, "color" | "dashed">) => <svg width={34} height={6} viewBox="0 0 34 6"><path d="M0,3H34" stroke={c(color)} strokeWidth={5} strokeDasharray={dashed ? "8 5" : undefined} /></svg>
 
-const lead = (text: string, todo: boolean) => (
-  <div style={flex()}><span style={{ fontSize: widthOf(text, LEAD) > ROOM ? 46 : LEAD, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.26, color: todo ? INK : QUIET, ...(todo ? { padding: "0 10px", marginLeft: -10, ...marked(58, 92) } : {}), ...LINE }}>{text}</span></div>
+const lead = (text: string, todo: boolean, strong: boolean) => (
+  <div style={flex()}><span style={{ fontSize: widthOf(text, LEAD) > ROOM ? 46 : LEAD, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.26, color: todo || strong ? INK : QUIET, ...(todo ? { padding: "0 10px", marginLeft: -10, ...marked(58, 92) } : {}), ...LINE }}>{text}</span></div>
 )
 
 /** Rows and columns as in a spreadsheet: every other row is shaded, or each as far as its share of the largest goes. */
@@ -103,18 +103,38 @@ function sheet({ heads, rows }: Extract<Block, { kind: "sheet" }>) {
   )
 }
 
-/** Who added to a sum and who took from it: bars to both sides of a middle that is where the sides need it. */
-function shares({ title, rows }: Extract<Block, { kind: "shares" }>) {
-  const size = 28, figures = widest(rows.map((r) => r.figure.text), size) + 24, name = Math.min(widest(rows.map((r) => r.name), size) + 24, 300), room = ROOM - figures - name
+/** Who added to a sum and who took from it, or who made how much: bars to both sides of a middle that is where the sides need it. The one the others are compared with stands on a shade. */
+function shares({ title, heads = [""], rows }: Extract<Block, { kind: "shares" }>) {
+  const size = 28, wide = (head: string, texts: string[], room: number) => Math.max(widthOf(head, 23), widest(texts, size)) + room, placed = rows.some((r) => r.place) ? 52 : 0
+  const figures = wide(heads[0], rows.map((r) => r.figure.text), 24), notes = heads[1] ? wide(heads[1], rows.map((r) => r.note ?? ""), 36) : 0, name = Math.min(widest(rows.map((r) => r.name), size) + 24, 300), room = ROOM - placed - name - figures - notes
   const down = Math.max(0, ...rows.map((r) => -r.part)), up = Math.max(0, ...rows.map((r) => r.part)), one = room / (down + up || 1), middle = down * one
   return (
     <div style={column()}>
-      <span style={{ fontSize: SMALL, color: QUIET, marginBottom: 14 }}>{title}</span>
-      {rows.map(({ name: who, part, figure }, i) => (
-        <div key={i} style={flex({ height: 50, alignItems: "center", fontSize: size })}>
-          <span style={{ width: name, fontWeight: 700, ...LINE }}>{cut(who, size, name - 16)}</span>
-          <div style={flex({ position: "relative", width: room, height: 26 })}><div style={{ position: "absolute", left: part < 0 ? middle + part * one : middle, width: Math.max(Math.abs(part) * one, 3), height: 26, borderRadius: 5, background: colorOf(figure.way) }} /></div>
-          <div style={flex({ width: figures, justifyContent: "flex-end", fontWeight: 700, color: colorOf(figure.way), ...LINE })}>{figure.text}</div>
+      {title && <span style={{ fontSize: SMALL, color: QUIET, marginBottom: 14 }}>{title}</span>}
+      {heads[0] && <div style={flex({ fontSize: 23, color: QUIET, justifyContent: "flex-end", marginBottom: 10 })}>{heads.map((head, k) => <div key={k} style={flex({ width: k ? notes : figures, justifyContent: "flex-end", ...LINE })}>{head}</div>)}</div>}
+      {rows.map(({ name: who, place, part, figure, note, against, quiet }, i) => (
+        <div key={i} style={flex({ width: ROOM + 32, marginLeft: -16, height: 50, alignItems: "center", padding: "0 16px", fontSize: size, borderRadius: 8, ...(against ? { background: BAR } : {}) })}>
+          {placed > 0 && <span style={{ width: placed, color: QUIET }}>{place ?? ""}</span>}
+          <span style={{ width: name, fontWeight: quiet ? 400 : 700, color: quiet ? QUIET : INK, ...LINE }}>{cut(who, size, name - 16)}</span>
+          <div style={flex({ position: "relative", width: room, height: 26 })}>{part !== 0 && <div style={{ position: "absolute", left: part < 0 ? middle + part * one : middle, width: Math.max(Math.abs(part) * one, 3), height: 26, borderRadius: 5, background: quiet || against ? c("--chart-muted") : colorOf(figure.way) }} />}</div>
+          <div style={flex({ width: figures, justifyContent: "flex-end", fontWeight: quiet ? 400 : 700, color: quiet ? QUIET : colorOf(figure.way), ...LINE })}>{figure.text}</div>
+          {notes > 0 && <div style={flex({ width: notes, justifyContent: "flex-end", color: QUIET, ...LINE })}>{note ?? ""}</div>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Names with a day or so each, read along the rows, every other one shaded. */
+function names({ title, head, names: all }: Extract<Block, { kind: "names" }>) {
+  const size = 28, small = 25, apart = 48, note = Math.max(widthOf(head, 23), widest(all.map((n) => n.note), small)), own = Math.min(widest(all.map((n) => n.text), size), 300) + 20 + note
+  const across = Math.max(1, Math.min(3, Math.floor((ROOM + apart) / (own + apart)))), width = (ROOM - apart * (across - 1)) / across, rows = Array.from({ length: Math.ceil(all.length / across) }, (_, i) => all.slice(i * across, (i + 1) * across))
+  return (
+    <div style={column()}>
+      <div style={flex({ columnGap: apart, alignItems: "flex-end", color: QUIET, marginBottom: 12 })}>{rows[0]!.map((_, k) => <div key={k} style={flex({ width, justifyContent: "space-between", alignItems: "flex-end" })}><span style={{ fontSize: SMALL, ...LINE }}>{k ? "" : title}</span><span style={{ fontSize: 23, ...LINE }}>{head}</span></div>)}</div>
+      {rows.map((row, i) => (
+        <div key={i} style={flex({ width: ROOM + 32, marginLeft: -16, height: 48, alignItems: "center", padding: "0 16px", columnGap: apart, borderRadius: 8, ...(i % 2 ? {} : { background: SHADE }) })}>
+          {row.map(({ text, note: of }, k) => <div key={k} style={flex({ width, justifyContent: "space-between", alignItems: "center" })}><span style={{ fontSize: size, fontWeight: 700, ...LINE }}>{cut(text, size, width - note - 20)}</span><span style={{ fontSize: small, color: QUIET, ...LINE }}>{of}</span></div>)}
         </div>
       ))}
     </div>
@@ -122,15 +142,17 @@ function shares({ title, rows }: Extract<Block, { kind: "shares" }>) {
 }
 
 type Table = Extract<Block, { kind: "table" }>
-/** Figures under each other. Many columns share the room evenly, a few stand at the right edge, at the same place in `all` tables of a card. */
+/** Figures under each other. Many columns share the room evenly, a few stand at the right edge, at the same place in `all` tables of a card. Where the room is short they stand closer, and the longest head is cut before a name is. */
 function table({ title = "", heads, rows }: Table, all: Table[]) {
   const across = heads.length, own = heads.map((head, k) => Math.max(widthOf(head, SMALL), widest(all.flatMap((t) => t.rows.map((r) => r.figures[k]?.text ?? "")), 31)))
-  const swatch = rows.some((r) => r.line) ? 50 : 0, first = swatch + widest(rows.map((r) => r.name), 31) + 20, even = (ROOM - first) / across, widths = across > 3 ? own.map(() => even) : own.map((w, k) => (k ? w + 56 : w))
+  const swatch = rows.some((r) => r.line) ? 50 : 0, first = swatch + widest(all.flatMap((t) => t.rows.map((r) => r.name)), 31) + 20, even = (ROOM - first) / across, spare = ROOM - first - own.reduce((sum, w) => sum + w, 0) - 20 * (across - 1), long = own.indexOf(Math.max(...own))
+  if (across < 4 && spare < 0) own[long]! += spare
+  const widths = across > 3 ? own.map(() => even) : own.map((w, k) => (k ? w + 20 + Math.max(0, Math.min(36, spare / (across - 1))) : w))
   const name = ROOM - widths.reduce((sum, w) => sum + w, 0), apart = widthOf(title, SMALL) > name // else it stands in the row of the heads
   return (
     <div style={column({ rowGap: 20 })}>
       {apart && <span style={{ fontSize: SMALL, color: QUIET }}>{title}</span>}
-      <div style={flex({ fontSize: SMALL, color: QUIET, marginBottom: 6 })}><span style={{ width: name, ...LINE }}>{apart ? "" : title}</span>{widths.map((width, k) => <div key={k} style={flex({ width, justifyContent: "flex-end" })}>{heads[k]}</div>)}</div>
+      <div style={flex({ fontSize: SMALL, color: QUIET, marginBottom: 6 })}><span style={{ width: name, ...LINE }}>{apart ? "" : title}</span>{widths.map((width, k) => <div key={k} style={flex({ width, justifyContent: "flex-end", ...LINE })}>{cut(heads[k]!, SMALL, own[k]! + 1)}</div>)}</div>
       {rows.map((r, i) => (
         <div key={i} style={flex({ alignItems: "center", fontSize: 31, lineHeight: 1.35 })}>
           <div style={flex({ width: name, alignItems: "center", columnGap: 16 })}>{r.line && stroke(r.line)}<span style={{ fontWeight: r.strong ? 700 : 400, ...LINE }}>{cut(r.name, 31, name - swatch)}</span></div>
@@ -253,7 +275,7 @@ function chart({ title, dates, lines, candles, ends, reports = [], targets: expe
 function drawn(block: Block, all: Block[]): ReactNode {
   switch (block.kind) {
     case "part": return named(block.title, block.color)
-    case "lead": return lead(block.text, block.marked ?? false)
+    case "lead": return lead(block.text, block.marked ?? false, block.strong ?? false)
     case "hero": return (
       <div style={column()}>
         {block.label && <span style={{ fontSize: SMALL, color: QUIET }}>{block.label}</span>}
@@ -295,6 +317,7 @@ function drawn(block: Block, all: Block[]): ReactNode {
     }
     case "sheet": return sheet(block)
     case "shares": return shares(block)
+    case "names": return names(block)
     case "table": return table(block, all.filter((b) => b.kind === "table"))
     case "bars": return bars(block.bars)
     case "chart": return chart(block.chart)

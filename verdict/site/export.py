@@ -7,7 +7,9 @@ it with zod (apps/web/lib/schemas.ts), so a bad file fails the build. The same g
   clubs.json     club scorecards and yearly results
   stats.json     what the reports looked like before they doubled
   ideas.json     what each strategy holds now, what it decided, and how that has done
-  nav.json       daily value of each strategy and of every index beside them, and what trading costs
+  nav.json       daily value of the two followed strategies and of every index beside them, and what trading costs
+  strategies.json      every strategy on the board: its figures, its rules and what it holds, and how the two markets stand
+  strategy-lines.json  the daily line of each, of the indexes and of the ETFs that can be bought instead
   market.json    industries and one ETF for each sector, by relative strength
   stocks.json    every ranked share, one compact row each
   sectors.json   three years of weeks per industry, and how the clubs' calls on its shares did
@@ -32,6 +34,7 @@ from verdict.site.lab import build_lab, build_overfit, build_trend
 from verdict.site.market import build_market, build_rank, build_rs_history, build_sectors, build_universe
 from verdict.site.page import load, write
 from verdict.site.reports import build_reports, build_stats, share_names
+from verdict.site.strategies import build_strategies
 from verdict.site.strategy import build_exits, build_nav
 
 SINCE = 2026  # no price on the site is older than this
@@ -50,7 +53,10 @@ def main() -> int:
     factory = load(lake.GOLD_FACTORY)
     universe = build_universe(rs, stocks["stocks"], rows, names, load(lake.SILVER_BOARDS))
     sectors = build_sectors(history, market["industries"], universe["shares"], rows)
+    pasts = {path.stem: load(path) for path in sorted(lake.GOLD_PASTS.glob("*.json"))}
+    strategies, lines = build_strategies(load(lake.GOLD_BOARD), load(lake.GOLD_LINES), pasts, load(lake.GOLD_NAV), names)
     for name, payload in (("reports.json", reports), ("clubs.json", clubs), ("stats.json", stats), ("nav.json", build_nav(load(lake.GOLD_NAV))),
+                          ("strategies.json", strategies), ("strategy-lines.json", lines),
                           ("market.json", market), ("stocks.json", stocks), ("universe.json", universe), ("sectors.json", sectors), ("rs-history.json", build_rs_history(history)),
                           ("trades.json", load(lake.GOLD_TRADES)), ("exits.json", build_exits(load(lake.GOLD_EXITS))), ("rank.json", build_rank(rs, load(lake.GOLD_MARKET_CAPS), universe["shares"])),
                           ("lab.json", lab), ("overfit.json", overfit), ("ideas.json", load(lake.GOLD_IDEAS)), ("trend.json", trend), ("factory.json", factory_page(factory)), ("growth.json", growth_page(factory)),

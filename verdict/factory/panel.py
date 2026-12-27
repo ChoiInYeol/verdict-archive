@@ -3,12 +3,15 @@
 Lists: `POOL` (who was in the S&P 500, the Nasdaq 100, the KOSPI 200 or the KOSDAQ 150 that day, and the shares a club has
 written about, in won, from 2008; American ones from 2017), `REPORTS` (the latter alone, Korea and the US, in won, from
 2020), `REPORTS_OLD` (the same for 2008-2019, Korea only: no search looks at it, so it can check one), `KOSPI200` and
-`KOSDAQ150` (members of the time, delisted ones included). The arrays are private prices and stay in cache/factory. `US` is
-no list of its own: the American shares of POOL on New York's sessions, from 2018.
+`KOSDAQ150` (members of the time, delisted ones included). The arrays are private prices and stay in cache/factory. `KR` and
+`US` are no lists of their own: who was in either index of the country that day, on its own sessions, from 2008 and from 2018.
 
 Fields a formula may use:
     open high low close volume value   the share's own prices in its own currency, adjusted for splits; value traded
-    cap                                market value (Korean lists only)
+    cap                                market value, in the share's own currency; KOSPI200, KOSDAQ150, KR and US. Of the last two it is the
+                                       whole company's, all classes of its shares, and none before America's first filing of 2015
+    earnings equity                    net income of the last four quarters and net worth, as known that day (verdict/market/accounts.py);
+                                       KR and US only, Korea from the spring of 2016
     index                              the list's index, one column
     home                               the index of the share's own country, the KOSPI or the S&P 500; POOL only
     in_index                           a test: the share is in one of the four indexes that day; POOL only
@@ -49,6 +52,7 @@ from verdict.reports import sectors
 
 FOLDER = lake.ROOT / "cache" / "factory"
 UNIVERSES = ("POOL", "REPORTS", "REPORTS_OLD", "KOSPI200", "KOSDAQ150")
+FROM = {"KR": ("2006-01-01", "2008-01-02"), "US": ("2016-01-01", "2018-01-01")}  # the first day of the prices, and of trading
 VERSION = 2  # raised when the same prices would give other arrays, so that arrays built before are not taken as current
 STALE = 5
 COMPLETE = 0.8  # of the shares traded lately must have traded on the last day
@@ -133,7 +137,7 @@ def quoted(names: list[str], days: pd.DatetimeIndex) -> tuple:
     fields, member, and the pieces `fills` and _report_list go on with: bars, close, rate, since (sessions without a bar), shares.
     """
     bars = {share: own for share, own in _stored(names).items() if len(own) > YEAR // 2}
-    fields, close, rate, since = _on({f: pd.DataFrame({s: b[f] if f in b else np.nan for s, b in bars.items()}, dtype=float) for f in PRICE_COLUMNS}, days)
+    fields, close, rate, since = laid_out({f: pd.DataFrame({s: b[f] if f in b else np.nan for s, b in bars.items()}, dtype=float) for f in PRICE_COLUMNS}, days)
     fields |= _report_fields(days, list(bars), fields["close"])
     member = (fields["report_age"] <= REPORT_YEARS * YEAR) & np.isfinite(fields["close"])
     return fields, member, bars, close, rate, since, list(bars)
@@ -145,7 +149,7 @@ def _stored(names: list[str]) -> dict[str, pd.DataFrame]:
     return {share: own[~own.index.duplicated(keep="last") & (own["close"] > 0)] for share, own in files.items()}
 
 
-def _on(raw: dict[str, pd.DataFrame], days: pd.DatetimeIndex) -> tuple:
+def laid_out(raw: dict[str, pd.DataFrame], days: pd.DatetimeIndex) -> tuple:
     """Bars of shares of both countries, day by share, on the sessions of both: the price fields, then close, rate and since."""
     from verdict.prices.indices import load_usdkrw
     shares = list(raw["close"].columns)
@@ -210,7 +214,7 @@ def _pool() -> Panel:
     kospi, sp500 = load_kospi(), load_sp500()
     days = members.level("KOSPI200").index.union(kospi.index).union(sp500.index)
     names = sorted(set(buy_reports()["share"]).union(*(shares for index in members.INDEXES for shares in members.lists(index).values())))
-    fields, close, rate, since = _on(members.prices(names, days, _stored(names)), days)
+    fields, close, rate, since = laid_out(members.prices(names, days, _stored(names)), days)
     shares = list(close.columns)
     if absent := sorted(set().union(*members.on(days[-1]).values()) - set(shares)):
         print(f"::warning::{len(absent)} index members have no prices and are left out: {', '.join(absent)}")
@@ -224,11 +228,11 @@ def _pool() -> Panel:
                  _parked(days, members.total("KOSPI200")), int(days.searchsorted(OLD[0])))
 
 
-def _american() -> Panel:
-    """What POOL knows of its American shares, on the sessions of New York."""
-    from verdict.prices.indices import load_sp500
-    p = load("POOL")
-    rows, own = p.days.isin(load_sp500().index) & (p.days >= "2016-01-01"), [s.startswith("US_") for s in p.shares]
+def _country(market: str) -> Panel:
+    """What POOL knows of the index members of one country, on its own sessions, and what the companies are worth, earn and own."""
+    from verdict.prices.indices import load_kospi, load_sp500
+    p, level = load("POOL"), {"KR": load_kospi, "US": load_sp500}[market]()
+    rows, own = p.days.isin(level.index) & (p.days >= FROM[market][0]), [s.startswith(market) for s in p.shares]
 
     def cut(x: np.ndarray) -> np.ndarray:
         return np.asarray(x)[np.ix_(rows, own)]
@@ -237,10 +241,23 @@ def _american() -> Panel:
         """What was earned on the days left out belongs to the next one."""
         level = np.cumprod(1 + np.asarray(moves))[rows]
         return level / np.concatenate([level[:1], level[:-1]]) - 1
-    days = p.days[rows]
-    return Panel("US", days, [s for s, ours in zip(p.shares, own) if ours], {k: cut(p.fields[k]) for k in ("open", "high", "low", "close", "volume", "value", "home", "in_index")},
-                 cut(p.member), cut(p.trade_open), cut(p.trade_close), cut(p.dead), np.asarray(p.bench)[rows], {k: between(v) for k, v in p.parked.items()},
-                 int(days.searchsorted(pd.Timestamp("2018-01-01"))), f"{p.id}-US")
+    days, shares = p.days[rows], [s for s, ours in zip(p.shares, own) if ours]
+    fields = {k: cut(p.fields[k]) for k in ("open", "high", "low", "close", "volume", "value", "home", "in_index")} | {"index": level[days].to_numpy(np.float64)[:, None]}
+    books = _books(market, days, shares, fields["close"])
+    return Panel(market, days, shares, fields | books, cut(p.member) & fields["in_index"], cut(p.trade_open), cut(p.trade_close), cut(p.dead), np.asarray(p.bench)[rows], {k: between(v) for k, v in p.parked.items()},
+                 int(days.searchsorted(pd.Timestamp(FROM[market][1]))), f"{p.id}-{market}-{hashlib.sha256(b''.join(books[k].tobytes() for k in sorted(books))).hexdigest()[:6]}")
+
+
+def _books(market: str, days: pd.DatetimeIndex, shares: list[str], close: np.ndarray) -> dict[str, np.ndarray]:
+    """cap, earnings and equity."""
+    from verdict.market import accounts, us_members
+    from verdict.prices import marcap
+    if market == "KR":
+        cap = marcap.worth(days, whole=True).reindex(columns=[s[3:] for s in shares]).ffill(limit=STALE).to_numpy(np.float64)
+        return {"cap": cap, **accounts.on(accounts.korea(), days, shares)}
+    table = accounts.america()
+    known = accounts.on(table.assign(count=table["count"] * us_members.split_since(table["share"], table["filed"])), days, shares, (*accounts.FIELDS, "count"))
+    return {"cap": close * us_members.handed_out(days, shares) * known.pop("count"), **known}
 
 
 def _groups(shares: list[str], days: int) -> dict[str, np.ndarray]:
@@ -386,11 +403,11 @@ def build(name: str) -> Path:
 @functools.cache
 def load(name: str) -> Panel:
     """Mapped from disk, so many workers share one copy in memory."""
-    if name == "US":
-        return _american()
+    if name in FROM:
+        return _country(name)
     folder = FOLDER / name
     if name not in UNIVERSES:
-        raise ValueError(f"no list named {name!r}; there are {', '.join((*UNIVERSES, 'US'))}")
+        raise ValueError(f"no list named {name!r}; there are {', '.join((*UNIVERSES, *FROM))}")
     if not (folder / "about.json").exists():
         raise FileNotFoundError(f"{lake.rel(folder)} is missing; run: uv run va factory build")
     about = json.loads((folder / "about.json").read_text(encoding="utf-8"))

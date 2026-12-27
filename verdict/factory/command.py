@@ -2,7 +2,9 @@
 
     uv run va factory build [LIST ...]  # the price arrays, after new data (about a minute; private, cache/factory)
     uv run va factory check KEY         # can the file be read, and what has it done as written, year by year?
-    uv run va factory windows           # choose anew each year from strategies/pool-signals.toml, and judge every file (two minutes; seconds while the sweep is still good)
+    uv run va factory windows           # choose anew each year from strategies/pool-signals.toml, and judge every file that is not on the board (two minutes; seconds while the sweep is still good)
+    uv run va factory past [KEY ...]    # what the strategies on the board did until they were put there, once for each rule (factory/past.py; a minute)
+    uv run va factory accounts [america]  # what companies earned and own: Korea's files from OpenDART's page, or all American ones anew (market/accounts.py)
     uv run va factory exits             # the followed strategies with stops and profit targets added (factory/exits.py; seconds)
 
 `windows` keeps every setting of the sweep in cache/factory/sweeps, runs it again only when the file, the prices or the engine have
@@ -15,7 +17,7 @@ import argparse
 import json
 
 from verdict import lake
-from verdict.factory import exits, expr, panel, spec, study, windows
+from verdict.factory import exits, expr, panel, past, spec, study, windows
 from verdict.factory.followed import DUAL
 from verdict.files import replace_atomic
 from verdict.market.shares import FEWEST
@@ -47,7 +49,8 @@ def check(key: str) -> int:
 
 
 def judge() -> int:
-    files = [s for s in spec.every() if s.key != SWEPT and s.plan().hold >= FEWEST]  # the mean of fewer shares may not be published from the private prices
+    # Those on the board have pages of their own. The mean of fewer than FEWEST shares may not be published from the private prices.
+    files = [s for s in spec.every() if s.key != SWEPT and (not s.show or s.key == DUAL.spec.key) and s.plan().hold >= FEWEST]
     found = plain(windows.judge(spec.load(SWEPT), DUAL.spec, files, lambda done, of: print(f"  {done:,} / {of:,}", flush=True)))
     replace_atomic(lake.GOLD_FACTORY, lambda fh: json.dump(found, fh, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
     print(f"wrote {lake.rel(lake.GOLD_FACTORY)}: {found['settings']:,} settings, {len(found['combos'])} on the map, {len(found['tested'])} years looked at, to {found['as_of']}")
@@ -75,7 +78,7 @@ def sell() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="va factory", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("do", choices=("build", "check", "windows", "exits"))
+    parser.add_argument("do", choices=("build", "check", "windows", "past", "accounts", "exits"))
     parser.add_argument("keys", nargs="*")
     args = parser.parse_args()
     if args.do == "build":
@@ -86,6 +89,14 @@ def main() -> int:
         return judge()
     if args.do == "exits":
         return sell()
+    if args.do == "accounts":
+        from verdict.market import accounts
+        return accounts.main(args.keys)
+    if args.do == "past":
+        for s in [spec.load(key) for key in args.keys] or [s for s in spec.shown() if not s.mix and "follow" not in s.doc and not past.kept(s)]:
+            found = past.keep(s)
+            print(f"{s.key} on {found['panel']}: {found['before']['from'] if found['before'] else found['dates'][0]} to {found['dates'][-1]}, 100 before 2020 became {found['values'][-1]}", flush=True)
+        return 0
     if len(args.keys) != 1:
         parser.error("check needs one strategy file")
     return check(args.keys[0])

@@ -25,7 +25,7 @@ def _frame(found: dict, which: str) -> dict:
     """What both pages begin with: the day, the shares chosen from, the years and the states of the market, with what the KOSPI itself did in them."""
     own = found["index"][which]
     return {"as_of": found["as_of"], "pool": POOLS[spec.load(found["sweep"]).doc["universe"]], "years": found[which], "index_years": [_one(v) for v in own["years"]],
-            "states": [{"key": key, "name": MARKET_STATES[key][0], "note": MARKET_STATES[key][1], "months": n, "index": _one(pace)} for (key, n), pace in zip(found["months"][which].items(), own["states"])]}
+            "states": [{"key": key, "name": MARKET_STATES[key][0], "note": f"코스피가 {MARKET_STATES[key][1]}", "months": n, "index": _one(pace)} for (key, n), pace in zip(found["months"][which].items(), own["states"])]}
 
 
 def _called(part: str, value) -> str:

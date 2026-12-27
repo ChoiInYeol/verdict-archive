@@ -18,7 +18,7 @@ import { localTime } from "@/lib/prices/session"
 import { retryPastPrices, usePastPrices } from "@/lib/prices/use-history"
 import { useQuote } from "@/lib/prices/use-quote"
 import { useQueryState } from "@/lib/query"
-import { RANGES, type RangeKey } from "@/lib/ranges"
+import { MONTH_DAYS, monthsBefore, monthsOf, RANGES, type RangeKey } from "@/lib/ranges"
 import type { Market, Report } from "@/lib/schemas"
 
 import { CallSwatch } from "./call-swatch"
@@ -39,14 +39,13 @@ type Window = { from: number; to: number } // daily indices
 function rangesOf(day: number[] | undefined, long: boolean): RangeKey[] {
   if (!day) return ["3M", "6M", "1Y", "3Y", "5Y", ...(long ? ["ALL" as const] : [])]
   const span = day.at(-1)! - day[0]!
-  return [...RANGES.filter((r) => r.key !== "10Y" && r.days < span * 0.97).map((r) => r.key), Math.abs(span - 1826) < 45 ? "5Y" : "ALL"]
+  return [...RANGES.filter((r) => r.key !== "10Y" && r.months * MONTH_DAYS < span * 0.97).map((r) => r.key), Math.abs(span - 1826) < 45 ? "5Y" : "ALL"]
 }
 
 function windowOf(day: number[], range: RangeKey, near: ShareEvent | undefined): Window {
   const to = day.length - 1
   if (near) return { from: Math.max(0, near.from - 63), to: Math.min(to, Math.max(near.to, near.from + 126) + 10) }
-  const { days } = RANGES.find((r) => r.key === range)!
-  return { from: atOrBefore(day, day[to]! - days) + 1, to }
+  return { from: Math.max(0, atOrBefore(day, monthsBefore(day[to]!, monthsOf(range)))), to }
 }
 
 type Props = {

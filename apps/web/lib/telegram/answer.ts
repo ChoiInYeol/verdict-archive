@@ -1,21 +1,23 @@
 import "server-only"
 
-import { ideasData, largest, marketData, navData, oddsLines, rankData, stocksData, strategiesData, tradesData, universeData, type FollowedStrategy } from "@/lib/data"
+import { boardData, ideasData, largest, marketData, navData, oddsLines, rankData, stocksData, strategiesData, tradesData, universeData, type FollowedStrategy } from "@/lib/data"
 import type { History } from "@/lib/prices/contract"
 import { knownOf, latest } from "@/lib/prices/latest"
 import { history, largestAmerican, UnknownSymbol, volumeOf } from "@/lib/prices/yahoo"
-import type { Market } from "@/lib/schemas"
+import type { BoardStrategy, Market } from "@/lib/schemas"
 import { sharePage } from "@/lib/share-page"
 import { shareOf } from "@/lib/universe"
 
+import { boardPath, fitting, held } from "../board.ts"
 import type { Quotes } from "../book.ts"
 import { SITE, stockPath } from "../links.ts"
 import { PLACE } from "../moments.ts"
 import { INSTRUMENTS } from "../prices/instruments.ts"
 import type { RangeKey } from "../ranges.ts"
-import { indexOf, type Index } from "../search.ts"
+import { findShares, indexOf, type Index } from "../search.ts"
 import { amountText, DEFAULT_CAPITAL } from "../sizing.ts"
 import { KEYS, strategyPath, type StrategyKey } from "../strategies.ts"
+import { leadersOf, leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, twinOf } from "./board.ts"
 import { bookCard, bookPages } from "./book.ts"
 import type { Card } from "./card.ts"
 import { marketCard, MARKET_PERIODS, returnCard, RETURN_PERIODS } from "./compare.ts"
@@ -37,28 +39,30 @@ const turn = (text: string, ask: string, on: boolean): Button => ({ text: on ? `
 const onSite = (path: string): Button => ({ text: "WEB", url: `${SITE}${path}` })
 
 const WIDE = 24 // letters that a row of buttons has room for
-const OFFERED = 6 // shares
-/** Shares or indices to look at, as many in a row as can be read. */
-function choices(names: { name: string; ask: string }[]): Button[][] {
+const OFFERED = 6 // shares, or strategies
+/** Shares, indices or strategies to look at, as many in a row as can be read. */
+function choices(names: { name: string; ask: string }[], command = "/stock"): Button[][] {
   const rows: Button[][] = []
   let room = 0
   for (const { name, ask } of names) {
     if (room < name.length || rows.at(-1)!.length > 2) { rows.push([]); room = WIDE }
-    rows.at(-1)!.push(go(name, `/stock ${ask}`))
+    rows.at(-1)!.push(go(name, `${command} ${ask}`))
     room -= name.length + 2
   }
   return rows
 }
 const picks = (shares: { market: Market; ticker: string; name: string }[]) => choices([...new Map(shares.map((s) => [s.ticker, { name: nameOf(s), ask: s.ticker }])).values()].slice(0, OFFERED))
+const opened = (list: BoardStrategy[], among = true) => choices(list.slice(0, OFFERED).map((s) => ({ name: tagOf(s, among), ask: s.key })), "/strategy")
 /** The main functions, for whoever does not know a command. */
 export const MENU: Button[][] = [
   [go("TODAY", "/today"), go("PORTFOLIO", "/portfolio"), go("TRADES", "/trades")], [go("ASSET", "/asset"), go("RETURN", "/return"), go("ODDS", "/odds")],
-  [go("CAP", "/cap"), go("VOLUME", "/volume"), go("GAINERS", "/gainers")], [go("MARKET", "/market"), go("KOSPI", "/stock 코스피"), go("S&P 500", "/stock S&P 500")],
+  [go("RANK", "/rank"), go("REGIME", "/regime")], [go("CAP", "/cap"), go("VOLUME", "/volume"), go("GAINERS", "/gainers")], [go("MARKET", "/market"), go("KOSPI", "/stock 코스피"), go("S&P 500", "/stock S&P 500")],
 ]
 const AMOUNTS = [10_000_000, 30_000_000, 100_000_000]
 const amounts = (ask: (won: string) => string, now: number | null) => AMOUNTS.map((sum) => turn(won(sum), ask(`${sum / 10_000}만`), sum === now))
 const sumOf = (capital: number | null) => (capital === null ? "" : amountText(capital).replaceAll(/[,\s원]/g, ""))
 const paged = (ask: string, page: number, pages: number): Button[][] => (pages < 2 ? [] : [[...(page > 1 ? [turn("◀", `${ask} p${page - 1}`, false)] : []), ...(page < pages ? [turn("▶", `${ask} p${page + 1}`, false)] : [])]])
+const byCountry = (ask: (where: string) => string, now: Market) => (["KR", "US"] as const).map((market) => turn(market, ask(market.toLowerCase()), market === now))
 const byStrategy = (command: string, now: StrategyKey, after = "") => KEYS.map((key) => turn(TAG[key], `${command} ${key} ${after}`, key === now))
 
 /** Prices as of now, or none: an answer says what it can without them. */
@@ -82,7 +86,37 @@ async function book(strategies: FollowedStrategy[], capital: number | null, page
     card: bookCard(strategies, { quotes, levels: ideasData, now, capital, page }),
     press: [
       ...paged(`/portfolio ${own} ${sum}`, Math.min(page, pages), pages), [turn("ALL", `/portfolio ${sum}`, !single), ...KEYS.map((key) => turn(TAG[key], `/portfolio ${key} ${sum}`, own === key))],
-      [turn("RETURN %", `/portfolio ${own}`, capital === null), ...amounts((words) => `/portfolio ${own} ${words}`, capital).slice(1)], ...picks(items), [go("TRADES", `/trades ${own}`), go("ASSET", `/asset ${own} ${sum}`), onSite(single ? strategyPath(only!.key) : "/strategy")],
+      [turn("RETURN %", `/portfolio ${own}`, capital === null), ...amounts((words) => `/portfolio ${own} ${words}`, capital).slice(1)], ...picks(items), [go("TRADES", `/trades ${own}`), go("ASSET", `/asset ${own} ${sum}`), go("RANK", `/rank ${boardData.strategies.find((s) => s.key === own)?.beside.toLowerCase() ?? ""}`), onSite(single ? strategyPath(only!.key) : "/strategy")],
+    ],
+  }
+}
+
+/** All strategies of a country in one order, with the index and the ETFs among them. */
+function league({ market, period }: Args, now: Date): Answer {
+  const place = market ?? "KR", where = place.toLowerCase(), by = LEAGUES.find(([name]) => name === period)?.[0] ?? "1Y"
+  return {
+    card: leagueCard(boardData, place, by, now),
+    press: [byCountry((country) => `/rank ${country} ${by}`, place), LEAGUES.map(([name]) => turn(name, `/rank ${where} ${name}`, name === by)), ...opened(leadersOf(boardData, place, by)), [go("REGIME", `/regime ${where}`), go("RETURN", "/return"), onSite("/strategy")]],
+  }
+}
+function regime({ market }: Args, now: Date): Answer {
+  const place = market ?? "KR", where = place.toLowerCase(), { index, strategies } = fitting(boardData, place), { name } = INSTRUMENTS[index.key as keyof typeof INDEX]
+  return { card: regimeCard(boardData, place, now), press: [byCountry((country) => `/regime ${country}`, place), ...opened(strategies.map((own) => own.strategy)), [go(INDEX[index.key as keyof typeof INDEX], `/stock ${name}`), go("RANK", `/rank ${where}`), onSite("/strategy")]] }
+}
+
+/** The strategies that words mean: the picture of the only one, or a button for each. Those that are followed have a picture of their own, and counts for an amount. */
+async function strategy(found: BoardStrategy[], words: string, { page = 1, capital = null, now }: { page?: number; capital?: number | null; now: Date }): Promise<Answer> {
+  const each = oneEach(found), [s] = each, followed = strategiesData.find((own) => own.key === s?.key)
+  if (!s) return { text: `? ${words}\n/strategy ${boardData.strategies.find((own) => own.kind === "factor")!.title}`, press: [[go("RANK", "/rank"), go("REGIME", "/regime")]] }
+  if (each.length > 1) return { text: `${words}?${each.length > OFFERED ? ` +${each.length - OFFERED}` : ""}`, press: opened(each, false) }
+  if (followed) return book([followed], capital, page, now)
+  const twin = twinOf(boardData, s), pages = strategyPages(s), where = s.beside.toLowerCase()
+  return {
+    card: strategyCard(boardData, s, now, page),
+    press: [
+      ...paged(`/strategy ${s.key}`, Math.min(page, pages), pages), ...(twin ? [byCountry((country) => `/strategy ${(country === where ? s : twin).key}`, s.beside)] : []),
+      ...(s.mix ? opened(held(boardData, s.mix)[0]?.strategies ?? []) : picks([...(s.holding?.held ?? []), ...(s.holding?.waiting ?? [])])), ...(s.fund ? [[go(s.fund.name, `/stock ${s.fund.code}`)]] : []),
+      [go("RANK", `/rank ${where}`), go("REGIME", `/regime ${where}`), onSite(boardPath(s.key))],
     ],
   }
 }
@@ -97,18 +131,21 @@ async function stock({ query, capital }: Intent, strategies: FollowedStrategy[],
   const { words, range } = rangeOf(query), sought = words ? seek(shares(), words) : null, sum = sumOf(capital)
   const periods = (ask: string): Button[][] => [CHARTS.map((key) => turn(key, `/stock ${ask} ${key} ${sum}`, key === range))]
   if (!words) return { text: EXAMPLES, press: [...choices((["KOSPI", "SP500", "NASDAQ100"] as const).map((key) => ({ name: INDEX[key], ask: INSTRUMENTS[key].name }))), ...picks(strategies.flatMap((s) => s.items))] }
-  if (!sought) return unknown(words)
+  // A strategy goes by its whole name, unless a share or an index has the same; the shares that the name only resembles are a press away.
+  const { called, like } = strategiesNamed(boardData, words), near = called.length ? findShares(shares(), words) : null, nobody = () => (like.length ? strategy(like, words, { capital, now }) : unknown(words))
+  if (near?.fit && sought?.kind !== "index") { const told = await strategy(called, words, { capital, now }); return { ...told, press: [...told.press!, ...picks(near.shares)] } }
+  if (!sought) return nobody()
   if (sought.kind === "choices") return { text: `${words}?${sought.more > 0 ? ` +${sought.more}` : ""}`, press: choices(sought.shares.map((s) => ({ name: nameOf(s), ask: `${s.ticker} ${range} ${sum}` }))) }
   const since = sinceOf(range, now)
   if (sought.kind === "index") {
     const { name, symbol, market } = INSTRUMENTS[sought.key], fund = symbol.endsWith(".KS"), past = await pricesOf(sought.key, symbol, since), title = sought.key === "USDKRW" ? "USD/KRW" : sought.key in INDEX ? INDEX[sought.key as keyof typeof INDEX] : name
-    return past && past !== "unknown" ? { card: priceCard({ title: name, tag: title, sub: fund ? `${symbol.slice(0, -3)}, ETF` : "", market, index: !fund }, past, range, now), press: [...periods(name.replace("원/달러", "환율")), ...(sought.key in INDEX && sought.key !== "NASDAQ100" ? [[go("MARKET", `/market ${market.toLowerCase()}`)]] : [])] } : { text: SILENT }
+    return past && past !== "unknown" ? { card: priceCard({ title: name, tag: title, sub: fund ? `${symbol.slice(0, -3)}, ETF` : "", market, index: !fund }, past, range, now), press: [...periods(name.replace("원/달러", "환율")), ...(sought.key in INDEX && sought.key !== "NASDAQ100" ? [[go("MARKET", `/market ${market.toLowerCase()}`), go("REGIME", `/regime ${market.toLowerCase()}`)]] : [])] } : { text: SILENT }
   }
   if (sought.kind === "code") {
     const { code } = sought, korean = /^\d/.test(code)
     let past = await pricesOf(code, korean ? `${code}.KS` : code, since)
     if (korean && past === "unknown") past = await pricesOf(code, `${code}.KQ`, since)
-    if (past === "unknown") return unknown(words)
+    if (past === "unknown") return nobody()
     if (!past) return { text: SILENT }
     const market = korean ? "KR" as const : "US" as const
     return { card: priceCard({ title: korean ? past.name ?? code : code, sub: [korean ? code : past.name, PLACE[market]].filter(Boolean).join(", "), market, index: false }, past, range, now), press: periods(code) }
@@ -205,11 +242,17 @@ export async function answer(intent: Intent, now: Date): Promise<Answer | null> 
     }
     case "/return": {
       const range = RETURN_PERIODS.find((p) => p === args.period) ?? "1Y"
-      return { card: returnCard(strategies, navData, range), press: [RETURN_PERIODS.map((p) => turn(p, `/return ${p}`, p === range)), [go("ASSET", "/asset"), go("ODDS", "/odds"), onSite("/strategy")]] }
+      return { card: returnCard(strategies, navData, range), press: [RETURN_PERIODS.map((p) => turn(p, `/return ${p}`, p === range)), [go("ASSET", "/asset"), go("ODDS", "/odds"), go("RANK", "/rank"), onSite("/strategy/compare")]] }
     }
     case "/market": {
       const market = args.market ?? "KR", range: RangeKey = MARKET_PERIODS.find((p) => p === args.period) ?? "10Y", where = market.toLowerCase()
-      return { card: marketCard(rankData, market, range), press: [[turn("KR", `/market kr ${range}`, market === "KR"), turn("US", `/market us ${range}`, market === "US")], MARKET_PERIODS.map((p) => turn(p, `/market ${where} ${p}`, p === range)), [go("CAP", `/cap ${where}`), go("VOLUME", `/volume ${where}`), go("GAINERS", `/gainers ${where}`)]] }
+      return { card: marketCard(rankData, market, range), press: [[turn("KR", `/market kr ${range}`, market === "KR"), turn("US", `/market us ${range}`, market === "US")], MARKET_PERIODS.map((p) => turn(p, `/market ${where} ${p}`, p === range)), [go("REGIME", `/regime ${where}`), go("CAP", `/cap ${where}`), go("VOLUME", `/volume ${where}`), go("GAINERS", `/gainers ${where}`)]] }
+    }
+    case "/rank": return league(args, now)
+    case "/regime": return regime(args, now)
+    case "/strategy": {
+      const words = query.replace(/\s*\bp\d{1,2}$/i, ""), { called, like } = strategiesNamed(boardData, words)
+      return args.key || args.rest.length ? strategy(called.length ? called : like, words, { page: args.page, capital, now }) : league(args, now)
     }
     case "/cap": case "/volume": return ranking(command.slice(1) as Ranking, args, now)
     case "/gainers": return ranking(args.down ? "losers" : "gainers", args, now)

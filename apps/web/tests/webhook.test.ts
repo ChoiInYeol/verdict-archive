@@ -5,6 +5,12 @@ import { mock, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import ts from "typescript"
 
+import type { Board, BoardStrategy, Share } from "../lib/schemas.ts"
+import { findShares, indexOf } from "../lib/search.ts"
+import { STRATEGIES, type StrategyKey } from "../lib/strategies.ts"
+import { leagueCard, regimeCard, strategyCard } from "../lib/telegram/board.ts"
+import { nameOf } from "../lib/telegram/words.ts"
+
 /** The webhook as Telegram calls it, down to the pictures it draws, with stand-ins for Telegram, for the source of prices and for what only Next has. */
 const WEB = new URL("../", import.meta.url), OG = pathToFileURL(createRequire(import.meta.url).resolve("next/og")).href
 const STUBS: Record<string, string> = {
@@ -27,10 +33,11 @@ registerHooks({
   },
 })
 Object.assign(process.env, { TELEGRAM_WEBHOOK_SECRET: "s", TELEGRAM_CHAT_ID: "1", TELEGRAM_ALLOWED_USER_ID: "1", TELEGRAM_BOT_TOKEN: "x", TELEGRAM_ALLOWED_CHAT_IDS: "-5" })
-const { POST } = await import("../app/api/telegram/webhook/route.ts")
+const { POST } = await import("../app/api/telegram/webhook/route.ts"), { drawCard } = await import("../lib/telegram/image.tsx")
 
 // The evening of the data itself, whenever the test runs: a week later there would be no counts any more.
-const { as_of, strategies } = JSON.parse(readFileSync(new URL("data/ideas.json", WEB), "utf8")) as { as_of: string; strategies: Record<string, { as_of: string; items: { ticker: string }[] }> }
+const data = <T>(name: string) => JSON.parse(readFileSync(new URL(`data/${name}.json`, WEB), "utf8")) as T
+const { as_of, strategies } = data<{ as_of: string; strategies: Record<string, { as_of: string; items: { ticker: string }[] }> }>("ideas"), board = data<Board>("strategies"), universe = data<{ shares: Share[] }>("universe").shares
 const now = Date.parse(`${as_of}T19:10:00+09:00`), DAY = 86_400
 mock.timers.enable({ apis: ["Date"], now })
 const errors = mock.method(console, "error", () => {}) // a refusal that a test asks for is no news
@@ -48,6 +55,8 @@ function yahoo(url: URL): Response {
   return symbol.startsWith("999999") ? Response.json({}, { status: 404 }) : Response.json({ chart: { result: [series(symbol, url.searchParams.has("range") ? 5 : 600)] } })
 }
 
+const sizeOf = (png: ArrayBuffer) => { const view = new DataView(png); return [view.getUint32(16), view.getUint32(20)] }
+
 type Button = { text: string; callback_data?: string; url?: string }
 type Sent = { method: string; text: string; /** The picture whose place it takes. */ edits?: number; keys: string[] | null; buttons: Button[]; size: number[] | null }
 type Asked = { room?: boolean; /** What Telegram does not take: a method, or a field of it. */ refused?: string[]; /** Whether the source of prices answers. */ priced?: boolean; /** The words are behind a button that was pressed, under a picture. */ pressed?: boolean }
@@ -62,9 +71,9 @@ async function ask(text: string, { room = false, refused = [], priced = true, pr
     const method = url.pathname.split("/").at(-1)!, body = typeof init.body === "string" ? JSON.parse(init.body) : Object.fromEntries(init.body), markup = typeof body.reply_markup === "string" ? JSON.parse(body.reply_markup) : body.reply_markup
     if (refused.some((name) => name === method || name in body)) return Response.json({ ok: false, description: "no" }, { status: 400 })
     if (!/^(send|editMessageMedia)/.test(method) || method === "sendChatAction") { also.push(method); return Response.json({ ok: true }) }
-    const photo = body.photo ?? body.answer, png = photo && new DataView(await (photo as Blob).arrayBuffer()), media = body.media && JSON.parse(body.media)
+    const photo = body.photo ?? body.answer, png = photo && await (photo as Blob).arrayBuffer(), media = body.media && JSON.parse(body.media)
     assert.ok(!media || (media.type === "photo" && media.media === "attach://answer"))
-    sent.push({ method, text: media?.caption ?? body.caption ?? body.text, ...(body.message_id ? { edits: Number(body.message_id) } : {}), keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? [png.getUint32(16), png.getUint32(20)] : null })
+    sent.push({ method, text: media?.caption ?? body.caption ?? body.text, ...(body.message_id ? { edits: Number(body.message_id) } : {}), keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? sizeOf(png) : null })
     return Response.json({ ok: true })
   }) as unknown as typeof fetch
   const chat = room ? { id: -5, type: "supergroup" } : { id: 1, type: "private" }, from = { id: room ? 77 : 1, is_bot: false }, message = { message_id: 1, date: Math.floor(now / 1000), chat }
@@ -76,7 +85,7 @@ const names = (buttons: Button[]) => buttons.map((b) => b.text)
 const kinds = (sent: Sent[]) => sent.map((m) => m.method)
 
 const PICTURES = ["/today", "/today 3000만", "/portfolio", "/portfolio dual", "/portfolio 3000만", "/buy", "/top3", "/dual 3000만", "/trades", "/trades dual p2", "/asset", "/asset 3000만 dual", "/return", "/return 5Y", "/cap", "/cap us", "/volume", "/gainers", "/gainers us 1m down",
-  "/market", "/market us all", "/odds", "/stock 삼성전자 5년", "/stock NVDA", "/stock 모더나 3000만", "/stock 코스피", "/stock ZZZZ"]
+  "/rank", "/rank us 2020", "/regime", "/regime us", ...board.strategies.map((s) => `/strategy ${s.key}`), "/market", "/market us all", "/odds", "/stock 삼성전자 5년", "/stock NVDA", "/stock 모더나 3000만", "/stock 코스피", "/stock ZZZZ"]
 
 test("every answer is one picture that fits a phone, and every button under it is answered by one", async () => {
   const pressed = new Set<string>()
@@ -94,6 +103,35 @@ test("every answer is one picture that fits a phone, and every button under it i
     assert.ok(sent.length === 1 && sent[0]!.method === "sendMessage" && sent[0]!.text.length > 20 && !/\?|undefined|NaN/.test(sent[0]!.text), `${data}: ${sent[0]?.text}`)
   }
   assert.equal(errors.mock.callCount(), 0, JSON.stringify(errors.mock.calls.map((c) => String(c.arguments))))
+})
+
+test("every strategy is told by its name alone, and no share is lost to one that sounds like it", async () => {
+  const told = async (text: string) => (await ask(`${text} 텍스트`)).sent[0]!, index = indexOf(universe, { model: [], large: [] })
+  for (const s of board.strategies) {
+    const title = s.kind === "followed" ? STRATEGIES[s.key as StrategyKey].short : s.title
+    for (const words of [s.title, `/strategy ${s.key}`]) { const { text, buttons } = await told(words); assert.ok(text.startsWith(title) && buttons.some((b) => b.url?.endsWith(`/strategy/${s.key}`)), `${words}: ${text}`) }
+    // The shares that its name only resembles are offered under it, and found by their own.
+    for (const share of findShares(index, s.name).shares.slice(0, 6)) {
+      assert.ok(names((await told(s.name)).buttons).includes(nameOf(share)), s.name)
+      assert.ok((await told(share.name)).text.startsWith(nameOf(share)), share.name)
+    }
+  }
+  // Those of a family come as buttons, and what is no strategy says so.
+  const several = await told("/strategy 팩터"), none = await told("/strategy 삼성전자")
+  assert.ok(several.text === "팩터?" && several.buttons.length > 1 && several.buttons.every((b) => b.callback_data!.startsWith("/strategy ")), JSON.stringify(several))
+  assert.ok(none.text.startsWith("? 삼성전자") && names(none.buttons).includes("RANK"), none.text)
+  assert.ok((await told("/strategy dual 3000만")).text.includes("₩30,000,000"))
+})
+
+test("strategies longer than any there is, and all of them long after the updates have ended, still fit a phone", async () => {
+  const s = board.strategies.find((own) => own.holding && own.fund && own.beside === "KR")!, evening = new Date(now), late = new Date(now + 60 * DAY * 1000), long = [...universe].filter((own) => own.market === "KR").sort((a, b) => b.name.length - a.name.length).slice(0, 60).map(({ market, ticker, name }) => ({ market, ticker, name, since: as_of }))
+  const many: BoardStrategy = { ...s, key: "new", name: "이름이 아주 긴 새 전략 (최근 1년)", title: "한국 이름이 아주 긴 새 전략 (최근 1년)", holding: { ...s.holding!, held: long, came: long, left: long, waiting: long.slice(0, 5) } }
+  const wide: Board = { ...board, strategies: [...board.strategies, ...Array.from({ length: 40 }, (_, i) => ({ ...many, key: `new-${i}` }))] }
+  const cards = [strategyCard(board, many, evening), strategyCard(board, many, late), leagueCard(wide, "KR", "1Y", late), regimeCard(wide, "KR", late), ...board.strategies.filter((own) => own.kind !== "followed").map((own) => strategyCard(board, own, late))]
+  for (const card of cards) {
+    const [width, height] = sizeOf(new Uint8Array(await drawCard(card)).buffer)
+    assert.ok(width === 1080 && height! < 1900, `${card.title}: ${height}`)
+  }
 })
 
 test("the menu that is registered with Telegram, the help and what the bot answers are the same commands", async () => {

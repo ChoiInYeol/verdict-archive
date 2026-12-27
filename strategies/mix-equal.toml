@@ -1,0 +1,12 @@
+name = "팩터 분산"
+source = "팩터를 고르지 않고 나눠 담는 기준선"
+idea = "아홉 가지 팩터 전략에 같은 금액씩 나눠 투자하고 매달 비중을 다시 맞춥니다."
+universe = ["KR", "US"]
+
+[show]
+family = "mix"
+by = "고르지 않고 아홉 전략에 모두 투자"
+
+[mix]
+of = ["momentum", "high-52w", "trend", "value", "reversal", "quality", "low-volatility", "small", "multi-factor"]
+by = "all"

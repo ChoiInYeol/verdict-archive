@@ -6,6 +6,15 @@ made = "2026-12-26"
 universe = "US"
 rebalance = "weekly"
 
+[show]
+family = "momentum"
+
+[follow]
+key = "top3"
+place = 1
+against = ["NASDAQ100", "SP500"]
+folder = "top3"
+
 [signal]
 score = "0.25 * change(close, 63) + 0.25 * change(close, 126) + 0.25 * change(close, 189) + 0.25 * change(close, 252)"
 

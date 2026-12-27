@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 
 import { HeatTable } from "@/components/charts/heat-table"
 import { TimeChart, type TimeSeries } from "@/components/charts/time-chart"
@@ -128,7 +129,10 @@ export default function FactoryPage() {
 
       <Section
         id="files" title={`전략 ${d.strategies.length}개의 성적`}
-        description={`널리 알려진 방법과 이 사이트가 만든 전략을 같은 방식으로 계산했습니다. 빨간 칸은 코스피보다 높았던 해, 파란 칸은 낮았던 해${missing ? ", 점선 칸은 종목 자료가 없는 해" : ""}입니다. 이름을 누르면 매매 방법과 시장 상태별 성적이 나옵니다.`}
+        description={<>
+          {`널리 알려진 방법과 이 사이트가 만든 전략을 같은 방식으로 계산했습니다. 빨간 칸은 코스피보다 높았던 해, 파란 칸은 낮았던 해${missing ? ", 점선 칸은 종목 자료가 없는 해" : ""}입니다. 이름을 누르면 매매 방법과 시장 상태별 성적이 나옵니다. `}
+          널리 알려진 팩터 전략의 최근 수익률과 보유 종목은 <Link href="/strategy" className="tap-area underline underline-offset-4">전략 순위</Link>에 있습니다.
+        </>}
       >
         <StrategyFiles strategies={d.strategies} calendar={{ years: d.years, index_years: d.index_years, states: d.states }} full={fullOf(d.strategies.flatMap((s) => s.years.flatMap((v) => v ?? [])))} source={`${REPO_URL}/blob/main/strategies`} />
       </Section>

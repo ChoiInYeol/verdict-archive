@@ -95,14 +95,18 @@ def decisions(past: dict) -> list[dict]:
 
 
 def line(one: Followed, past: dict, records: list[dict], quotes: live.Quotes) -> pd.Series:
-    """The backtest to its end, then what followed. The sessions shown before stay as they were. The account of the end is built up
-    again from its last decisions, so that it goes on with the same shares at the same weights."""
+    """The backtest to its end, then what followed. The account of the end is built up again from its last decisions, so that it goes on
+    with the same shares at the same weights."""
     nav, frozen = json.loads(lake.GOLD_NAV.read_text(encoding="utf-8")), pd.Series(past["values"], index=pd.to_datetime(past["dates"]))
     shown = pd.Series(nav["strategies"].get(one.key), index=pd.to_datetime(nav["dates"]), dtype=float)
-    kept = shown[shown.index < min(shown.index[-1], quotes.days[-1])]
+    return carried(shown, frozen, track.follow(one, [*decisions(past), *(r for r in records if r["as_of"] > past["dates"][-1])], quotes))
+
+
+def carried(shown: pd.Series, frozen: pd.Series, earned: pd.Series) -> pd.Series:
+    """A line that goes on: the sessions shown before stay as they were, but for the last one, and what has been `earned` since comes after them."""
+    kept = shown[shown.index < min(shown.index[-1], earned.index[-1])] if len(shown) else shown
     if len(kept) < len(frozen) or not kept.iloc[:len(frozen)].equals(frozen):  # the line of another rule, or of this one's first evening
         kept = frozen
-    earned = track.follow(one, [*decisions(past), *(r for r in records if r["as_of"] > past["dates"][-1])], quotes)
     return pd.concat([kept, (kept.iloc[-1] * earned[earned.index > kept.index[-1]] / earned[:kept.index[-1]].iloc[-1]).round(2)])
 
 

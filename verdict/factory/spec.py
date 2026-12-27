@@ -3,10 +3,23 @@
     name = "12개월 모멘텀"
     source = "Jegadeesh & Titman (1993)"
     idea = "지난 1년 많이 오른 종목이 다음 달에도 오른다"
-    universe = "KOSPI200"                     # REPORTS, KOSPI200, KOSDAQ150, POOL (four indexes and the reports), US (its American shares)
+    universe = "KOSPI200"                     # REPORTS, KOSPI200, KOSDAQ150, KR and US (both indexes of a country), POOL (all four and the reports).
+                                              # A list of them makes one strategy of each: momentum-kr and momentum-us
     rebalance = "monthly"                     # daily, weekly, monthly, quarterly
     made = "2026-12-23"                       # only for a rule thought of after seeing results: its past is no evidence, only
                                               # the days after this one are
+
+    [show]                                    # on the board of strategies, on a page of its own, in the API and in the bot; a file without it is only studied
+    family = "momentum"                       # one of FAMILIES in verdict/site/catalog.py
+    by = "지난 1년 수익률이 높은 순서"             # what the shares are ranked by, for the table of rules on its page
+    but = "적자인 회사는 사지 않음"                 # [filters], [market] and [exit] in words, if it has any
+    fund = { KR = "275280 KODEX MSCI모멘텀", US = "MTUM" }   # an ETF of the same idea that can be bought instead, by the list: its code and its name
+
+    [follow]                                  # one of those that the evening message and the bot tell every day (factory/followed.py)
+    key = "top3"
+    place = 1
+    against = ["NASDAQ100", "SP500"]
+    folder = "top3"
 
     [params]
     past = 252
@@ -54,24 +67,33 @@
 
     [limits]
     some = ["rs", "upside"]                   # parameters of a sweep of which at least one is not 0
+
+A strategy of strategies holds other files in equal parts and looks at them anew each month. It has this in place of everything from [params] on:
+
+    [mix]
+    of = ["momentum", "value"]                # files of the same lists
+    by = "year"                               # all: every one of them; year: the best of the last twelve months; state: the best of the
+    pick = 3                                  # months that began with the market in its present state (factory/mix.py)
 """
 from __future__ import annotations
 
+import hashlib
 import itertools
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 
 from verdict import lake
 from verdict.factory.engine import Exits
 
 FOLDER = lake.ROOT / "strategies"
-KNOWN = {"": {"name", "source", "idea", "note", "made", "universe", "rebalance", "after", "params", "words", "signal", "filters", "market", "portfolio", "exit", "search", "limits"},
-         "signal": {"score"}, "market": {"on", "check"}, "portfolio": {"hold", "size", "keep", "weight", "parked", "reweight"},
+KNOWN = {"": {"name", "source", "idea", "note", "made", "universe", "rebalance", "after", "show", "follow", "params", "words", "signal", "filters", "market", "portfolio", "exit", "search", "limits", "mix"},
+         "show": {"family", "by", "but", "fund"}, "follow": {"key", "place", "against", "folder"}, "mix": {"of", "by", "pick"}, "signal": {"score"}, "market": {"on", "check"}, "portfolio": {"hold", "size", "keep", "weight", "parked", "reweight"},
          "exit": {"risk", "stop", "stop_part", "take", "take_part", "even", "trail", "atr", "when", "days", "refill", "cooldown"}, "limits": {"some"}}
 ALWAYS = 1e6  # times `hold`: more places than any list has, so that even a share without a rank stays
 REBALANCE = ("daily", "weekly", "monthly", "quarterly")
+MIXED = ("all", "year", "state")
 PARKED = ("cash", "allweather", "four", "index")
 REWEIGHT = {False: 0, True: 1, "changes": 2}  # as factory/engine.py counts them
 
@@ -122,6 +144,29 @@ class Spec:
     def axes(self) -> dict[str, list]:
         return self.doc.get("search", {})
 
+    @property
+    def show(self) -> dict | None:
+        return self.doc.get("show")
+
+    @property
+    def fund(self) -> tuple[str, str] | None:
+        """The code and the name of the ETF that can be bought instead."""
+        code, _, name = (self.show or {}).get("fund", {}).get(self.doc["universe"], "").partition(" ")
+        return (code, name or code) if code else None
+
+    @property
+    def mix(self) -> dict | None:
+        """What a strategy of strategies holds, `of` by their keys on the same list."""
+        own = self.doc.get("mix")
+        return own and {"pick": len(own["of"]), **own, "of": [f"{name}-{self.doc['universe'].lower()}" for name in own["of"]]}
+
+    @property
+    def rule(self) -> str:
+        """Another one when the file asks for other trades, and the same one when a plan learns to do something this file does not ask for."""
+        def said(own) -> dict:
+            return {f.name: said(value) if is_dataclass(value) else value for f in fields(own) if (value := getattr(own, f.name)) != f.default}
+        return hashlib.sha256(repr(self.mix or said(self.plan())).encode()).hexdigest()[:12]
+
     def grid(self) -> list[tuple[int, ...]]:
         """Every setting but those with all of [limits] some at 0."""
         some = self.doc.get("limits", {}).get("some", [])
@@ -147,6 +192,8 @@ class Spec:
         return tuple(at)
 
     def plan(self, at: tuple[int, ...] | None = None) -> Plan:
+        if self.mix:
+            raise SpecError(f"{self.key} holds other strategies and has no plan of its own")
         doc = {k: dict(v) if isinstance(v, dict) else v for k, v in self.doc.items() if k != "search"}
         for (path, values), i in zip(self.axes.items(), at if at is not None else self.base(), strict=True):
             put(doc, path, values[i])
@@ -219,19 +266,49 @@ def _plan(key: str, doc: dict) -> Plan:
         when=_fill(leave["when"], params) if leave.get("when") else None, refill=bool(leave.get("refill", rebalance == "daily")), after=after)
 
 
-def load(key: str) -> Spec:
-    path = Path(key) if key.endswith(".toml") else FOLDER / f"{key}.toml"
+def _checked(spec: Spec) -> Spec:
+    if not spec.mix:
+        spec.plan()
+    elif extra := set(spec.doc) - KNOWN[""] | set(spec.doc["mix"]) - KNOWN["mix"] | set(spec.doc) & {"params", "signal", "filters", "market", "portfolio", "exit", "search"}:
+        raise SpecError(f"{spec.key}: {', '.join(sorted(extra))} has no place in a strategy of strategies")
+    elif spec.mix.get("by") not in MIXED or not 0 < spec.mix["pick"] <= len(spec.mix["of"]):
+        raise SpecError(f"{spec.key}: [mix] by is one of {MIXED}, and pick no more than there are in `of`")
+    return spec
+
+
+def read(path: Path) -> list[Spec]:
+    """The strategies of a file: one, or one for each list it names."""
     try:
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as problem:
         raise SpecError(f"{path.name}: {problem}") from None
-    for need in ("name", "source", "universe", "signal"):
+    for need in ("name", "source", "universe", "mix" if "mix" in doc else "signal"):
         if need not in doc:
             raise SpecError(f"{path.name}: {need} is missing")
-    spec = Spec(path.stem, doc)
-    spec.plan()
-    return spec
+    lists = doc["universe"]
+    return [_checked(Spec(path.stem, doc))] if isinstance(lists, str) else [_checked(Spec(f"{path.stem}-{name.lower()}", {**doc, "universe": name})) for name in lists]
+
+
+def load(key: str) -> Spec:
+    """By its key, or by the path of a file that makes one strategy."""
+    if key.endswith(".toml"):
+        return read(Path(key))[0]
+    path = FOLDER / f"{key}.toml"
+    for spec in read(path if path.exists() else FOLDER / f"{key.rpartition('-')[0]}.toml"):
+        if spec.key == key:
+            return spec
+    raise SpecError(f"{path.name} makes one strategy of each list; name one of them")
+
+
+def _all() -> list[Spec]:
+    return [spec for path in sorted(FOLDER.glob("*.toml")) for spec in read(path)]
 
 
 def every() -> list[Spec]:
-    return [load(str(p)) for p in sorted(FOLDER.glob("*.toml"))]
+    """Those that trade shares by a plan of their own."""
+    return [spec for spec in _all() if not spec.mix]
+
+
+def shown() -> list[Spec]:
+    """Those on the board, strategies of strategies among them."""
+    return [spec for spec in _all() if spec.show]

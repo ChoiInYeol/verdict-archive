@@ -1,25 +1,32 @@
 /** Stretches of time a chart can show, and what a series did over one of them. */
 export const RANGES = [
-  { key: "3M", label: "3개월", days: 92 }, { key: "6M", label: "6개월", days: 183 }, { key: "1Y", label: "1년", days: 366 },
-  { key: "3Y", label: "3년", days: 1096 }, { key: "5Y", label: "5년", days: 1827 }, { key: "10Y", label: "10년", days: 3653 }, { key: "ALL", label: "전체", days: Infinity },
+  { key: "3M", label: "3개월", months: 3 }, { key: "6M", label: "6개월", months: 6 }, { key: "1Y", label: "1년", months: 12 },
+  { key: "3Y", label: "3년", months: 36 }, { key: "5Y", label: "5년", months: 60 }, { key: "10Y", label: "10년", months: 120 }, { key: "ALL", label: "전체", months: Infinity },
 ] as const
 export type RangeKey = (typeof RANGES)[number]["key"]
 
 const DAY = 86_400_000
+/** Days of a month, where about so many will do. */
+export const MONTH_DAYS = 30.44
+export const monthsOf = (key: RangeKey) => RANGES.find((r) => r.key === key)!.months
 
 /** The ranges worth offering for these dates: those that hold a few points and are shorter than the whole. */
 export function rangesFor(dates: string[]): RangeKey[] {
   const span = (Date.parse(dates.at(-1)!) - Date.parse(dates[0]!)) / DAY
-  return RANGES.filter((r) => r.key === "ALL" || (r.days < span * 0.95 && dates.length - startOf(dates, r.key) >= 8)).map((r) => r.key)
+  return RANGES.filter((r) => r.key === "ALL" || (r.months * MONTH_DAYS < span * 0.95 && dates.length - startOf(dates, r.key) >= 8)).map((r) => r.key)
 }
 
-/** Index of the first date of the last so many days. */
-export function startIn(dates: string[], days: number): number {
-  const from = Date.parse(dates.at(-1)!) - days * DAY
-  return Math.max(0, dates.findIndex((d) => Date.parse(d) >= from))
+/** The same day so many months earlier, or the last of that month, in days since 1970. */
+export function monthsBefore(day: number, months: number): number {
+  const date = new Date(day * DAY), [year, month] = [date.getUTCFullYear(), date.getUTCMonth() - months]
+  return Date.UTC(year, month, Math.min(date.getUTCDate(), new Date(Date.UTC(year, month + 1, 0)).getUTCDate())) / DAY
 }
-/** Index of the first date inside the range that ends with the last date. */
-export const startOf = (dates: string[], key: RangeKey) => startIn(dates, RANGES.find((r) => r.key === key)!.days)
+/** Index of the close a change over so many months is measured from: that of the same day then, or the last before it, as the table of strategies has it. */
+export function startIn(dates: string[], months: number): number {
+  const from = monthsBefore(Date.parse(dates.at(-1)!) / DAY, months) * DAY
+  return Math.max(0, dates.findIndex((d) => Date.parse(d) > from) - 1)
+}
+export const startOf = (dates: string[], key: RangeKey) => startIn(dates, monthsOf(key))
 
 /** From how many years on a change is given as a yearly rate. */
 export const A_YEAR = 0.95

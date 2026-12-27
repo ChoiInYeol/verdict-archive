@@ -10,7 +10,7 @@ import { dayOf, targetLine } from "../calls.ts"
 import { direction, num, pct, rounded } from "../format.ts"
 import { dayOf as sessionOf, momentText, stampOf } from "../moments.ts"
 import { INSTRUMENTS, type InstrumentKey } from "../prices/instruments.ts"
-import { RANGES, type RangeKey } from "../ranges.ts"
+import { MONTH_DAYS, monthsBefore, monthsOf, RANGES, type RangeKey } from "../ranges.ts"
 import { findShares, type Index } from "../search.ts"
 import type { Levels } from "../signals.ts"
 import { order } from "../sizing.ts"
@@ -49,7 +49,7 @@ export function rangeOf(query: string): { words: string; range: RangeKey } {
   return named ? { words: words.slice(0, -1).join(" "), range: named.key } : { words: words.join(" "), range: "1Y" }
 }
 /** From when prices are asked for: the 200-day average has to be there on the first day shown. */
-export const sinceOf = (range: RangeKey, now: Date) => new Date(now.getTime() - (Math.max(RANGES.find((r) => r.key === range)!.days, 366) + 300) * 86_400_000)
+export const sinceOf = (range: RangeKey, now: Date) => new Date(now.getTime() - (Math.max(monthsOf(range), 12) + 10) * MONTH_DAYS * 86_400_000)
 
 const priceOf = (value: number, market: Market, index: boolean) => (index ? num(value, 2) : priceText(value, market))
 
@@ -82,7 +82,7 @@ type Flag = { day: string; name: string; color: string }
 type Written = (value: number) => string
 /** The candles of a range with both averages, the clubs' reports and the days on which the strategies bought and sold the share. */
 function chartOf(past: History, market: Market, range: RangeKey, reports: SharePage["reports"], flags: Flag[], write: Written): Chart {
-  const end = past.day.length - 1, from = atOrBefore(past.day, past.day[end]! - RANGES.find((r) => r.key === range)!.days) + 1
+  const end = past.day.length - 1, from = Math.max(0, atOrBefore(past.day, monthsBefore(past.day[end]!, monthsOf(range))))
   const all = join(past, unitFor(end - from + 1, PLOT)), first = barOf(all, from), bars = <T>(column: T[]) => column.slice(first), at = (index: number) => barOf(all, index) - first
   const lines = [{ n: 50, color: "--foreground" }, { n: 200, color: "--chart-muted" }].map(({ n, color }) => {
     const values = average(past.close, n)

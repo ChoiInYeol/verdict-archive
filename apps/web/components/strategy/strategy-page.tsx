@@ -35,7 +35,7 @@ export function StrategyPage({ of }: { of: StrategyKey }) {
       }} />
 
       <Section
-        id="past" title={`${first}년부터의 백테스트`} action={<Link href={`/strategy?of=${key}#performance`} className={LINK}>차트로 비교하기</Link>}
+        id="past" title={`${first}년부터의 백테스트`} action={<Link href={`/strategy/compare?of=${key}#performance`} className={LINK}>차트로 비교하기</Link>}
         description={`규칙은 ${date(evidence.made)}에 이 기간의 결과를 보고 정했으니 앞으로의 수익률은 이보다 낮을 수 있${evidence.low < 0 ? `고, ${beside}보다 앞선 폭은 우연일 수 있습니다` : "습니다"}. 비용을 뺀 원화 수익률입니다.`}
       >
         <KpiList items={[

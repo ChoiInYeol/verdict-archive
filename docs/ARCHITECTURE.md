@@ -9,11 +9,25 @@ flowchart LR
     yahoo[Yahoo 시세<br/>KRX 기준가] --> prices[시세 배치]
     ns[비공개 naver-stock<br/>RS · 업종 · 지수 구성] --> market[시장 자료]
     collect --> reports[파싱 · 채점]
-    prices --> reports --> strategy[두 전략의 판단 · 기록 · 일별 값]
+    prices --> reports --> strategy[매일 알리는 두 전략]
     prices --> market
-    market --> strategy --> site[페이지 모델<br/>apps/web/data] --> web[사이트 · 텔레그램]
+    files[strategies/*.toml] --> strategy & board[전략 순위<br/>판단 · 기록 · 일별 값]
+    sec[SEC 재무 자료] --> board
+    market --> strategy & board
+    strategy & board --> site[페이지 모델<br/>apps/web/data] --> web[사이트 · API · 텔레그램]
     yahoo -. 요청할 때 .-> web
 ```
+
+**전략은 파일이다.** `strategies/*.toml` 하나가 규칙이고, 이름, 갈래, 견줄 ETF, 알림 여부까지 그 파일에 있다. 계산(`verdict/factory/`), 페이지 자료(`verdict/site/strategies.py`), 화면, API, 봇은 파일에 무엇이 있는지를 읽을 뿐 전략의 이름을 모른다. 새 전략을 더할 때 고치는 코드는 없다.
+
+| 층 | 하는 일 | 전략을 더할 때 |
+|---|---|---|
+| `strategies/{키}.toml` | 규칙과 읽을 말. `["KR", "US"]`면 나라마다 하나씩 | 새 파일 |
+| `verdict/factory/past.py` | 올리기 전의 백테스트. PC에서 한 번 | `uv run va factory past KEY` |
+| `verdict/factory/board.py` | 밤마다 판단하고, 결정을 적고, 일별 값을 잇는다. `mix.py`는 전략을 묶은 전략 | 저절로 |
+| `verdict/site/strategies.py` | 수익률, 시장 상황별 성적, ETF와의 비교를 페이지 자료로 | 저절로 |
+| `apps/web/lib/board.ts` | 순위, 지금 시장에 맞는 전략, 문장. 화면, API, 봇이 함께 쓴다 | 저절로 |
+| `/strategy`, `/strategy/{키}`, `/strategy/compare`, `/api/strategies`, 봇 | 보여 준다 | 저절로 |
 
 ## 무엇을 바꾸려면 어디를 고치나
 
@@ -23,8 +37,11 @@ flowchart LR
 | 같은 종류의 오독이 반복된다 | `verdict/reports/` | 정답셋: `uv run va evaluate` |
 | 학회 사이트가 바뀌었다 | `verdict/collect/` | `uv run va collect` |
 | 새 전략을 시험한다 | `strategies/*.toml` (코드가 아니라 파일) | [ALPHA-FACTORY.md](ALPHA-FACTORY.md) |
+| 전략을 전략 순위에 올린다 | 그 파일에 `[show]`를 적고 `uv run va factory past KEY` | `uv run va refresh --from strategies --to export`, `tests/test_board.py` |
+| 전략을 묶는 방법을 더한다(지금은 같은 금액, 최근 1년, 시장 상황) | `verdict/factory/mix.py`의 `choose`와 `spec.py`의 `MIXED` | `tests/test_board.py`가 앞날을 보지 않는지 확인한다 |
+| 식에 쓸 자료를 더한다 | 과거는 `verdict/factory/panel.py`, 밤은 `verdict/factory/tonight.py`. 회계 자료는 `verdict/market/accounts.py` | 두 곳의 판단이 같은지 지난 두 달로 견준다 |
 | 크게 벌었던 방법들의 표나 연말 급락주 목록을 다시 만든다 | `verdict/research/`. 결과는 `cache/research/`에만 쓰고 전략과 사이트는 읽지 않는다 | `uv run va research --help` |
-| 따르는 전략을 더하거나 뺀다 | `verdict/factory/followed.py`. 나머지는 [STRATEGY.md](STRATEGY.md#전략을-바꿀-때)의 순서대로 | `tests/test_strategy_words.py`가 화면의 말과 전략 파일을 대조한다 |
+| 매일 저녁 알리는 전략을 더하거나 뺀다 | 전략 파일의 `[follow]`. 나머지는 [STRATEGY.md](STRATEGY.md#전략을-바꿀-때)의 순서대로 | `tests/test_strategy_words.py`가 화면의 말과 전략 파일을 대조한다 |
 | 업종 ETF 순위의 ETF를 바꾼다 | `verdict/site/catalog.py`의 `SECTOR_FUNDS` | `uv run va refresh --from sector-funds --to sector-funds` 뒤에 `uv run va refresh --from export --to export` |
 | 미국 지수의 구성 종목이 종목 코드를 바꿨다 | `data/silver/reference/us_index_members.json` | `uv run va factory build POOL`이 시세 없는 종목을 알려 준다 |
 | 화면에 값을 하나 더한다 | `verdict/site/` → `apps/web/lib/schemas.ts` → 화면, 한 번에 | `uv run va refresh --from export --to export` |
@@ -49,7 +66,7 @@ flowchart LR
 |---|---|---|
 | 평일 18:30 | `refresh-daily` | 새 리포트, 시세, 채점, 두 전략의 판단과 기록, 사이트 배포. 약 4분 |
 | 이어서 | `evening-message` | 저녁 알림: 두 전략이 사고팔 종목과 수량, 다음 리밸런싱일 |
-| 밤 21시~2시와 6시 | `refresh-market` | naver-stock이 그날 자료를 적재했으면 RS와 업종을 새로 싣는다. 없으면 바로 끝난다 |
+| 밤 21시~2시와 6시 | `refresh-market` | naver-stock이 그날 자료를 적재했으면 RS와 업종, 전략 순위를 새로 싣는다. 월말이면 전략마다 판단해 적는다. 없으면 바로 끝난다 |
 
 `refresh-daily`의 순서는 `uv run va steps`가 보여 준다. 시세를 받는 것은 앞의 시세 배치뿐이고, 그 뒤는 저장된 시세만 읽어서 몇 번을 돌려도 결과가 같다.
 
@@ -61,6 +78,7 @@ flowchart LR
 |---|---|
 | `data/bronze/**` | 수집 이력, 닫은 모의 계좌의 관측. 추가만 한다 |
 | `data/gold/signals/{날짜}.json`, `data/gold/portfolio/ideas/{날짜}.json`, `ideas/top3/{날짜}.json` | 그날 공개한 신호와 두 전략의 판단. 다시 쓰지 않는다 |
+| `data/gold/strategies/decisions/*.jsonl`, `past/*.json` | 전략 순위의 매달 결정과 올리기 전의 백테스트. 다시 만들면 이미 보여 준 값이 바뀐다 |
 | `data/gold/market/report_trials.jsonl` | 2026-12-23까지 시험한 가설의 기록. 더 쓰지 않고 지우지도 않는다 |
 | `data/silver/reference/corrections.json` | 사람이 원문과 대조한 교정 |
 | `cache/marcap/` (git 밖) | 2026-12-11까지의 국내 시세. 원본이 삭제됐다. 비공개 백업이 있다([OPS.md](OPS.md)) |
@@ -70,7 +88,7 @@ flowchart LR
 **다른 저장소가 읽는 파일**: naver-stock은 이 저장소의 `apps/web/data/reports.json`에서 최근 1년 리포트의 종목(`market`, `ticker`, `date`)을 읽어 적재 목록에 더한다.
 파일 이름이나 이 세 값을 바꾸면 그쪽 `tools/daily.py`도 고친다.
 
-**공개하지 않는 것**: 네이버의 가격, 거래량, 재무 수치. 저장소와 사이트에는 계산한 순위와 백분위, 5종목 이상의 평균과 중앙값만 싣는다.
+**공개하지 않는 것**: 네이버의 가격, 거래량, 재무 수치와 OpenDART로 만든 국내 회계 표. 저장소와 사이트에는 계산한 순위와 백분위, 고른 종목의 이름, 5종목 이상의 평균과 중앙값만 싣는다. 미국 회계 표는 SEC의 공개 자료라 `data/silver/accounts`에 있다.
 종목 차트의 시세는 저장하지 않고 요청할 때 Yahoo에서 받는다.
 
 ## 웹
@@ -79,6 +97,7 @@ flowchart LR
   형식이 틀리면 게시되지 않는다. 서버 코드는 `lib/data.ts`로만 읽는다.
 - **렌더링**: 모든 주소는 미리 만든 껍데기가 CDN에서 바로 나오고, 주소에 따라 달라지는 부분은 `<Suspense>` 안에서 이어서 나온다(Cache Components).
   종목 2천여 개의 페이지를 배포 때마다 만들지 않아도 된다. ISR은 쓰지 않는다. 배포 때마다 2천여 쪽을 다시 쓰면 요금제의 쓰기 한도를 넘을 수 있다.
+- **공개 API**: `/api/strategies`는 전략 순위 전체, `/api/strategies/{키}`는 전략 하나의 규칙과 보유 종목, 그리고 지수와 같은 팩터의 ETF 옆에 둔 일별 값이다. 화면과 같은 자료를 빌드할 때 만들어 두고, 전략마다의 페이지가 그래프를 그릴 때 읽는다.
 - **현재가**: `/api/quotes`와 `/api/prices/{종목}`이 Yahoo를 CDN 뒤에 둔다. 화면은 게시된 종가를 먼저 보여 주고 현재가가 오면 바꾼다. 실패해도 빈칸이 생기지 않는다. 봇은 물을 때마다 같은 코드(`lib/prices/`)로 직접 받는다.
   지수의 전일 종가는 저녁에 저장한 값(`ideas.json`의 `indices`)을 쓴다. Yahoo가 알려 주는 것은 며칠 전 값일 때가 있었다.
   미국은 실시간, 국내는 약 20분 늦다. 공식 API가 아니라서 언제든 막힐 수 있다. 휴장일과 특별 거래 시간은 파이프라인의 달력(`verdict/prices/calendars.py`)이
@@ -99,6 +118,7 @@ flowchart LR
 | 리포트의 종목, 날짜, 목표가를 잘못 읽었다 | 2,421줄짜리 파일 하나를 단계별 파일로 나눴다. 교정은 `corrections.json` 한 곳이고 새 리포트는 시세와 어긋나면 알린다 |
 | 값 하나를 바꾸면 작성기, 스키마, 화면이 어긋났다 | 스키마 목록이 한 곳이고 export 직후 검사한다 |
 | 시장 자료와 코스피 200 판단이 하루 이상 늦었다 | 밤마다 새 적재를 확인한다. 판단에 쓰는 종가는 저녁 시세 배치에서 채운다 |
+| 전략이나 화면을 하나 더할 때마다 여러 파일을 함께 고쳐야 했다 | 전략의 이름과 규칙은 파일에만 있고, 계산, 페이지, API, 봇은 그 파일을 읽는다. 새 파일이 모든 곳에 나오는지 `tests/test_board.py`와 `npm test`가 확인한다 |
 | 과거 성적이 가장 좋은 설정을 고르고 싶어진다 | 전략은 파일이고 시험한 설정은 모두 센다. 해마다 그 전 5년만 보고 고른 규칙으로 다음 1년을 재고, 시장 상태별로도 본다. 결과를 보고 만든 규칙은 `made` 날짜 뒤의 기록만 증거다([ALPHA-FACTORY.md](ALPHA-FACTORY.md)) |
 | 검사가 느리고 많아서 갱신이 자주 실패했다 | 게시를 막는 것은 세 가지뿐이다([OPS.md](OPS.md)). `va check`는 다섯 검사를 동시에 돌린다 |
 | 검사가 통과했는데 실제로는 보지 않았다. ESLint 설정에 TypeScript가 빠져 213개 파일을 열지 않고 통과했고, 시세 테스트의 가짜 응답은 Yahoo와 열 이름이 달랐다 | typescript-eslint로 바꾸고 경고도 실패로 본다. 큰 변경 뒤에는 저녁 작업 전체를 실제 자료로 한 번 돌려 본다(아래) |
@@ -120,5 +140,6 @@ git status --short data apps/web/data                                  # 다 봤
 
 - **채점 기준**: 국내는 배당을 뺀 수익률, 미국은 배당을 포함한 수익률이고 비교 지수는 가격지수다. 두 시장의 숫자를 나란히 비교할 수 없다. 전략 화면의 비교 지수는 모두 배당을 재투자한 값이다.
 - **발간일**: 표지 날짜와 업로드 날짜 중 늦은 쪽이다. 실제로 처음 공개된 시각은 알 수 없다. 2026-12부터는 처음 받은 날을 따로 적는다(`first_seen.json`).
-- **전략의 배당**: 듀얼 모멘텀의 백테스트는 산 종목의 배당을 빼고 계산해 배당만큼 낮게 나온다. 상위 3종목, 올웨더 ETF, 비교 지수에는 배당을 넣는다.
+- **전략의 배당**: 듀얼 모멘텀과 팩터 전략은 산 종목의 배당을 빼고 계산해 배당만큼 낮게 나온다. 그래서 전략 순위에서는 지수도 배당을 뺀 값과 견준다. 상위 3종목, ETF, 그 밖의 화면의 비교 지수에는 배당을 넣는다.
+- **전략 순위의 회계 자료**: 국내는 나중에 고친 값이 들어 있다. 미국은 주식 수를 종류별로만 적는 회사(비자, 버크셔 등 구성 종목의 3%쯤)의 시가총액을 몰라 가치, 소형주, 멀티팩터의 백테스트에서 빠진다.
 - **생존 편향**: 미국 지수의 구성 종목은 그날그날의 목록이지만, 2017년부터의 745종목 가운데 인수되거나 파산한 109종목은 시세를 구하지 못해 두 전략의 백테스트에서 빠졌다([DATA-LAYERS.md](DATA-LAYERS.md)). 미국 시장 전체로 계산한 곳(`/lab`의 미국 성적)은 지금 남아 있는 큰 회사만 있어 과거 성적이 실제보다 좋게 나온다. 업종 분류도 지금의 것을 과거에 그대로 쓴다.

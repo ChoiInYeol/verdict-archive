@@ -206,7 +206,7 @@ def test_the_ways_to_make_parts_equal_again(tmp_path):
 
 def test_every_strategy_file_can_be_read():
     keys = [s.key for s in spec.every()]
-    assert {"report-follow", "report-rs", "index-trend", "momentum-12-1"} <= set(keys)
+    assert {"report-follow", "report-rs", "index-trend", "momentum-kr", "momentum-us"} <= set(keys)
     for s in spec.every():
         s.base()
         for at in ([0] * len(s.axes), [len(v) - 1 for v in s.axes.values()]):

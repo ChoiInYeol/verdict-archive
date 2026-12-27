@@ -61,6 +61,15 @@ def test_market_value_goes_on_after_the_archive(archive):
     assert worth["000001"].tolist() == [1040, 540, 660] and worth["000003"].iloc[1] == 90
 
 
+def test_a_company_is_worth_all_its_classes_at_the_price_of_this_one(archive, tmp_path):
+    for day in ("2025-12-30", "2026-12-11"):
+        pd.DataFrame({"Code": ["000010", "000015"], "Market": "KOSPI", "Date": pd.to_datetime([day] * 2), "Marcap": [50.0, 30.0], "Stocks": [10, 5]}).to_parquet(tmp_path / f"marcap-{day[:4]}.parquet")
+    pd.DataFrame({"Code": ["000010", "000015"], "Name": "", "Market": "KOSPI", "Close": [6, 7], "Changes": 0, "Stocks": [10, 5]}).to_csv(tmp_path / "listing" / "2026-12-14.csv", index=False)
+    days = pd.DatetimeIndex(["2025-12-30", "2026-12-11", "2026-12-14"])
+    assert marcap.worth(days, whole=True).to_numpy().tolist() == [[75, 90], [75, 90], [90, 105]]
+    assert marcap.worth(days).to_numpy().tolist() == [[50, 30], [50, 30], [60, 35]]
+
+
 def test_a_base_price_implying_a_move_past_the_daily_limit_is_ignored():
     # 19,590 -> 16,100 with change +4,900 implies base 11,200 and a +44% day: a data error, not an action.
     out = marcap.adjust(raw([("2025-04-03", 19590, 0), ("2025-04-04", 16100, 4900)]))

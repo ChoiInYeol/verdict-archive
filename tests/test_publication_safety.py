@@ -143,6 +143,15 @@ def test_market_data_is_reported_from_the_second_missing_session():
     assert len(late) == 1 and late[0].startswith("한국 업종 ETF 순위 2거래일 지연 (마지막 2026-12-22)") and "sector fund" in late[0]
 
 
+def test_a_board_that_fell_behind_is_reported():
+    late = health.warnings_for({"board_as_of": {"KR": "2026-12-24", "US": "2026-12-22"}, "accounts_filed": "2026-11-05"}, None, now=dt.datetime.fromisoformat("2026-12-24T09:40:00+00:00"))
+    assert late == ["미국 재무 자료가 2026-11-05 제출분까지만 있음, refresh-market 로그의 'accounts' 확인"]
+    late = health.warnings_for({"board_as_of": {"KR": "2026-12-24", "US": "2026-12-21"}, "accounts_filed": "2026-12-20"}, None, now=dt.datetime.fromisoformat("2026-12-24T09:40:00+00:00"))
+    assert len(late) == 1 and late[0].startswith("미국 전략 순위 2거래일 지연 (마지막 2026-12-21)") and "strategies" in late[0]
+    board = {"as_of": {"KR": "2026-12-30", "US": "2026-12-29"}, "strategies": {"value-kr": {"next": "2026-12-30"}, "value-us": {"next": "2026-12-31"}}}
+    assert health.undecided_on_board(board) == ["전략 순위의 1개(value-kr 등)"] and health.undecided_on_board({**board, "as_of": {"KR": "2026-12-29", "US": "2026-12-29"}}) == []
+
+
 def test_a_close_that_was_not_decided_on_is_reported_the_same_evening():
     due = {"trend_due": "2026-12-30"}
     evenings = [dt.datetime.fromisoformat(f"{day}T09:40:00+00:00") for day in ("2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01")]

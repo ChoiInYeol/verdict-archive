@@ -7,7 +7,9 @@ other docs only for the area you touch.
 ## Shape
 
 - **Pipeline (Python 3.12, `uv`)**: the package `verdict/`, one folder per domain, one command `uv run va`. It collects reports,
-  transcribes, scores, runs the two followed strategies and writes files. There is no database server.
+  transcribes, scores, runs the strategies and writes files. There is no database server.
+- **Strategies (`strategies/*.toml`)**: a file is a strategy. `[show]` puts it on the board, on a page of its own, in `/api/strategies` and in
+  the bot; `[follow]` makes it one of those the evening message tells. No code may name a strategy that is only shown.
 - **Data lake (`data/`)**: `bronze/` raw and append-only, `silver/` validated, `gold/` aggregates. Every path comes from
   `verdict/lake.py`; never spell `data/...` literals in code.
 - **Serving**: `verdict/site/` is the only writer of `apps/web/data/*.json`, one page-shaped model per file, built from gold.
@@ -26,22 +28,26 @@ other docs only for the area you touch.
    build; never `as`-cast JSON. One exception: the browser's clock (`lib/prices/session.ts`) imports `calendar.json` itself.
 3. Never hand-edit generated files (`data/gold/**`, `apps/web/data/**`). Rerun the writer.
 4. `data/gold/signals/{date}.json`, `data/gold/portfolio/ideas/{date}.json`, `data/gold/portfolio/ideas/top3/{date}.json`,
-   `data/gold/market/report_trials.jsonl` and `data/bronze/**` are append-only records; never rewrite or delete them.
+   `data/gold/strategies/decisions/*.jsonl`, `data/gold/market/report_trials.jsonl` and `data/bronze/**` are append-only records; never
+   rewrite or delete them. `data/gold/strategies/past/{key}.json` is written once for a rule: another run changes what has been shown.
 5. No look-ahead: a signal or score uses only data available at its `as_of` date.
 6. **What may be public**: values computed from Naver's data (ranks, percentiles, medians, means of five or more shares). Its prices,
-   volumes and accounts, and anything a reader could rebuild them from, stay out of `data/` and `apps/web/data`. No per-share price
-   files in git. KRX is never queried: its terms forbid automated collection.
+   volumes and accounts, and anything a reader could rebuild them from, stay out of `data/` and `apps/web/data`, and so do Korean accounts
+   made from OpenDART's files. American accounts are the SEC's and free. No per-share price files in git. KRX is never queried: its terms
+   forbid automated collection.
 7. Add a page or a field only for something a reader uses. Delete what nothing reads.
-8. A new trading idea is a file in `strategies/`, not a new engine (`docs/ALPHA-FACTORY.md`). Every setting tried is recorded; a rule
-   thought of after seeing the results carries `made` and is judged only on later days. Rules are chosen on the years before each year
-   and looked at year by year and in each state of the market, never by one fixed cut, and no number is taken because it was the best
-   in a table of results.
-9. Two strategies are followed side by side (`verdict/factory/followed.py`, `docs/STRATEGY.md`): the three strongest American shares
-   (`us-top3`) and dual momentum (`dual-momentum`). Pages, evening message and bot show both, and what one of them has to trade is
-   never left out: the owner chooses, and would rather know and not buy than miss it. A bold rule that made much in 2020–2023 and
-   again since 2024 is offered with its odds and the number of settings tried, not held back for a deep fall. Dual momentum may always
-   buy any member of the S&P 500, Nasdaq 100, KOSPI 200 and KOSDAQ 150, as the lists stood that day; shares with a club report come on
-   top of them. Never narrow that list.
+8. A new trading idea is a file in `strategies/`, not a new engine, script or page (`docs/ALPHA-FACTORY.md`). One that readers shall see gets
+   `[show]` and its past (`va factory past`), and everything else follows from the file. Extend the layer all strategies share before writing
+   something for one of them. Every setting tried is recorded; a rule thought of after seeing the results carries `made` and is judged only
+   on later days. Rules are chosen on the years before each year and looked at year by year and in each state of the market, never by one
+   fixed cut, and no number is taken because it was the best in a table of results.
+9. No strategy is sure to go on working. So the board shows many of them in one order with the indexes and the ETFs that can be bought instead,
+   by the year and by the state of the market, and says how little that order lasts. Two are followed every day (`[follow]`,
+   `docs/STRATEGY.md`): the three strongest American shares (`us-top3`) and dual momentum (`dual-momentum`). Evening message and bot tell
+   both, and what one of them has to trade is never left out: the owner chooses, and would rather know and not buy than miss it. A bold rule
+   that made much in 2020–2023 and again since 2024 is offered with its odds and the number of settings tried, not held back for a deep
+   fall. Dual momentum may always buy any member of the S&P 500, Nasdaq 100, KOSPI 200 and KOSDAQ 150, as the lists stood that day; shares
+   with a club report come on top of them. Never narrow that list.
 10. Large tables are column stores (parquet) read lazily with polars, only the columns and rows needed; day-by-day simulations run
    compiled (numba). Load once, then try many settings. A faster path must reproduce the old numbers.
 

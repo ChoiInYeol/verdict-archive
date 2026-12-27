@@ -34,23 +34,27 @@ export type Bar = { name: string; color: string; /** From 0 to 100, and how far 
 /** `line`: the colour of its line in the chart above, dashed as that is. `strong`: the one that the others are compared with. */
 export type Row = { name: string; line?: Pick<Line, "color" | "dashed">; strong?: boolean; figures: Figure[] }
 export type Pair = { label: string; text: string; /** Before the value, small. */ note?: string }
+/** A bar to one side of nothing, as long as its `part` of the longest, from -1 to 1. `against`: the others are compared with it. `quiet`: it stands beside them. `note`: a second figure. */
+export type Part = { name: string; place?: number; part: number; figure: Figure; note?: string; against?: boolean; quiet?: boolean }
 /** `cells`: the first at the left edge, the others at the right one of their column. `bar`: how much of the row is shaded, from 0 to 1. `group`: a line of its own over the rows it names. */
 export type Cells = { cells: Figure[]; place?: number; bar?: number } | { group: string; marked?: boolean }
 export type Block =
   /** One strategy of several on a card. */
   | { kind: "part"; title: string; color: string }
-  /** What it is about, in a few large words. `marked`: there is something to do. */
-  | { kind: "lead"; text: string; marked?: boolean }
+  /** What it is about, in a few large words. `marked`: there is something to do. `strong`: there is not, but it is what the card says. */
+  | { kind: "lead"; text: string; marked?: boolean; strong?: boolean }
   /** The one number that the card is about. */
   | { kind: "hero"; label?: string; figure: Figure; beside?: Figure[] }
   /** Values under their labels, side by side. */
   | { kind: "facts"; facts: Fact[] }
   /** A label and what belongs to it on one line. `wide`: names, which may take several, `strong` where they are what is to be done; else short values in two columns. */
   | { kind: "pairs"; pairs: Pair[]; wide?: boolean; strong?: boolean }
-  /** Rows and columns as in a spreadsheet. */
+  /** Rows and columns as in a spreadsheet. The first head, over the names, says what they are; empty where the title has said it. */
   | { kind: "sheet"; heads: string[]; rows: Cells[] }
-  /** Who added how much to a sum, or took from it: `part` from -1 to 1. */
-  | { kind: "shares"; title: string; rows: { name: string; note?: string; part: number; figure: Figure }[] }
+  /** Who added how much to a sum, or took from it, or who made how much. `heads`: over the figure and over the note. */
+  | { kind: "shares"; title?: string; heads?: [string, string?]; rows: Part[] }
+  /** Many names, each with a day or so, in as many columns as there is room for. `head`: over the notes. */
+  | { kind: "names"; title: string; head: string; names: { text: string; note: string }[] }
   /** Figures under each other, with what stands over each of their columns. */
   | { kind: "table"; title?: string; heads: string[]; rows: Row[] }
   | { kind: "bars"; bars: Bar[] }
@@ -79,8 +83,9 @@ function linesOf(block: Block): string[] {
     case "hero": return [joined([block.label, block.figure.text], " "), ...(block.beside ?? []).map((b) => b.text)]
     case "facts": return block.facts.map(({ label, text, note }) => `${label} ${text}${note ? ` (${note})` : ""}`)
     case "pairs": return block.pairs.map(({ label, text, note }) => joined([label, text], block.wide ? ": " : " ") + (note ? ` (${note})` : ""))
-    case "sheet": return ["", ...block.rows.map((row) => ("group" in row ? row.group : `${row.place ? `${row.place}. ` : ""}${row.cells[0]!.text}: ${joined(row.cells.slice(1).map(({ text }, i) => text && joined([block.heads[i + 1], text], " ")), ", ")}`))]
-    case "shares": return ["", block.title, ...block.rows.map(({ name, note, figure }) => `${name}: ${joined([figure.text, note], ", ")}`)]
+    case "sheet": return ["", ...(block.heads[0] ? [block.heads[0]] : []), ...block.rows.map((row) => ("group" in row ? row.group : `${row.place ? `${row.place}. ` : ""}${row.cells[0]!.text}: ${joined(row.cells.slice(1).map(({ text }, i) => text && joined([block.heads[i + 1], text], " ")), ", ")}`))]
+    case "shares": return ["", ...(block.title ? [block.title] : []), ...block.rows.map(({ name, place, note, figure }) => `${place ? `${place}. ` : ""}${name}: ${joined([figure.text, note && joined([block.heads?.[1], note], " ")], ", ")}`)]
+    case "names": return ["", joined([block.title, block.head], ", "), ...block.names.map(({ text, note }) => `${text}: ${note}`)]
     case "table": return ["", ...(block.title ? [block.title] : []), ...block.rows.map(({ name, figures }) => `${name}: ${joined(figures.map(({ text }, i) => text && joined([block.heads[i], text], " ")), ", ")}`)]
     case "bars": return ["", ...block.bars.flatMap((b) => [`${b.name}: ${b.value}${b.range ? ` (${b.range})` : ""}`, `  ${b.note}`])]
     case "chart": return ["", block.chart.words]

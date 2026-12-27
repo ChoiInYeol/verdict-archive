@@ -119,16 +119,16 @@ def previous_trading_day(day: dt.date, market: Market, *, inclusive: bool = Fals
     return day
 
 
-def _last_of_month(day: dt.date) -> dt.date:
+def _last_of_month(day: dt.date, market: Market) -> dt.date:
     after = (day.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
-    return previous_trading_day(after, "KR")
+    return previous_trading_day(after, market)
 
 
-def _decision(month: dt.date, after: int) -> dt.date:
+def _decision(month: dt.date, after: int, market: Market) -> dt.date:
     """The close that decides for `month`: its last session, or `after` sessions later."""
-    day = _last_of_month(month)
+    day = _last_of_month(month, market)
     for _ in range(after):
-        day = next_trading_day(day, "KR")
+        day = next_trading_day(day, market)
     return day
 
 
@@ -139,15 +139,15 @@ def _months(today: dt.date) -> list[dt.date]:
     return [(before - dt.timedelta(days=1)).replace(day=1), before, this]
 
 
-def month_end(today: dt.date, after: int = 0) -> dt.date:
-    """The next close that decides a monthly rule: a month's last session, or `after` sessions past it. Never `today`."""
-    ahead = [day for month in _months(today) if (day := _decision(month, after)) > today]
-    return ahead[0] if ahead else _decision(next_trading_day(_last_of_month(today), "KR"), after)
+def month_end(today: dt.date, after: int = 0, market: Market = "KR") -> dt.date:
+    """The next close that decides a monthly rule: a month's last session in `market`, or `after` sessions past it. Never `today`."""
+    ahead = [day for month in _months(today) if (day := _decision(month, after, market)) > today]
+    return ahead[0] if ahead else _decision(next_trading_day(_last_of_month(today, market), market), after, market)
 
 
-def month_ended(today: dt.date, after: int = 0) -> dt.date:
+def month_ended(today: dt.date, after: int = 0, market: Market = "KR") -> dt.date:
     """The last close that decided one, `today` included."""
-    return [day for month in _months(today) if (day := _decision(month, after)) <= today][-1]
+    return [day for month in _months(today) if (day := _decision(month, after, market)) <= today][-1]
 
 
 def _last_of_week(day: dt.date, market: Market) -> dt.date:

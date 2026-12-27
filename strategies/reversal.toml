@@ -1,14 +1,16 @@
-name = "한 달 동안 많이 내린 종목"
+name = "단기 낙폭"
 source = "Jegadeesh (1990), Evidence of Predictable Behavior of Security Returns"
 idea = "지난달 많이 내린 종목이 다음 달에 다시 오른다고 보고, 가장 많이 내린 20종목을 보유합니다."
-universe = "KOSPI200"
+universe = ["KR", "US"]
 rebalance = "monthly"
 
-[params]
-past = 21
+[show]
+family = "value"
+by = "지난 한 달 수익률이 낮은 순서"
 
 [signal]
-score = "-change(close, $past)"
+score = "-change(close, 21)"
 
 [portfolio]
 hold = 20
+keep = 1.5

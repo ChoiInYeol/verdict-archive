@@ -1,0 +1,21 @@
+name = "퀄리티"
+source = "Novy-Marx (2013), The Other Side of Value. MSCI 퀄리티 지수처럼 자기자본이익률로 계산"
+idea = "돈을 잘 버는 회사가 오른다고 보고, 자기자본이익률(ROE)이 가장 높은 20종목을 보유합니다."
+universe = ["KR", "US"]
+rebalance = "monthly"
+
+[show]
+family = "quality"
+by = "자기자본이익률(ROE)이 높은 순서"
+but = "자본이 잠식된 회사는 사지 않음"
+fund = { KR = "275300 KODEX MSCI퀄리티", US = "QUAL" }
+
+[signal]
+score = "earnings / equity"
+
+[filters]
+solvent = "equity > 0"
+
+[portfolio]
+hold = 20
+keep = 1.5

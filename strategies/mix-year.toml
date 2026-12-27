@@ -1,0 +1,13 @@
+name = "팩터 순환 (최근 1년)"
+source = "Ehsani & Linnainmaa (2022), Factor Momentum and the Momentum Factor"
+idea = "아홉 가지 팩터 전략 중 최근 12개월 수익률이 가장 높은 세 전략에 나눠 투자하고 매달 다시 고릅니다."
+universe = ["KR", "US"]
+
+[show]
+family = "mix"
+by = "최근 12개월 수익률이 높은 순서"
+
+[mix]
+of = ["momentum", "high-52w", "trend", "value", "reversal", "quality", "low-volatility", "small", "multi-factor"]
+by = "year"
+pick = 3

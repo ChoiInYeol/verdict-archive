@@ -14,7 +14,7 @@ const labelOf = (range: RangeKey, first: string) => (range === "ALL" ? `${first.
 
 /** What both strategies and the indexes they have to beat have made over a stretch of time. */
 export function returnCard(strategies: FollowedStrategy[], nav: Nav, range: RangeKey): Card {
-  const last = nav.dates.length - 1, from = startOf(nav.dates, range), month = startIn(nav.dates, 31), long = measure(nav.dates, nav.lines[0]!.values, from, last)?.cagr != null
+  const last = nav.dates.length - 1, from = startOf(nav.dates, range), month = startIn(nav.dates, 1), long = measure(nav.dates, nav.lines[0]!.values, from, last)?.cagr != null
   const lines = [...strategies.map((s) => s.key as string), ...new Set(strategies.map((s) => s.index))].map((key) => {
     const { values } = nav.lines.find((l) => l.key === key)!, { color, dash } = lookOf({ key }), own = strategies.find((s) => s.key === key)
     return { name: own ? own.short : indexName(key as "KOSPI"), tag: own ? TAG[own.key] : INDEX[key as "KOSPI"], color, dashed: dash !== undefined, own: own !== undefined, values }

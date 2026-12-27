@@ -8,6 +8,7 @@
     uv run va web                    # export, then the local dev server
     uv run va market                 # newest ranks and industries from the private naver-stock → pages (needs gh login)
     uv run va factory check KEY      # a strategy file in strategies/: what it did, year by year
+    uv run va factory past           # a new file with a [show] table: its past, once, before the board can show it
     uv run va check                  # everything CI checks
 
 `refresh` runs the steps one after another in this process (each module's main() with its own argv), so pandas and the
@@ -55,6 +56,7 @@ STEPS = (
     Step("reports", "verdict.reports.build", ("--cached-prices-only",), "parse reports, score them on stored prices"),
     Step("first-seen", "verdict.reports.first_seen", (), "date each report was first held"),
     Step("market", "verdict.market.publish", (), "ranks, industries and index lists from the private data, where it is", optional=True),
+    Step("strategies", "verdict.factory.board", (), "every strategy on the board: a month's decision, its daily line, how the two markets stand", optional=True),
     Step("ideas", "verdict.portfolio.ideas", (), "both strategies: what they hold now, their records, their daily lines since 2020"),
     Step("stats", "verdict.reports.stats", (), "publication-time factor statistics"),
     Step("export", "verdict.site.export", (), "gold → apps/web/data page models"),
@@ -198,7 +200,8 @@ def market(ctx: typer.Context, offline: bool = typer.Option(False, help="work fr
         raise typer.Exit(1)
     if run("verdict.market.publish", *ctx.args):
         raise typer.Exit(1)
-    refresh(start="export", stop="export", send=False, separate=False)
+    for step in ("strategies", "export"):
+        refresh(start=step, stop=step, send=False, separate=False)
 
 
 def npm_command(*args: str) -> list[str]:

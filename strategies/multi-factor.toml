@@ -1,0 +1,21 @@
+name = "멀티팩터"
+source = "Asness, Moskowitz & Pedersen (2013), Value and Momentum Everywhere"
+idea = "가치, 퀄리티, 모멘텀, 저변동성 순위를 더해 넷 다 고르게 좋은 20종목을 보유합니다."
+universe = ["KR", "US"]
+rebalance = "monthly"
+
+[show]
+family = "multi"
+by = "가치, 퀄리티, 모멘텀, 저변동성 순위를 같은 비중으로 더한 점수가 높은 순서"
+but = "자본이 잠식된 회사는 사지 않음"
+fund = { US = "LRGF" }
+
+[signal]
+score = "rank(earnings / cap) + rank(equity / cap) + 2 * rank(earnings / equity) + 2 * rank(change(delay(close, 21), 231)) + 2 * rank(-std(change(close, 1), 252))"
+
+[filters]
+solvent = "equity > 0"
+
+[portfolio]
+hold = 20
+keep = 1.5

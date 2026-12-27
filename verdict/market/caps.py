@@ -22,7 +22,6 @@ from verdict.prices.indices import load_kosdaq, load_kospi, load_sp500
 
 BOARDS = {"KOSPI": ("KOSPI",), "KOSDAQ": ("KOSDAQ", "KOSDAQ GLOBAL")}
 INDEX = {"KOSPI": load_kospi, "KOSDAQ": load_kosdaq, "SP500": load_sp500}
-SAME = {"GOOG": "GOOGL", "FOX": "FOXA", "NWS": "NWSA"}  # a second class, listed at the value of the whole company
 COMPLETE = 0.95  # of the members of the S&P 500
 
 
@@ -46,7 +45,8 @@ def carried(level: pd.Series, day: pd.Timestamp, value: float) -> pd.Series:
 
 
 def american() -> tuple[pd.Timestamp, float] | None:
-    """What the members of the S&P 500 are worth together, in trillions of dollars, and at which close. None when too few are known."""
+    """What the members of the S&P 500 are worth together, in trillions of dollars, and at which close. Of a company with two classes in the
+    index, such as Alphabet, each is listed at its own value. None when too few are known."""
     listed = naver.read("SELECT symbol, market_cap, loaded_on FROM us_list_latest").dropna()
     listed["ticker"] = listed["symbol"].map(naver.ticker)
     day = load_sp500()[:naver.scores().loc["US", "date"].max()].index[-1]
@@ -54,7 +54,7 @@ def american() -> tuple[pd.Timestamp, float] | None:
     found = listed[listed["ticker"].isin(wanted)].drop_duplicates("ticker")
     if len(found) < COMPLETE * len(wanted):
         return None
-    return day, float(found.loc[~found["ticker"].isin(SAME), "market_cap"].sum()) / 1e12
+    return day, float(found["market_cap"].sum()) / 1e12
 
 
 def _told(line: pd.Series, counted: list) -> dict:

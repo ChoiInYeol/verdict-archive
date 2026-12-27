@@ -1,0 +1,20 @@
+name = "상승장 모멘텀"
+source = "Faber (2007), A Quantitative Approach to Tactical Asset Allocation. 종목은 모멘텀 전략과 동일"
+idea = "지수가 200일선보다 높을 때만 지난 1년 동안 많이 오른 20종목을 보유하고, 낮으면 모두 팔아 현금으로 둡니다."
+universe = ["KR", "US"]
+rebalance = "monthly"
+
+[show]
+family = "trend"
+by = "최근 한 달을 뺀 지난 1년 수익률이 높은 순서"
+but = "지수가 200일선보다 높을 때만 보유. 낮으면 모두 팔아 현금으로 둠"
+
+[signal]
+score = "change(delay(close, 21), 231)"
+
+[filters]
+home_up = "home > mean(home, 200)"
+
+[portfolio]
+hold = 20
+keep = 1.5

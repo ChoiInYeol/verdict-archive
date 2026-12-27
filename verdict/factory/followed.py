@@ -1,4 +1,5 @@
-"""The strategies that the site, the evening message and the bot follow, side by side. Which of them to buy is the reader's choice."""
+"""The strategies that the evening message and the bot tell every day, side by side: those whose files have a [follow] table. Which of them
+to buy is the reader's choice. All others on the board are in factory/board.py."""
 from __future__ import annotations
 
 import functools
@@ -13,7 +14,7 @@ from verdict.factory import spec
 class Followed:
     key: str                  # its name in the files, the records and the bot; site/catalog.py says what people read
     file: str                 # strategies/{file}.toml
-    against: tuple[str, str]  # the indexes that its record stands beside; its lead is measured over the first
+    against: tuple[str, ...]  # the indexes that its record stands beside; its lead is measured over the first
     folder: str = ""          # of its records and its backtest; dual momentum's lie where they did when it was the only one
 
     @functools.cached_property
@@ -44,6 +45,10 @@ class Followed:
         return lake.GOLD_BACKTEST.with_name(f"backtest-{self.folder}.json") if self.folder else lake.GOLD_BACKTEST
 
 
-TOP3 = Followed("top3", "us-top3", ("NASDAQ100", "SP500"), "top3")
-DUAL = Followed("dual", "dual-momentum", ("KOSPI", "SP500"))
-FOLLOWED = (TOP3, DUAL)  # in the order of the pages and the messages
+def _followed() -> tuple[Followed, ...]:
+    told = {spec.key: spec.doc["follow"] for spec in spec.every() if "follow" in spec.doc}
+    return tuple(Followed(own["key"], file, tuple(own["against"]), own.get("folder", "")) for file, own in sorted(told.items(), key=lambda pair: pair[1]["place"]))
+
+
+FOLLOWED = _followed()  # in the order of the pages and the messages
+TOP3, DUAL = ({one.key: one for one in FOLLOWED}[key] for key in ("top3", "dual"))

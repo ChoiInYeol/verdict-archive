@@ -50,6 +50,7 @@ test("a pressed button asks for the one who pressed it, and only for something t
   for (const data of ["/refresh", "~/refresh", "/chatid", "3000만", "/stocks", "/start"]) assert.equal(messageOf(press(data)), undefined, data)
   // With a ~ the answer takes the place of the picture that was pressed.
   assert.deepEqual([messageOf(press("~/cap us"))?.text, messageOf(press("~/cap us"))?.edits, messageOf(press("/cap us"))?.edits], ["/cap us", 8, undefined])
+  for (const data of ["/rank us 2020", "/regime kr", "/strategy momentum-kr"]) assert.equal(messageOf(press(data))?.text, data)
 })
 
 test("a long reply is cut into messages Telegram takes, and none is lost", () => {
@@ -112,19 +113,22 @@ test("a message is a command, a button, an amount or a share", () => {
   for (const old of ["매매 대기", "/signals"]) assert.equal(read(old)?.[0], "/today", old)
   // Plain words, for whoever knows no command. A share is none of them.
   const talk: [string, string, string?][] = [["오늘 뭐 사?", "/today"], ["오늘", "/today"], ["내 종목", "/portfolio"], ["매매 내역 보여줘", "/trades"], ["포트폴리오 좀 보여줘", "/portfolio"], ["수익률", "/return"], ["확률", "/odds"], ["명령어", "/help"], ["안녕", "/help"],
-    ["시총 순위", "/cap"], ["미국 시총 순위", "/cap", "us"], ["거래량 순위 알려줘", "/volume"], ["수익률 순위", "/gainers"], ["급락주", "/gainers", "down"], ["시장별 시가총액 변화", "/market"], ["삼성전자", "/stock", "삼성전자"], ["오늘이엔엠", "/stock", "오늘이엔엠"], ["코스피", "/stock", "코스피"]]
+    ["시총 순위", "/cap"], ["미국 시총 순위", "/cap", "us"], ["거래량 순위 알려줘", "/volume"], ["수익률 순위", "/gainers"], ["급락주", "/gainers", "down"], ["시장별 시가총액 변화", "/market"], ["삼성전자", "/stock", "삼성전자"], ["오늘이엔엠", "/stock", "오늘이엔엠"], ["코스피", "/stock", "코스피"],
+    ["전략", "/rank"], ["미국 전략 순위", "/rank", "us"], ["전략 순위 좀 보여줘!", "/rank"], ["전략 수익률", "/return"], ["지금 시장 어때?", "/regime"], ["미국 시장 상황", "/regime", "us"], ["시장", "/market"], ["한국 모멘텀", "/stock", "한국 모멘텀"]]
   for (const [text, command, query = ""] of talk) assert.deepEqual(read(text), [command, null, query, false], text)
   assert.deepEqual(read("/dual text"), ["/dual", null, "", true])
   assert.deepEqual(read("/odds 3000만 월 200만 10억 6년"), ["/odds", null, "3000만 월 200만 10억 6년", false])
   assert.deepEqual(read("SK 하이닉스 1억 5천"), ["/stock", 1.5e8, "SK 하이닉스", false])
   assert.deepEqual([read("/stock 005930"), read("005930"), read("삼성전자 텍스트")], [["/stock", null, "005930", false], ["/stock", null, "005930", false], ["/stock", null, "삼성전자", true]])
   assert.deepEqual(read("/top3 많이"), ["/top3", null, "많이", false]) // no amount: the words are left, and the bot says so
+  assert.deepEqual([read("/rank us 2020"), read("/strategy 52주 신고가"), read("/strategy dual 3000만")], [["/rank", null, "us 2020", false], ["/strategy", null, "52주 신고가", false], ["/strategy", 3e7, "dual", false]]) // a year, a name, and an amount
   assert.equal(read("점심 뭐 먹지", false), null)
   assert.deepEqual([read("S&P 500"), read("/stock KODEX 200 3000만"), read("/stock 나스닥 100 5년")], [["/stock", null, "S&P 500", false], ["/stock", 3e7, "KODEX 200", false], ["/stock", null, "나스닥 100 5년", false]])
   assert.deepEqual([read("/stock 005930 5년 3,000만원"), read("종목 분석"), read("종목 분석 삼성전자")], [["/stock", 3e7, "005930 5년", false], ["/stock", null, "", false], ["/stock", null, "삼성전자", false]])
   const keys = KEYBOARD.keyboard.flat().map((button) => read(button.text)![0])
   assert.ok(new Set(keys).size === keys.length && !keys.includes("/help"), "each button has a command of its own")
   assert.deepEqual(argsOf("us 1m 하락 p2 dual 많이"), { key: "dual", market: "US", period: "1M", down: true, page: 2, rest: ["많이"] })
+  assert.equal(argsOf("kr 2020년부터").period, "2020")
 })
 
 test("a picture speaks Korean, and the text under it is read by whoever is in the room", () => {

@@ -9,18 +9,18 @@ import { date, num, pct } from "@/lib/format"
 import { josa } from "@/lib/josa"
 import type { Fall, Held } from "@/lib/performance"
 
-export const HeldTable = memo(function HeldTable({ held, name, index }: { held: Held[]; name: string; index: string }) {
+export const HeldTable = memo(function HeldTable({ held, name, versus }: { held: Held[]; name: string; versus: string }) {
   const reach = reachOf(held.flatMap((h) => [h.low, h.high])), short = held[0], long = held.at(-1)
   return (
-    <Section id="held" title="보유 기간별 결과" description={`아무 날에나 시작해 그 기간만큼 ${josa(name, "을/를")} 따랐을 때 수익률이 ${index}보다 높았던 비율과 그 차이입니다.`} className="mt-0">
+    <Section id="held" title="보유 기간별 결과" description={`아무 날에나 시작해 그 기간만큼 ${josa(name, "을/를")} 보유했을 때 수익률이 ${versus}보다 높았던 비율과 그 차이입니다.`} className="mt-0">
       <div className="rounded-xl border">
         <Table>
-          <TableCaption className="sr-only">보유 기간별로 수익률이 {index}보다 높았던 비율과 그 차이</TableCaption>
+          <TableCaption className="sr-only">보유 기간별로 수익률이 {versus}보다 높았던 비율과 그 차이</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead scope="col">보유 기간</TableHead>
-              <TableHead scope="col" className="text-right">지수보다 높음</TableHead>
-              <TableHead scope="col" className="w-2/5 ps-4">지수와의 차이(연)</TableHead>
+              <TableHead scope="col" className="text-right">높았던 비율</TableHead>
+              <TableHead scope="col" className="w-2/5 ps-4">수익률 차이(연)</TableHead>
               <TableHead scope="col" className="hidden text-right sm:table-cell">가운데 값</TableHead>
             </TableRow>
           </TableHeader>
@@ -45,23 +45,23 @@ export const HeldTable = memo(function HeldTable({ held, name, index }: { held: 
   )
 })
 
-export const WorstFalls = memo(function WorstFalls({ dates, falls, name, index, onPick }: {
+export const WorstFalls = memo(function WorstFalls({ dates, falls, name, versus, onPick }: {
   dates: string[]
   name: string
   falls: (Fall & { index: number })[]
-  index: string
+  versus: string
   onPick: (from: number, to: number) => void
 }) {
   return (
-    <Section id="falls" title="가장 크게 떨어진 때" description={`${name} 전략이 최고점에서 가장 크게 떨어진 네 번과 같은 기간의 ${index} 등락률입니다. 날짜를 누르면 차트에 그때가 나옵니다.`} className="mt-0">
+    <Section id="falls" title="가장 크게 떨어진 때" description={`${josa(name, "이/가")} 최고점에서 가장 크게 떨어진 네 번입니다. 날짜를 누르면 차트에 그때가 나옵니다.`} className="mt-0">
       <div className="rounded-xl border">
         <Table>
           <TableCaption className="sr-only">가장 크게 떨어진 때와 최고점을 회복하기까지 걸린 날</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead scope="col">최고점 ~ 최저점</TableHead>
-              <TableHead scope="col" className="text-right">전략</TableHead>
-              <TableHead scope="col" className="text-right">지수</TableHead>
+              <TableHead scope="col" className="text-right leading-tight whitespace-normal">{name}</TableHead>
+              <TableHead scope="col" className="text-right leading-tight whitespace-normal">{versus}</TableHead>
               <TableHead scope="col" className="text-right">회복까지</TableHead>
             </TableRow>
           </TableHeader>

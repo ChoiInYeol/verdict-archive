@@ -1,0 +1,17 @@
+name = "가치"
+source = "Fama & French (1992), The Cross-Section of Expected Stock Returns. 순이익과 자기자본을 함께 보는 것은 S&P 가치 지수의 방식"
+idea = "버는 돈과 가진 자산에 비해 싼 종목이 오른다고 보고, PER과 PBR이 함께 낮은 20종목을 보유합니다."
+universe = ["KR", "US"]
+rebalance = "monthly"
+
+[show]
+family = "value"
+by = "시가총액에 비해 순이익과 자기자본이 큰 순서"
+fund = { KR = "275290 KODEX MSCI밸류", US = "VLUE" }
+
+[signal]
+score = "rank(earnings / cap) + rank(equity / cap)"
+
+[portfolio]
+hold = 20
+keep = 1.5

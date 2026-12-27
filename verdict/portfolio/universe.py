@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 
+from verdict import lake
 from verdict.backtest import allweather
 from verdict.factory import history, live, panel
 from verdict.factory.followed import FOLLOWED
@@ -23,6 +25,16 @@ def chosen_shares() -> set[tuple[str, str]]:
     held when it was published."""
     return {(share["market"], share["ticker"]) for one in FOLLOWED for record in logs(one) for share in record["shares"]} | \
         {(share[:2], share[3:]) for one in FOLLOWED for part in history.past(one)["parts"] for share in part["shares"]}
+
+
+def dropped() -> set[tuple[str, str]]:
+    """What a strategy on the board (factory/board.py) holds to the month's end though the private database, which knows the large companies
+    only, has lost it: a small one that left its index."""
+    if not members.known() or not lake.GOLD_BOARD.exists():
+        return set()
+    held = {own["share"] for one in json.loads(lake.GOLD_BOARD.read_text(encoding="utf-8"))["strategies"].values() for own in one["held"]}
+    known = {f"{market}_{ticker}" for market in ("KR", "US") for ticker in naver.recent_daily(market).index.unique("ticker")}
+    return {(share[:2], share[3:]) for share in held - known}
 
 
 def american_until() -> str:

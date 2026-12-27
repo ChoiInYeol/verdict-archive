@@ -8,7 +8,7 @@
 |---|---|---|
 | `refresh-daily` | Vercel Schedules 평일 18:30 KST, GitHub 예약(예비), 수동, 텔레그램 `/refresh` | 수집, 시세, 채점, 두 전략의 판단과 기록, 상태 검사, 빌드, 커밋, 배포 |
 | `evening-message` | `refresh-daily`가 성공한 뒤, 수동 | 두 전략의 저녁 알림([STRATEGY.md](STRATEGY.md#저녁-알림)) |
-| `refresh-market` | Vercel Schedules 매일 21시~2시와 6시(KST), 수동 | naver-stock의 새 적재를 확인하고, 있으면 시장 자료만 다시 계산해 배포 |
+| `refresh-market` | Vercel Schedules 매일 21시~2시와 6시(KST), 수동 | naver-stock의 새 적재를 확인하고, 있으면 시장 자료와 전략 순위를 다시 계산해 배포 |
 | `tests` | `main` push, PR | `uv run va check`와 같은 검사: pytest, 웹 테스트, ruff와 ESLint, 타입, 빌드 |
 | `telegram-webhook-setup` | 수동. 봇의 명령을 바꾼 뒤에도 | 봇 주소, 명령 메뉴, Vercel 환경변수 등록 |
 | `prune-deployments` | Vercel 배포 성공, 수동 | 라이브 배포 하나만 남김 |
@@ -44,8 +44,8 @@ gh run list --limit 10
 2. 상태 검사의 차단 항목: 파일 형식 오류, PDF·전사·파싱·성과 행 수의 **감소**, 2거래일이 넘은 시세.
 3. 화면 자료의 형식(zod). export 직후와 빌드에서 본다. 따로 확인하려면 `npm run check:data`.
 
-텔레그램으로 알리기만 하는 것: 시세가 하루라도 늦음, 시장 자료나 업종 ETF 순위가 2거래일 이상 늦음(naver-stock은 이 검사 뒤에 적재하므로 하루는 늘 늦다), 수집 실패,
-파싱 이슈 15행 이상 증가, 전략 종목의 시세 누락, 리밸런싱일이 지났는데 리밸런싱하지 못함.
+텔레그램으로 알리기만 하는 것: 시세가 하루라도 늦음, 시장 자료, 전략 순위, 업종 ETF 순위가 2거래일 이상 늦음(naver-stock은 이 검사 뒤에 적재하므로 하루는 늘 늦다), 수집 실패,
+파싱 이슈 15행 이상 증가, 전략 종목의 시세 누락, 리밸런싱일이 지났는데 리밸런싱하지 못함, 미국 재무 자료가 45일 넘게 그대로임.
 
 ```bash
 uv run va health --dry-run     # 보내지 않고 기준선도 바꾸지 않는 진단
@@ -79,6 +79,8 @@ uv run va health --dry-run     # 보내지 않고 기준선도 바꾸지 않는 
 | "전략 종목의 시세 누락" | 시세 배치 로그의 `Yahoo refused …` | `refresh-daily`를 다시 실행하면 빠진 종목만 채운다. 며칠 이어지면 그 종목이 거래정지인지 확인 |
 | "리밸런싱일이 지났는데 아직 리밸런싱하지 않음" | 알림이 전략의 이름과 리밸런싱일을 적는다. 갱신 로그의 `nothing is decided …`에 무엇이 모자란지 있다 | 토큰이 만료됐으면 새로 등록. naver-stock이 늦었거나 Yahoo가 막았으면 나중에 `refresh-daily`를 다시 실행. 두어도 다음 저녁에 다시 판단하고, 그때도 원래 리밸런싱일의 종가를 쓴다([STRATEGY.md](STRATEGY.md#자료가-모자란-날)) |
 | "RS와 업종 자료 N거래일 지연" | 갱신 로그의 `[market]` 줄, naver-stock의 `daily` 실행 | 토큰이 만료됐으면 새로 등록. 적재가 실패했으면 naver-stock에서 다시 실행 |
+| "전략 순위 N거래일 지연" | `refresh-market` 로그의 `strategies` 단계 | `has no past of its present rule`이면 PC에서 `uv run va factory past KEY`를 돌려 커밋한다. 자료가 모자라면 다음 밤에 원래 리밸런싱일의 종가로 판단한다 |
+| "미국 재무 자료가 … 제출분까지만 있음" | `refresh-market` 로그의 `accounts:` | SEC가 거절한 것이면 PC에서 `uv run va factory accounts america`를 돌려 `data/silver/accounts/us.parquet`를 커밋한다 |
 | "업종 ETF 순위 N거래일 지연" | 시세 배치 로그의 `sector fund` 줄 | Yahoo 제한이면 다음 저녁에 풀린다. 이름이 바뀌거나 상장폐지된 ETF가 여럿이면 `catalog.py`의 `SECTOR_FUNDS`를 고친다 |
 | `marcap-…parquet is missing` | Actions 캐시가 지워짐 | 개발 PC에 백업을 복원하고 캐시를 다시 채운다 |
 | "… 감소" | `data/gold/ops/health.json`과 비교 | 중복 제거처럼 의도한 감소면 새 값으로 커밋 |

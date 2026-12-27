@@ -41,6 +41,7 @@ def world(tmp_path, monkeypatch):
     for module in (study, indices):
         monkeypatch.setattr(module, "load_kospi", lambda: home["KR"])
     monkeypatch.setattr(indices, "load_sp500", lambda: home["US"])
+    monkeypatch.setattr(panel, "_books", lambda *asked: {})
     funds = pd.Series(np.random.default_rng(6).normal(0.0002, 0.003, len(DAYS)), index=DAYS)
     monkeypatch.setattr(track, "outside", lambda plan, days: funds[days].to_numpy() if plan.parked == "allweather" else np.zeros(len(days)))
     monkeypatch.setattr(history, "SIM_START", dt.date(2024, 7, 1))
@@ -52,7 +53,7 @@ def world(tmp_path, monkeypatch):
         quotes = live.Quotes(DAYS, shares, fields, np.ones(close.shape, bool), np.where(opened, close, np.nan), close, np.zeros(close.shape, bool), panel.sessions(DAYS, shares)).until(pd.Timestamp(day))
         p = panel.Panel("POOL", quotes.days, shares, quotes.fields, quotes.member, quotes.opened, quotes.won, quotes.dead, np.ones(len(quotes.days)),
                         {"allweather": funds[quotes.days].to_numpy(), "cash": np.zeros(len(quotes.days))}, 200, f"until {day}")
-        monkeypatch.setattr(panel, "load", lambda name, real=panel.load: p if name == "POOL" else panel._american())
+        monkeypatch.setattr(panel, "load", lambda name: p if name == "POOL" else panel._country(name))
         for cached in (study.formulas, study.ends):
             cached.cache_clear()
         return p, quotes

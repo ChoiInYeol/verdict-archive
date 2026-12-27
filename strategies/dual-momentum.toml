@@ -7,6 +7,14 @@ universe = "POOL"
 rebalance = "monthly"
 after = [0, 5, 10, 15]
 
+[show]
+family = "momentum"
+
+[follow]
+key = "dual"
+place = 2
+against = ["KOSPI", "SP500"]
+
 [signal]
 score = "0.4 * change(close, 63) + 0.2 * change(close, 126) + 0.2 * change(close, 189) + 0.2 * change(close, 252)"
 

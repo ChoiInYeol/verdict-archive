@@ -110,10 +110,12 @@ def test_only_the_market_step_and_the_price_batch_read_the_private_database():
     reads = re.compile(r"^\s*from verdict\.market(\.naver import| import .*\bnaver\b)", re.M)
     users = {p.relative_to(package).as_posix() for p in package.rglob("*.py") if reads.search(p.read_text(encoding="utf-8"))}
     assert {name for name in users if not name.startswith("market/")} == {
+        "factory/tonight.py",  # the strategies on the board, whose step does nothing without the database
         "reports/sectors.py",  # `factory build`, by hand
         "portfolio/universe.py"}  # whose prices to fetch: nobody's without the database
     steps = {step.module: step.optional for step in cli.STEPS if step.module.startswith("verdict.market")}
     assert steps == {"verdict.market.publish": True, "verdict.market.sector_funds": True}  # without the database, or when one fails, the last values stand
+    assert next(step for step in cli.STEPS if step.module == "verdict.factory.board").optional
 
 
 def released(target, name):

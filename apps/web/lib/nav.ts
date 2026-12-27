@@ -16,9 +16,10 @@ export const NAV = [
   {
     href: "/strategy", label: "전략",
     pages: [
-      { href: "/strategy", label: "두 전략 비교", note: "두 전략과 지수의 과거 수익률", also: ["전략", "성과", "백테스트", "모의 계좌"] },
+      { href: "/strategy", label: "전략 순위", note: "지금 시장에 강했던 전략과 전체 순위", also: ["전략", "팩터", "모멘텀", "가치", "퀄리티", "저변동성", "소형주", "멀티팩터", "시장 상황", "갈아타기"] },
       { href: "/strategy/top3", label: "상위 3종목", note: "미국에서 수익률이 가장 높은 세 종목", also: ["미국 상승률 상위 3종목", "순위"] },
       { href: "/strategy/dual", label: "듀얼 모멘텀", note: "지수가 오를 때 강한 20종목", also: ["올웨더", "100일선"] },
+      { href: "/strategy/compare", label: "전략 비교", note: "전략, 지수, ETF의 과거 수익률을 한 차트에", also: ["두 전략 비교", "성과", "백테스트", "모의 계좌", "차트"] },
       { href: "/strategy/goal", label: "목표 금액", note: "저축하며 투자할 때 목표에 닿을 확률", also: ["확률", "저축", "적립식"] },
     ],
   },

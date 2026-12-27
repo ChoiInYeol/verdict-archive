@@ -110,6 +110,63 @@ export const NavSchema = z.object({
 })
 export type Nav = z.infer<typeof NavSchema>
 
+// The board of strategies (verdict/site/strategies.py). Returns are in %, in won, after costs; `states` and `years` stand in the order of
+// the lists of the same name beside `strategies`.
+export const MARKET_STATES = ["turned_up", "up", "turned_down", "down"] as const
+export type MarketState = (typeof MARKET_STATES)[number]
+const figures = {
+  returns: z.object({ m1: maybe, m3: maybe, m6: maybe, y1: maybe, ytd: maybe }), // to the last close, by calendar months
+  cagr: maybe, early: maybe, late: maybe, // a year: since 2020, 2020 to 2023, since 2024
+  mdd: num, now: num, // the deepest fall since 2020, and how far under its highest close it is
+  years: z.array(maybe),
+}
+const ShareRef = z.object({ market, ticker: z.string(), name: z.string() })
+export type Figures = z.infer<z.ZodObject<typeof figures>>
+const BoardStrategy = z.object({
+  key: z.string(), name: z.string(), title: z.string(), // the title says the country as well
+  kind: z.enum(["followed", "factor", "mix"]), market: z.enum(["KR", "US", "ALL"]),
+  beside: market, // the market whose state and index it is told by
+  family: z.string(), idea: z.string(), source: z.string(), made: day.nullable(),
+  ...figures,
+  states: z.array(z.object({ months: z.number().int(), mean: maybe, index: maybe, ahead: z.number().int() })).length(MARKET_STATES.length), // a month's average, and in how many it was ahead of the index
+  fund: z.object({ code: z.string(), name: z.string(), ...figures }).nullable(),
+  rules: z.array(z.tuple([z.string(), z.string()])).nullable(), // those of the followed ones are in lib/strategies.ts
+  turnover: maybe,
+  sold: z.object({ trades: z.number().int(), win_pct: num, payoff: num, tpi: num }).nullable(),
+  holding: z.object({ decided: day, next: day, held: z.array(ShareRef.extend({ since: day })), came: z.array(ShareRef), left: z.array(ShareRef), waiting: z.array(ShareRef) }).nullable(),
+  mix: z.object({ of: z.array(z.string()), by: z.enum(["all", "year", "state"]), months: z.array(z.object({ month: z.string(), held: z.array(z.string()) })).min(1) }).nullable(),
+})
+export type BoardStrategy = z.infer<typeof BoardStrategy>
+export const BoardSchema = z.object({
+  ...envelope, since: day, years: z.array(z.number().int()).min(1),
+  markets: z.array(z.object({
+    key: market, name: z.string(), as_of: day, index: z.object({ key: z.string(), name: z.string(), ...figures }), // without dividends, as the strategies are
+    state: z.enum(MARKET_STATES), since: day, gap: num, // on this side of its 200-day average since, and how far from it
+    months: z.array(z.number().int()).length(MARKET_STATES.length),
+  })).length(2),
+  states: z.array(z.object({ key: z.enum(MARKET_STATES), name: z.string(), note: z.string() })).length(MARKET_STATES.length),
+  families: z.array(z.object({ key: z.string(), name: z.string(), note: z.string() })),
+  lasting: z.object({ of: z.number().int(), kept: z.number().int(), chance: z.number().int() }), // the best three of each state in the first half of its months, how many were in the better half in the second, and how many would be by chance
+  strategies: z.array(BoardStrategy).min(1),
+}).superRefine((doc, ctx) => {
+  const keys = new Set(doc.strategies.map((s) => s.key)), families = new Set(doc.families.map((f) => f.key))
+  for (const s of doc.strategies) {
+    if ([s, s.fund].some((own) => own && own.years.length !== doc.years.length)) ctx.addIssue({ code: "custom", message: `${s.key}: one value per year` })
+    if (!families.has(s.family) || s.mix?.of.some((key) => !keys.has(key))) ctx.addIssue({ code: "custom", message: `${s.key}: a family or a strategy that is not here` })
+    if ((s.holding === null) !== (s.kind !== "factor") || (s.mix === null) !== (s.kind !== "mix")) ctx.addIssue({ code: "custom", message: `${s.key}: a ${s.kind} says what it holds` })
+  }
+})
+export type Board = z.infer<typeof BoardSchema>
+export const LINE_KINDS = ["followed", "factor", "mix", "index", "fund"] as const
+export type LineKind = (typeof LINE_KINDS)[number]
+export const LinesSchema = z.object({
+  ...envelope, dates: z.array(day).min(2),
+  lines: z.array(z.object({ key: z.string(), name: z.string(), kind: z.enum(LINE_KINDS), values: z.array(num) })).min(1),
+}).superRefine((doc, ctx) => {
+  for (const line of doc.lines) if (line.values.length !== doc.dates.length) ctx.addIssue({ code: "custom", message: `${line.key}: one value per date` })
+})
+export type Lines = z.infer<typeof LinesSchema>
+
 export const STAGES = ["주도", "둔화", "개선", "부진"] as const
 const Stage = z.enum(STAGES)
 export type Stage = (typeof STAGES)[number]

@@ -14,6 +14,8 @@ import rsHistoryJson from "@/data/rs-history.json"
 import sectorsJson from "@/data/sectors.json"
 import statsJson from "@/data/stats.json"
 import stocksJson from "@/data/stocks.json"
+import strategiesJson from "@/data/strategies.json"
+import strategyLinesJson from "@/data/strategy-lines.json"
 import tradesJson from "@/data/trades.json"
 import trendJson from "@/data/trend.json"
 import { CONTRACT } from "@/lib/contract"
@@ -43,6 +45,8 @@ export const growthData = CONTRACT.growth.parse(growthJson)
 export const rankData = CONTRACT.rank.parse(rankJson)
 export const tradesData = CONTRACT.trades.parse(tradesJson)
 export const trendData = CONTRACT.trend.parse(trendJson)
+export const boardData = CONTRACT.strategies.parse(strategiesJson)
+export const linesData = CONTRACT["strategy-lines"].parse(strategyLinesJson)
 
 const labels = new Map(clubsData.clubs.map((c) => [c.key, c.label]))
 export const clubLabel = (key: string) => labels.get(key) ?? key

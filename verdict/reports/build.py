@@ -19,7 +19,7 @@ import pandas as pd
 from verdict import lake
 from verdict.collect.manifest import SCHOOLS
 from verdict.backtest.config import SIM_START
-from verdict.portfolio.universe import FUNDS, chosen_shares, index_members
+from verdict.portfolio.universe import FUNDS, chosen_shares, dropped, index_members
 from verdict.prices import marcap
 from verdict.prices.clock import closed_bar_end
 from verdict.prices.fetch import fetch_prices_cached, prefetch_us_prices
@@ -174,7 +174,7 @@ def main() -> int:
     for r in company:
         if r.ticker and r.report_date:
             wanted.setdefault((r.market or "", r.ticker), []).append(r)
-    for share in sorted(FUNDS | chosen_shares() | (index_members(as_of) if args.fetch_prices_only else set())):
+    for share in sorted(FUNDS | chosen_shares() | (index_members(as_of) | dropped() if args.fetch_prices_only else set())):
         wanted.setdefault(share, [])
     if args.fetch_prices_only:  # indices before the Korean batch, whose ~700 requests can use up Yahoo's allowance
         index_prices(as_of, cached_only=False)

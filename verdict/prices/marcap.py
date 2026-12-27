@@ -351,12 +351,17 @@ def panel(codes: list[str], start: dt.date) -> dict[str, pd.DataFrame]:
     return {name.lower(): frame for name, frame in _wide(table).items()}
 
 
-def worth(days: pd.DatetimeIndex) -> pd.DataFrame:
-    """Market value of every share on `days`: the archive's, then price times shares in the listing of each later day."""
-    table = _wide(_archive(["Marcap"], days[0].date()).select("Code", "Date", "Marcap").collect(engine="streaming"))["Marcap"]
+def worth(days: pd.DatetimeIndex, whole: bool = False) -> pd.DataFrame:
+    """Market value of every share on `days`: the archive's, then price times shares in the listing of each later day. `whole`: of the
+    company, as if its other classes stood at the price of this one, for its earnings belong to all of them."""
+    import polars as pl
+    held = _archive(["Marcap", *(["Stocks"] if whole else [])], days[0].date())
+    if whole:  # all classes of a company have the same first five digits
+        held = held.with_columns(pl.col("Marcap") * (pl.col("Stocks").sum().over(pl.col("Code").str.slice(0, 5), "Date") / pl.col("Stocks")))
+    table = _wide(held.select("Code", "Date", "Marcap").collect(engine="streaming"))["Marcap"]
     later = {day: found for day in days[days > pd.Timestamp(ARCHIVE_END)] if (found := listing(day.date())) is not None}
     if later:
-        table = pd.concat([table, pd.DataFrame({day: (x["Close"] * x["Stocks"]).astype(float) for day, x in later.items()}).T])
+        table = pd.concat([table, pd.DataFrame({day: (x["Close"] * (x["Stocks"].groupby(x.index.str[:5]).transform("sum") if whole else x["Stocks"])).astype(float) for day, x in later.items()}).T])
     return table.reindex(days)
 
 

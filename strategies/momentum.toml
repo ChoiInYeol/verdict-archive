@@ -1,18 +1,18 @@
-name = "1년 동안 많이 오른 종목"
+name = "모멘텀"
 source = "Jegadeesh & Titman (1993), Returns to Buying Winners and Selling Losers"
 idea = "지난 1년 동안 많이 오른 종목이 앞으로도 오른다고 보고, 가장 많이 오른 20종목을 보유합니다. 최근 한 달은 되돌리는 일이 많아 빼고 셉니다."
 note = "원문은 상위 10%를 사고 하위 10%를 판다. 여기서는 사는 쪽만 한다"
-universe = "KOSPI200"
+universe = ["KR", "US"]
 rebalance = "monthly"
 
-[params]
-past = 231
-skip = 21
+[show]
+family = "momentum"
+by = "최근 한 달을 뺀 지난 1년 수익률이 높은 순서"
+fund = { KR = "275280 KODEX MSCI모멘텀", US = "MTUM" }
 
 [signal]
-score = "change(delay(close, $skip), $past)"
+score = "change(delay(close, 21), 231)"
 
 [portfolio]
 hold = 20
-keep = 1.0
-weight = "equal"
+keep = 1.5

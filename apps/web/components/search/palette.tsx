@@ -25,7 +25,7 @@ const PAGES: Place[] = EVERY.map((page) => ({ href: page.href, name: page.label,
 
 type Props = SearchContext & { open: boolean; onOpenChange: (open: boolean) => void; back: React.RefObject<HTMLElement | null> }
 
-/** Finds shares, industries, clubs and pages. Over the page on a desk, the whole screen above the keyboard on a phone. */
+/** Finds shares, industries, strategies, clubs and pages. Over the page on a desk, the whole screen above the keyboard on a phone. */
 export function Palette({ open, onOpenChange, back, ...context }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -61,10 +61,10 @@ function Search({ onDone, ...context }: SearchContext & { onDone: () => void }) 
   const groups = useMemo(() => {
     if (!typed) return []
     const shares = lists ? findShares(lists.index, query) : { shares: [], fit: Infinity }
-    const [industries, schools, pages] = [lists?.industries ?? [], clubs, PAGES].map((places) => findPlaces(places, query))
+    const [industries, strategies, schools, pages] = [lists?.industries ?? [], lists?.strategies ?? [], clubs, PAGES].map((places) => findPlaces(places, query))
     return [
       { key: "종목", fit: shares.fit, shares: shares.shares.slice(0, MOST.shares), places: [], more: Math.max(0, shares.shares.length - MOST.shares) },
-      ...([["업종", industries], ["학회", schools], ["메뉴", pages]] as const).map(([key, found]) => ({ key, fit: found!.fit, shares: [], places: found!.places.slice(0, MOST.places), more: 0 })),
+      ...([["업종", industries], ["전략", strategies], ["학회", schools], ["메뉴", pages]] as const).map(([key, found]) => ({ key, fit: found!.fit, shares: [], places: found!.places.slice(0, MOST.places), more: 0 })),
     ].filter((group) => group.fit < Infinity).sort((a, b) => a.fit - b.fit) // the best one's kind leads: Enter opens the first row
   }, [typed, query, lists, clubs])
 
@@ -98,7 +98,7 @@ function Search({ onDone, ...context }: SearchContext & { onDone: () => void }) 
       className="min-h-0 rounded-none p-0"
     >
       <div className="flex items-center gap-1 border-b p-2" onKeyDownCapture={onKey}>
-        <div className="min-w-0 flex-1 *:p-0"><CommandInput placeholder="종목명, 초성, 코드, 업종" enterKeyHint="go" autoComplete="off" autoCorrect="off" spellCheck={false} className="text-base sm:text-sm" /></div>
+        <div className="min-w-0 flex-1 *:p-0"><CommandInput placeholder="종목명, 초성, 코드, 업종, 전략" enterKeyHint="go" autoComplete="off" autoCorrect="off" spellCheck={false} className="text-base sm:text-sm" /></div>
         <DialogClose render={<Button variant="ghost" size="lg" className="sm:hidden" />}>닫기</DialogClose>
       </div>
       <CommandList className="max-h-none min-h-0 overscroll-contain px-1 not-empty:flex-1 not-empty:py-1 sm:max-h-[min(31rem,64vh)]">

@@ -1,6 +1,7 @@
+import { MarketLine } from "@/components/board/market-line"
 import { Today } from "@/components/today/today"
 import { VerdictWall } from "@/components/verdict-wall"
-import { candidateOf, clubsData, ideasData, reportsData, shareOf, strategiesData } from "@/lib/data"
+import { boardData, candidateOf, clubsData, ideasData, reportsData, shareOf, strategiesData } from "@/lib/data"
 import { date } from "@/lib/format"
 import { storiesOf } from "@/lib/report-filter"
 import { industriesOf } from "@/lib/report-industries"
@@ -18,6 +19,7 @@ export default function Home() {
           return { key, name, market, as_of, next, trades, news, trend, signal, published: record.since ?? as_of, slipped: slippedText(s), holdings: s.items.map(candidateOf).map(({ market, ticker, name, price, weight_pct, rs }) => ({ market, ticker, name, price, weight_pct, rs })) }
         })}
       />
+      <MarketLine board={boardData} />
       <VerdictWall
         heading={
           <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">

@@ -1,16 +1,17 @@
-name = "주가가 잔잔한 종목"
-source = "Ang, Hodrick, Xing & Zhang (2006), The Cross-Section of Volatility and Expected Returns"
-idea = "주가가 크게 출렁이는 종목일수록 다음 달 수익률이 낮다고 보고, 가장 잔잔한 20종목을 보유합니다."
-note = "원문은 3요인 모형의 잔차 변동성이다. 여기서는 일간 수익률의 변동성을 쓴다"
-universe = "KOSPI200"
+name = "저변동성"
+source = "Ang, Hodrick, Xing & Zhang (2006), The Cross-Section of Volatility and Expected Returns. S&P 저변동성 지수처럼 1년으로 계산"
+idea = "주가가 덜 출렁이는 종목이 위험에 비해 수익이 좋다고 보고, 지난 1년 동안 가장 잔잔했던 20종목을 보유합니다."
+universe = ["KR", "US"]
 rebalance = "monthly"
 
-[params]
-window = 21
+[show]
+family = "defensive"
+by = "지난 1년 동안 하루 등락폭이 작았던 순서"
+fund = { KR = "279540 KODEX 최소변동성", US = "USMV" }
 
 [signal]
-score = "-std(change(close, 1), $window)"
+score = "-std(change(close, 1), 252)"
 
 [portfolio]
 hold = 20
-keep = 1.0
+keep = 1.5
