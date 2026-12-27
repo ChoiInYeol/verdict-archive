@@ -4,12 +4,11 @@ import { REPOSITORY, workflowUrl } from "@/lib/repository"
 import { KEYS } from "@/lib/strategies"
 import { answer, type Answer } from "@/lib/telegram/answer"
 import { help, messageOf, requestRefresh, roleFor, secretMatches, splitTelegram, TelegramUpdateSchema } from "@/lib/telegram/bot"
-import { wordsOf } from "@/lib/telegram/card"
+import { captionOf, wordsOf } from "@/lib/telegram/card"
 import { keyboard, readMessage } from "@/lib/telegram/orders"
 
 export const maxDuration = 60
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } })
-const MOST = 1000 // letters under a picture
 
 export async function POST(request: Request) {
   const config = {
@@ -61,12 +60,18 @@ export async function POST(request: Request) {
       const markup = a.press?.length ? { inline_keyboard: a.press } : index === answers.length - 1 ? buttons : null, png = pictures[index]
       if (png && "card" in a) {
         // The bytes go up directly: no public image endpoint, secret-bearing URL, or permanent image file.
-        const form = new FormData()
+        const form = new FormData(), { text, folded } = captionOf(a.card)
         form.set("chat_id", chat)
         form.set("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "answer.png")
-        form.set("caption", a.card.caption.join("\n").slice(0, MOST))
+        form.set("caption", text)
+        if (folded.length) form.set("caption_entities", JSON.stringify(folded))
         if (markup) form.set("reply_markup", JSON.stringify(markup))
-        try { await call("sendPhoto", form); continue } catch (error) { console.error(`telegram ${command}: ${error}`) } // the text says the same
+        try { await call("sendPhoto", form); continue } catch (error) {
+          console.error(`telegram ${command}: ${error}`)
+          // Refused, perhaps for the folded notes: a picture must not be lost for their looks. After that the text says the same.
+          form.delete("caption_entities")
+          if (folded.length && String(error).includes("HTTP 400")) try { await call("sendPhoto", form); continue } catch (again) { console.error(`telegram ${command}: ${again}`) }
+        }
       }
       const parts = splitTelegram(("card" in a ? wordsOf(a.card) : a.text).replace(/[—·]/g, " "))
       for (const [i, part] of parts.entries()) {

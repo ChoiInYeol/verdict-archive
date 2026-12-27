@@ -3,7 +3,7 @@ import type { Followed, IdeaItem, IndexState, Market, Trade } from "@/lib/schema
 import { pct } from "./format.ts"
 import { leaning } from "./gap.ts"
 import { josa } from "./josa.ts"
-import { dayText, dayWord, endedAt, eveningOf, isOver, lateAt, midnight, monthDay, openWord, outBy, PLACE } from "./moments.ts"
+import { dayText, endedAt, eveningOf, hourText, isOver, lateAt, midnight, monthDay, openWord, outBy, PLACE } from "./moments.ts"
 import { INSTRUMENTS } from "./prices/instruments.ts"
 import { closing, opening } from "./prices/session.ts"
 import { TOP3 } from "./strategies.ts"
@@ -23,6 +23,9 @@ export const todoOf = (trades: Trade[], at: Date, now: Date | null) =>
     return { when: ahead ? `${PLACE[market]} ${when} 시가로 사고팝니다.` : `${PLACE[market]} 시장이 ${when} 열렸습니다.`, lines }
   })
 
+/** When it is made, in as few words as there are: "내일 23:30", and "06:00까지" once the market is open. */
+export const whenText = (market: Market, day: string, now: Date) => (now.getTime() < opening(market, day) ? openWord(market, day, now) : `${hourText(closing(market, day))}까지`)
+
 /**
  * Where a strategy is between two decisions. `overdue`: the evening has passed on which the next one should have come, so there may
  * be a trade that is not known here. `late`: a close is missing, but none that decides. `lacking`: the deciding day has been, and
@@ -35,6 +38,8 @@ export function phaseOf(s: Asking, at: Date): Phase {
   if (now >= lateAt(s)) return now >= outBy(evening) ? "overdue" : "late"
   return s.next <= s.as_of ? "lacking" : now >= midnight(evening) ? "tonight" : "ahead"
 }
+/** That in two words. An evening whose decision did not come is not one without a trade. */
+export const stateOf = (trading: boolean, phase: Phase) => (trading ? "매매 있음" : ({ overdue: "갱신 지연", lacking: "리밸런싱 연기", ended: "갱신 끝남" } as Partial<Record<Phase, string>>)[phase] ?? "매매 없음")
 /** For a page that is built once, the moments (ms) from which it would be wrong: a trade is over, or an update has not come. */
 export const closingsOf = (trades: Trade[]) => trades.map((t) => closing(t.market, t.day))
 export const turnsOf = (s: Asking) => [...closingsOf(s.trades), lateAt(s), outBy(eveningOf(s.market, s.next)), endedAt(s)]
@@ -45,12 +50,6 @@ export function warningOf({ as_of, next }: Asking, phase: Phase): string | null 
   if (phase === "overdue") return `${dayText(next)} 리밸런싱 결과가 아직 올라오지 않았습니다. 사고팔 종목이 있을 수 있습니다. ${seen}`
   if (phase === "late") return `갱신이 늦어지고 있습니다. ${seen}`
   return phase === "lacking" ? `${dayText(next)} 리밸런싱에 필요한 자료가 아직 다 들어오지 않아 보유 종목을 그대로 둡니다. 자료가 들어온 날 저녁에 리밸런싱합니다.` : null
-}
-/** When it decides next and when the reader hears of it; null where the warning says it. */
-export function decidesText({ market, next }: Asking, phase: Phase, now: Date | null): string | null {
-  if (phase === "overdue" || phase === "lacking") return null
-  const evening = eveningOf(market, next), word = dayWord(evening, now)
-  return `다음 리밸런싱일: ${dayText(next)}, 결과는 ${word === dayText(next) ? "그날" : word} 저녁`
 }
 
 /** What the share counts beside it are for. */

@@ -66,15 +66,15 @@ export function oddsAnswer(query: string, lines: MonthLine[]): { card: Card } | 
     const [same, half, none] = odds[key]!, usual = half ?? same!
     return {
       name: key in STRATEGIES ? STRATEGIES[key as StrategyKey].name : short, color: lookOf({ key }).color, value: chanceText(usual.reached), at: usual.reached, ...(half ? { most: same!.reached } : {}),
-      note: `${none ? `지수보다 더 번 폭이 그대로면 ${chanceText(same!.reached)}, 없으면 ${chanceText(none.reached)}. ` : ""}${years}년 뒤 보통 ${krw(usual.mid)}, 운이 나쁘면 ${krw(usual.low)}`,
+      ...(none ? { range: `${chanceText(none.reached)}~${chanceText(same!.reached)}`.replace(/^(\d+)%~(?=\d+%$)/, "$1~") } : {}), note: `보통 ${krw(usual.mid)}, 운이 나쁘면 ${krw(usual.low)}`,
     }
   })
   return { card: {
-    title, sub: `${given}. 넣는 돈은 모두 ${amountText(start + 12 * years * monthly)}`,
-    blocks: [{ kind: "bars", bars }, { kind: "text", tone: "quiet", lines: [
-      "두 전략의 큰 숫자는 지수보다 더 번 폭이 앞으로 절반으로 줄 때입니다. 2020년부터의 월별 수익률을 무작위로 이어 붙이고 세금을 뺀 계산입니다.",
+    title, sub: `${given}, 넣는 돈은 모두 ${amountText(start + 12 * years * monthly)}`, blocks: [{ kind: "bars", bars }], caption: [title, ...bars.map((b) => `${b.name} ${b.value}`)],
+    notes: [
+      "두 전략의 큰 숫자는 지수보다 더 번 폭이 앞으로 절반으로 줄 때이고, 옆의 작은 숫자는 그 폭이 없어질 때부터 그대로일 때까지입니다.",
+      `금액은 ${years}년 뒤에 모인 돈입니다. 2020년부터의 월별 수익률을 무작위로 이어 붙이고 세금을 뺀 계산입니다.`,
       ...(query ? [] : ["다른 금액은 /odds 3000만 월 200만 10억 10년처럼 지금 가진 돈, 매월 넣을 돈, 목표 금액, 기간을 적어 주세요."]),
-    ] }],
-    caption: [title, given, ...bars.map((b) => `${b.name} ${b.value}`)],
+    ],
   } }
 }

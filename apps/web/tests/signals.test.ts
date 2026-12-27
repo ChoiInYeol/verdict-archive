@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { IdeasSchema, type Earned, type IdeaItem } from "../lib/schemas.ts"
-import { dayBy, earlyText, earnedText, elsewhere, entryOf, entryText, upToNow, winsOf } from "../lib/signals.ts"
+import { dayBy, earlyText, elsewhere, entryOf, entryText, sinceText, upToNow, winsOf } from "../lib/signals.ts"
 
 const ideas = IdeasSchema.parse(JSON.parse(readFileSync(new URL("../data/ideas.json", import.meta.url), "utf8")))
 const quote = (price: number) => ({ price, previous: null, at: 0, day: [] })
@@ -13,7 +13,7 @@ const item = { market: "US" as const, ticker: "MRNA", name: "모더나", price: 
 const near = (a: number | null, b: number) => assert.ok(a !== null && Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
 
 test("what a held share has made is carried on with the price, and an American one with the won as well", () => {
-  near(upToNow(came, {}, levels).return_pct, 50)
+  for (const published of [50, 3.25, 1.15, -7.57]) assert.equal(upToNow({ ...came, return_pct: published }, {}, levels).return_pct, published, "without prices it is what was published, to the last digit")
   near(upToNow(came, {}, levels).index_pct, -10)
   const now = upToNow(came, { MRNA: quote(220), USDKRW: quote(1540), KOSPI: quote(4400) }, levels)
   assert.equal(now.last, 220)
@@ -45,13 +45,9 @@ test("the shares sold with a gain are told as a part of all that were sold", () 
 
 const earned = (return_pct: number, kospi: number | null = 11.01): Earned => ({ day: "2026-11-20", entry_date: "2026-11-23", return_pct, indexes: [{ key: "KOSPI", return_pct: kospi }, { key: "SP500", return_pct: 2.64 }] })
 
-test("a strategy's return is told with the day it is counted from and beside the ETFs that have a price", () => {
-  const say = (signal: Earned | null, since: string | null = "2026-11-20") => earnedText({ as_of: "2026-12-24", signal, record: { since } })
-  assert.equal(say(earned(9.57)), "누적 수익률 +9.6%(11.23 편입 이후). 벤치마크 코스피 ETF +11.0%, S&P 500 ETF +2.6%")
-  assert.equal(say(earned(-0.03, null)), "누적 수익률 0.0%(11.23 편입 이후). 벤치마크 S&P 500 ETF +2.6%")
-  assert.equal(say(null), null)
-  // Counted from a purchase that nobody was told of, it is the backtest's in part.
-  for (const since of ["2026-11-21", null]) assert.ok(say(earned(9.57), since)!.startsWith("누적 수익률 +9.6%(11.23 편입 이후, 백테스트 포함). "))
+test("a strategy's return is told with the day it is counted from, and as the backtest's in part when nobody was told of the first purchase", () => {
+  const say = (published: string, as_of = "2026-12-24") => sinceText(earned(9.57), as_of, published)
+  assert.deepEqual([say("2026-11-20"), say("2026-11-21"), say("2026-11-20", "2027-01-04")], ["11.23 편입 이후", "11.23 편입 이후, 백테스트 포함", "2026.11.23 편입 이후"])
 })
 
 test("the cost of an opportunity is counted in won: the same money as cash, and in the index's ETFs", () => {

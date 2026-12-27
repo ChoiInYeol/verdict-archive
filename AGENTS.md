@@ -71,6 +71,9 @@ other docs only for the area you touch.
 - **Charts**: lines over time and candles use TradingView Lightweight Charts through `components/charts/time-chart.tsx` (its logo stays:
   the licence asks for it); small multiples and marks are SVG. One value axis per plot, a colour belongs to one thing, two or more series
   have a legend, and every chart has a name, a text or table alternative and keyboard access.
+- **Pictures in Telegram** (the bot's in `lib/telegram/image.tsx`, the evening message's in `verdict/telegram/card.py`; they look alike): each has one large thing,
+  and beside it names and figures only. No rule, box or outline: only room parts one group from another. A sentence stands under the picture, folded away. Colour is
+  for a strategy's own returns, grey for what it is compared with. No higher than 1,900 px at 1,080 px wide: Telegram shrinks a higher one until it cannot be read.
 - **Colors**: semantic tokens only (`bg-primary`, `text-muted-foreground`, `--chart-1..5`). Korean convention: **up = red (`text-up`),
   down = blue (`text-down`)**. Never `text-green-*` / `text-red-*`.
 - **Numbers**: `tabular-nums` (global for `td`, `th`, `data`, `.num`); format through `lib/format.ts` and show the sign with `Signed`.

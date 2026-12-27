@@ -18,6 +18,8 @@ export function momentText(seconds: number): string {
   const { day, minute } = localTime("KR", new Date(seconds * 1000))
   return `${monthDay(day)} ${clock(minute)}`
 }
+/** The time of a moment (ms) on Korea's clock: "06:00". */
+export const hourText = (at: number) => clock(localTime("KR", new Date(at)).minute)
 /** The market's own calendar day at such a moment. */
 export const dayOf = (market: Market, seconds: number) => localTime(market, new Date(seconds * 1000)).day
 

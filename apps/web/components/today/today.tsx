@@ -18,7 +18,7 @@ import type { Earned } from "@/lib/schemas"
 import { fundOf, sinceText } from "@/lib/signals"
 import { holdsShares, holdsText, weightText } from "@/lib/sizing"
 import { strategyPath } from "@/lib/strategies"
-import { dueOf, marketText, phaseOf, turnsOf, warningOf } from "@/lib/todo"
+import { dueOf, marketText, phaseOf, stateOf, turnsOf, warningOf } from "@/lib/todo"
 
 import { Notice, Trades } from "./trades"
 
@@ -56,7 +56,7 @@ function Card({ strategy, usdkrw }: { strategy: Evening; usdkrw: number }) {
       if (phase === "ended") {
         return (
           <>
-            <Head href={strategyPath(key)} name={name} state="갱신 끝남" />
+            <Head href={strategyPath(key)} name={name} state={stateOf(false, phase)} />
             <p className="text-sm font-medium">마지막 보유: {holdsText(holdings)}</p>
             <p className="text-sm/relaxed text-muted-foreground">{date(as_of)} 종가까지의 기록입니다. 그 뒤로는 갱신하지 않으니 매매에 쓰지 마세요.</p>
           </>
@@ -64,7 +64,7 @@ function Card({ strategy, usdkrw }: { strategy: Evening; usdkrw: number }) {
       }
       return (
         <>
-          <Head href={strategyPath(key)} name={name} state={due ? "매매 있음" : phase === "overdue" ? "갱신 지연" : "매매 없음"} strong={due} />
+          <Head href={strategyPath(key)} name={name} state={stateOf(due, phase)} strong={due} />
           <Trades trades={trades} at={at} now={now} />
           {warning && <Notice icon={<IconAlertTriangle aria-hidden />}>{warning}</Notice>}
           {holdings.length <= FEW && holdings.every((h) => h.rs !== null) ? (

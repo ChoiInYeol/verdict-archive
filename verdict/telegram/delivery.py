@@ -18,6 +18,14 @@ from verdict import lake
 from verdict.files import replace_atomic
 
 
+CAPTION = 1000  # UTF-16 units: Telegram takes 1,024 under a picture
+
+
+def _units(text: str) -> int:
+    """How long Telegram counts it."""
+    return len(text.encode("utf-16-le")) // 2
+
+
 def chunk(lines: list[str], continuation: str) -> list[str]:
     """Keep paragraphs together in short mobile pages, measured in UTF-16 units."""
     remaining = "\n".join(lines).replace("—", " ").replace("·", " ")
@@ -52,6 +60,22 @@ def _receipt_key(scope: str) -> str:
     return hashlib.sha256(f"{scope}:{os.environ.get('TELEGRAM_CHAT_ID', '').strip()}".encode()).hexdigest()
 
 
+def _captions(caption: str, notes: str) -> list[dict[str, str]]:
+    """What stands under a picture: the caption, and as many whole lines of the notes as there is room for, folded away in a quotation
+    that a tap opens. Then the same without the quotation, for a Telegram that refuses it: a message must not be lost for its looks."""
+    text = "\n".join(line.strip() for line in caption.replace("—", " ").replace("·", " ").split("\n"))
+    kept = ""
+    for line in notes.replace("—", " ").replace("·", " ").split("\n"):
+        if _units(f"{text}\n{kept}\n{line}") > CAPTION:
+            break
+        kept += f"\n{line}" if kept else line
+    kept = kept.strip()
+    if not kept:
+        return [{"caption": text}]
+    quote = {"type": "expandable_blockquote", "offset": _units(text) + 1, "length": _units(kept)}
+    return [{"caption": f"{text}\n{kept}", "caption_entities": json.dumps([quote])}, {"caption": f"{text}\n\n{kept}"}]
+
+
 def deliver(chunks: list, *, scope: str | list[str], receipt: Path, force: bool = False) -> int:
     """Send once per recipient and `scope` (several when one message covers several plans); store hashed
     receipts only after every chunk succeeded.
@@ -70,8 +94,10 @@ def deliver(chunks: list, *, scope: str | list[str], receipt: Path, force: bool 
                 text = item.replace("—", " ").replace("·", " ")
                 response = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", json={"chat_id": chat, "text": text, "disable_web_page_preview": True}, timeout=30)
             else:
-                response = requests.post(f"https://api.telegram.org/bot{token}/sendPhoto", data={"chat_id": chat, "caption": item.caption.replace("—", " ").replace("·", " ")},
-                                         files={"photo": ("card.png", item.png, "image/png")}, timeout=60)
+                for fields in _captions(item.caption, item.notes):
+                    response = requests.post(f"https://api.telegram.org/bot{token}/sendPhoto", data={"chat_id": chat, **fields}, files={"photo": ("card.png", item.png, "image/png")}, timeout=60)
+                    if response.status_code != 400:
+                        break
             if response.status_code != 200 or response.json().get("ok") is not True:
                 print(f"Telegram delivery failed (HTTP {response.status_code})."); return 1
         except (requests.RequestException, ValueError):
@@ -99,4 +125,4 @@ def preview(chunks: list) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"{dt.datetime.now():%H%M%S}-{i}.png"
         path.write_bytes(item.png)
-        print(f"[{path}]\n{item.caption}", end="\n\n")
+        print(f"[{path}]\n{item.caption}\n{item.notes}".strip(), end="\n\n")

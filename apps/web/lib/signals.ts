@@ -23,7 +23,10 @@ export const entryOf = ({ market, ticker, name, price, signal }: Pick<IdeaItem, 
 /** A held share up to the price now: what was published, carried on with the price, the won and the index. */
 export function upToNow<T extends Purchase>(p: T, quotes: Quotes, { indices, usdkrw }: Levels): T {
   if (p.status !== "held" || p.last === null) return p
-  const on = (made: number | null, held: Parameters<typeof moveOf>[0]) => (made === null ? null : ((1 + made / 100) * moveOf(held, quotes, usdkrw).since - 1) * 100)
+  const on = (made: number | null, held: Parameters<typeof moveOf>[0]) => {
+    const { since } = moveOf(held, quotes, usdkrw)
+    return made === null || since === 1 ? made : ((1 + made / 100) * since - 1) * 100 // a published 3.25 is no 3.2499999, which would be told as 3.2
+  }
   return {
     ...p, last: quotes[p.ticker]?.price ?? p.last, return_pct: on(p.return_pct, { ...p, price: p.last }),
     index_pct: on(p.index_pct, { market: INSTRUMENTS[p.index].market, ticker: p.index, price: indices[p.index][1].close }),
@@ -46,12 +49,6 @@ export const earlyText = (days: (string | null | undefined)[], since: string) =>
 
 /** From when on the whole is counted, and that a part of it is the backtest when that was before the strategy was published. */
 export const sinceText = ({ day, entry_date }: Earned, asOf: string, published: string) => `${dayBy(entry_date, asOf)} 편입 이후${day < published ? ", 백테스트 포함" : ""}`
-/** What a strategy has made since the first of what it holds now came in, beside ETFs of its indexes, in a line; null before the first open. */
-export function earnedText({ as_of, signal, record: { since } }: { as_of: string; signal: Earned | null; record: Pick<Followed["record"], "since"> }): string | null {
-  if (!signal) return null
-  const beside = signal.indexes.flatMap(({ key, return_pct }) => (return_pct === null ? [] : [`${fundOf(key)} ${pct(return_pct)}`]))
-  return `누적 수익률 ${pct(signal.return_pct)}(${sinceText(signal, as_of, since ?? as_of)})${beside.length ? `. 벤치마크 ${beside.join(", ")}` : ""}`
-}
 /** What the shares sold within a year have brought. */
 export const winsOf = ({ scored, won }: Sold) => ({ rate: `${num((100 * won) / scored)}%`, of: `${num(scored)}종목 중 ${num(won)}종목`, count: num(scored) })
 

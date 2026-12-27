@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { IdeaItem, Trade, Trend } from "../lib/schemas.ts"
-import { countsText, decidesText, dueOf, marketText, phaseOf, slippedText, standingOf, standingText, todoOf, turnsOf, waitingText, warningOf } from "../lib/todo.ts"
+import { countsText, dueOf, marketText, phaseOf, slippedText, standingOf, standingText, stateOf, todoOf, turnsOf, waitingText, warningOf, whenText } from "../lib/todo.ts"
 
 const seoul = (text: string) => new Date(`${text}:00+09:00`)
 const bought: Trade = { market: "US", day: "2026-12-28", lines: ["새로 살 종목: 모더나"], sell: [], buy: ["MRNA"] }
@@ -39,12 +39,15 @@ test("a deciding day whose data has not come in keeps what is held, and is waite
   assert.equal(phaseOf(s, seoul("2027-01-04T21:30")), "overdue", "and the evening after that has not come at all")
 })
 
-test("the next decision is told with the evening on which it is heard of", () => {
-  assert.equal(decidesText(top3, "ahead", null), "다음 리밸런싱일: 12.31(목), 결과는 01.01(금) 저녁")
-  assert.equal(decidesText(top3, "ahead", seoul("2026-12-31T09:00")), "다음 리밸런싱일: 12.31(목), 결과는 내일 저녁")
-  assert.equal(decidesText(dual, "ahead", null), "다음 리밸런싱일: 12.30(수), 결과는 그날 저녁")
-  assert.equal(decidesText(dual, "tonight", seoul("2026-12-30T09:00")), "다음 리밸런싱일: 12.30(수), 결과는 오늘 저녁")
-  assert.deepEqual([decidesText(dual, "overdue", null), decidesText(dual, "lacking", null)], [null, null])
+test("a state is told in two words, and only an evening with a decision is one without a trade", () => {
+  assert.deepEqual((["ahead", "tonight", "late", "overdue", "lacking", "ended"] as const).map((phase) => stateOf(false, phase)), ["매매 없음", "매매 없음", "매매 없음", "갱신 지연", "리밸런싱 연기", "갱신 끝남"])
+  assert.equal(stateOf(true, "overdue"), "매매 있음", "what was decided before stays to be done")
+})
+
+test("a trade is told by the hour of its open, and once that is behind us by the hour of the close", () => {
+  const say = (...of: [market: "KR" | "US", day: string, now: string]) => whenText(of[0], of[1], seoul(of[2]))
+  assert.deepEqual([say("US", "2026-12-28", "2026-12-26T12:00"), say("US", "2026-12-28", "2026-12-28T19:10"), say("US", "2026-12-28", "2026-12-29T01:00")], ["12.28(월) 23:30", "오늘 23:30", "06:00까지"])
+  assert.deepEqual([say("KR", "2026-12-29", "2026-12-28T19:10"), say("KR", "2026-12-29", "2026-12-29T10:00")], ["내일 09:00", "15:30까지"])
 })
 
 test("a page that was built once knows every hour at which it would be wrong", () => {

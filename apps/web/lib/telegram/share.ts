@@ -1,6 +1,6 @@
 import type { FollowedStrategy } from "@/lib/data"
 import type { History } from "@/lib/prices/contract"
-import type { Market, Purchase, Share } from "@/lib/schemas"
+import type { Market, Share } from "@/lib/schemas"
 import type { SharePage } from "@/lib/share-page"
 
 import { lookOf } from "../../components/strategy/lines.ts"
@@ -12,12 +12,12 @@ import { josa } from "../josa.ts"
 import { dayOf as sessionOf, momentText, stampOf } from "../moments.ts"
 import { INSTRUMENTS, type InstrumentKey } from "../prices/instruments.ts"
 import { RANGES, type RangeKey } from "../ranges.ts"
-import { MARKET_NAME, RS_TEXT, STAGE_NAME } from "../rotation.ts"
+import { MARKET_NAME, STAGE_NAME } from "../rotation.ts"
 import { findShares, type Index } from "../search.ts"
-import { dayBy, entryOf, entryText, fundOf, upToNow, type Levels } from "../signals.ts"
+import { dayBy, earlyText, entryOf, fundOf, upToNow, type Levels } from "../signals.ts"
 import { amountText, DEFAULT_CAPITAL, order, thin, weightText } from "../sizing.ts"
-import { phaseOf, standingOf, standingText } from "../todo.ts"
-import { change, urgentIn, type Block, type Card, type Chart, type Figure } from "./card.ts"
+import { phaseOf, standingOf, standingText, whenText } from "../todo.ts"
+import { change, type Block, type Card, type Chart, type Fact, type Figure, type Pair } from "./card.ts"
 
 const MOST = 8 // names to choose from
 const LISTED = 3 // reports
@@ -53,12 +53,13 @@ export const sinceOf = (range: RangeKey, now: Date) => new Date(now.getTime() - 
 
 const priceOf = (value: number, market: Market, index: boolean) => (index ? num(value, 2) : price(value, market))
 
-/** The price now, at the right of the name. The won is traded around the clock: its rate has a time and no close. */
-function asideOf({ ticker, price: value, previous, at }: History, market: Market, index: boolean, now: Date): Card["aside"] {
+type Priced = Extract<Block, { kind: "hero" }> & { beside: Figure[] }
+/** The price now, with what it has moved and of when it is. The won is traded around the clock: its rate has a time and no close. */
+function pricedAt({ ticker, price: value, previous, at }: History, market: Market, index: boolean, now: Date): Priced {
   const moved = previous ? value - previous : null, digits = index || market === "US" ? 2 : 0
   return {
-    figure: { text: priceOf(value, market, index) },
-    lines: [
+    kind: "hero", figure: { text: priceOf(value, market, index) },
+    beside: [
       ...(moved === null ? [] : [{ text: `${moved > 0 ? "+" : moved < 0 ? "-" : ""}${num(Math.abs(moved), digits)} (${pct((moved / previous!) * 100, 2)})`, way: direction(rounded(moved, digits)) }]),
       { text: now.getTime() / 1000 - at > OLD ? `${date(sessionOf(market, at))} 마지막 거래` : ticker === "USDKRW" ? momentText(at) : stampOf(market, at, now).text },
     ],
@@ -66,7 +67,7 @@ function asideOf({ ticker, price: value, previous, at }: History, market: Market
 }
 
 /** "모더나 $250.86, +5.12 (+2.08%)" */
-const headline = (title: string, aside: Card["aside"]) => [[title, aside?.figure.text].filter(Boolean).join(" "), aside?.lines.find((line) => line.way)?.text].filter(Boolean).join(", ")
+const headline = (title: string, priced: Priced | undefined) => [[title, priced?.figure.text].filter(Boolean).join(" "), priced?.beside.find((line) => line.way)?.text].filter(Boolean).join(", ")
 
 type Stand = { fifty: number | null; twoHundred: number | null; high: number; back: (sessions: number) => number | null }
 /** How far the price is, in %, from its averages, its highest of a year and where it stood so many sessions ago. */
@@ -87,42 +88,38 @@ const strengthText = (rs: number) => (rs >= 90 ? "매우 강합니다" : rs >= 7
 const PLOT = 880 // px of the picture that the candles share
 
 type Entered = { day: string; name: string; color: string }
+type Written = (value: number) => string
 /** The candles of a range with both averages, the clubs' reports and the days the share came into the strategies' portfolios. */
-function chartOf(past: History, market: Market, range: RangeKey, reports: SharePage["reports"], entries: Entered[], write: (value: number) => string): Chart {
+function chartOf(past: History, market: Market, range: RangeKey, reports: SharePage["reports"], entries: Entered[], write: Written): Chart {
   const end = past.day.length - 1, from = atOrBefore(past.day, past.day[end]! - RANGES.find((r) => r.key === range)!.days) + 1
   const all = join(past, unitFor(end - from + 1, PLOT)), first = barOf(all, from), bars = <T>(column: T[]) => column.slice(first), at = (index: number) => barOf(all, index) - first
   const lines = [{ n: 50, color: "--foreground" }, { n: 200, color: "--chart-muted" }].map(({ n, color }) => {
     const values = average(past.close, n)
-    return { name: `${n}일선`, color, values: bars(all.end).map((i) => values[i]!), last: { text: values[end] == null ? "없음" : write(values[end]) } }
+    return { name: `${n}일선`, color, values: bars(all.end).map((i) => values[i]!), last: values[end] == null ? "없음" : write(values[end]) }
   })
   const inView = reports.flatMap((r) => { const day = dayOf(past, r.date); return day >= from ? [{ ...r, day }] : [] }).sort((a, b) => a.day - b.day)
   const targets = inView.flatMap((r) => { const line = targetLine(r, past, market); return line ? [{ price: line.price, from: at(line.from), to: at(line.to) }] : [] })
   const [high, low] = [Math.max(...past.high.slice(from)), Math.min(...past.low.slice(from))], title = `최근 ${labelOf(range)}`, now = past.close[end]!
   return {
-    title: title + { day: "", week: " (주봉)", month: " (월봉)" }[all.unit], dates: bars(all.end).map((i) => isoOf(past.day[i]!)), lines, write: num,
-    candles: { open: bars(all.open), high: bars(all.high), low: bars(all.low), close: bars(all.close), now: num(now, now < 1000 && now % 1 ? 2 : 0) },
+    title: title + { day: "", week: " (주봉)", month: " (월봉)" }[all.unit], dates: bars(all.end).map((i) => isoOf(past.day[i]!)), lines: lines.map(({ name, color, values }) => ({ name, color, quiet: color === "--chart-muted", values })),
+    candles: { open: bars(all.open), high: bars(all.high), low: bars(all.low), close: bars(all.close) }, ends: { high: `최고 ${write(high)}`, low: `최저 ${write(low)}` },
     reports: inView.map((r) => ({ at: at(r.day), name: `${r.club_label}${r.stance === "sell" ? " 매도" : ""}` })), targets,
     entries: entries.flatMap(({ day, name, color }) => { const index = dayOf(past, day); return index >= from ? [{ at: at(index), name, color }] : [] }),
-    words: `${title}${range === "3M" || range === "1Y" ? "" : ` ${pct((now / past.close[from]! - 1) * 100)},`} 최고 ${write(high)}, 최저 ${write(low)}. ${lines.map((l) => `${l.name} ${l.last.text}`).join(", ")}`,
+    words: `${title}${range === "3M" || range === "1Y" ? "" : ` ${pct((now / past.close[from]! - 1) * 100)},`} 최고 ${write(high)}, 최저 ${write(low)}. ${lines.map((l) => `${l.name} ${l.last}`).join(", ")}`,
   }
 }
 
 const YEAR_HIGH = "52주 최고가 대비"
 /** Counted from the price now, in sessions as the published ones are. */
 const returnsOf = (stand: Stand) => [{ label: "1개월", ...change(stand.back(MONTH)) }, { label: "3개월", ...change(stand.back(3 * MONTH)) }, { label: "1년", ...change(stand.back(YEAR)) }, { label: YEAR_HIGH, ...change(stand.high) }]
-const distances = (stand: Stand) => [{ label: "50일선 대비", ...change(stand.fifty) }, { label: "200일선 대비", ...change(stand.twoHundred) }]
+const distances = (stand: Stand): Pair[] => [{ label: "50일선 대비", text: pct(stand.fifty) }, { label: "200일선 대비", text: pct(stand.twoHundred) }]
 
 /** One that is known by its prices alone: an index, or a code that the site has no page for. */
 export function priceCard({ title, sub, market, index }: { title: string; sub: string; market: Market; index: boolean }, past: History, range: RangeKey, notes: string[], now: Date): Card {
-  const stand = standOf(past), aside = asideOf(past, market, index, now), trend = trendText(stand).replace("주가가", josa(index ? sub : "주가", "이/가"))
+  const stand = standOf(past), priced = pricedAt(past, market, index, now)
   return {
-    title, sub, aside, caption: [headline(title, aside), trend, ...notes],
-    blocks: [
-      { kind: "text", tone: "strong", lines: [trend] }, ...(notes.length ? [{ kind: "text" as const, lines: notes }] : []),
-      { kind: "chart", chart: chartOf(past, market, range, [], [], (value) => priceOf(value, market, index)) },
-      { kind: "facts", facts: returnsOf(stand) },
-      { kind: "facts", facts: distances(stand) },
-    ],
+    title, sub, caption: [headline(title, priced)], notes: [trendText(stand).replace("주가가", josa(index ? sub : "주가", "이/가")), ...notes],
+    blocks: [priced, { kind: "chart", chart: chartOf(past, market, range, [], [], (value) => priceOf(value, market, index)) }, { kind: "facts", facts: returnsOf(stand) }, { kind: "pairs", pairs: distances(stand) }],
   }
 }
 
@@ -132,74 +129,67 @@ export type Asked = {
   quotes: Quotes
 }
 
-type Held = { strategy: FollowedStrategy; entry: Purchase; text: string }
-/** The strategies whose portfolio the share has come into, with what it has made there up to now. */
-const heldBy = (ticker: string, { strategies, quotes, levels, now }: Asked): Held[] => strategies.flatMap((strategy) => {
-  const item = phaseOf(strategy, now) === "ended" ? undefined : strategy.items.find((i) => i.ticker === ticker), came = item && entryOf(item), entry = came && upToNow(came, quotes, levels), text = entry && entryText(entry, strategy)
-  return text ? [{ strategy, entry, text: `${strategy.short}: ${text}` }] : []
-})
-const heldBlock = ({ strategy: { short, as_of, record }, entry: p }: Held): Block => ({ kind: "facts", facts: [
-  { label: `${short} 편입일`, text: dayBy(p.entry_date!, as_of), note: record.since && p.day < record.since ? "백테스트" : undefined }, { label: "편입가", text: price(p.price, p.market) },
-  { label: "현재 수익률", ...change(p.return_pct), note: "원화 기준" }, { label: "벤치마크", ...change(p.index_pct), note: fundOf(p.index) },
-] })
-
-/** What each strategy does with the share, and with which count. */
-function strategiesBlock({ share, fund }: SharePage, stand: Stand | null, { capital, strategies, levels, now }: Asked): Block[] {
-  const lines = strategies.flatMap((s) => {
-    const at = standingOf(s, share.ticker), ended = phaseOf(s, now) === "ended"
-    if (at?.state === "held" || at?.state === "buy") {
-      const money = capital ?? DEFAULT_CAPITAL, o = order(at.item, at.item.weight_pct, money, levels.usdkrw), weight = weightText(o.weight_pct)
-      return [ended ? `${date(s.as_of)}까지 ${s.name} 전략이 보유한 종목입니다. 비중은 ${weight}였습니다.`
-        : `${standingText(s, at, now)} 비중 ${weight}, ${amountText(money)}이면 ${num(o.shares)}주입니다.${thin(o) ? " 거래가 적으니 나눠서 사세요." : ""}`]
-    }
-    return at && !ended ? [standingText(s, at, now)] : []
-  })
-  if (lines.length) return [{ kind: "todo", lines }]
+/** What each strategy does with the share: in the picture when it holds or trades it, and in words. */
+function followedOf({ share, fund }: SharePage, stand: Stand | null, { capital, strategies, levels, quotes, now }: Asked): { blocks: Block[]; notes: string[]; entries: Entered[] } {
+  const blocks: Block[] = [], notes: string[] = [], entries: Entered[] = []
+  for (const s of strategies) {
+    const at = standingOf(s, share.ticker), color = lookOf(s).color, weight = at?.item && weightText(at.item.weight_pct)
+    if (!at) continue
+    if (phaseOf(s, now) === "ended") { if (at.state === "held" || at.state === "buy") notes.push(`${date(s.as_of)}까지 ${s.name} 전략이 보유한 종목입니다. 비중은 ${weight}였습니다.`); continue }
+    if (at.state === "next" || at.state === "listed") { notes.push(standingText(s, at, now)); continue }
+    const money = capital ?? DEFAULT_CAPITAL, o = at.state !== "sell" && order(at.item, at.item.weight_pct, money, levels.usdkrw), count = o && `${amountText(money)}이면 ${num(o.shares)}주`
+    const came = at.item && at.state !== "sell" ? entryOf(at.item) : s.leaving.find((p) => p.ticker === share.ticker) ?? null, entry = came && upToNow(came, quotes, levels), day = entry?.entry_date && dayBy(entry.entry_date, s.as_of)
+    if (entry && day) entries.push({ day: entry.entry_date!, name: `편입 ${day}`, color })
+    const word = { sell: "매도", buy: "매수", held: "" }[at.state]
+    blocks.push({
+      kind: "list", marked: word !== "", head: ["trade" in at ? `${whenText(share.market, at.trade.day, now)} ${word}` : "보유 중인 전략", ...(day ? ["현재 수익률"] : [])] as [string, string?],
+      items: [{
+        name: s.name, note: [day && `${day} 편입`, count, o && (day || word) && `비중 ${weight}`].filter(Boolean).join(", "),
+        ...(entry && day ? { figure: change(entry.return_pct), beside: `${price(entry.price, entry.market)} → ${price(entry.last, entry.market)}` } : { figure: { text: word ? `${word} 예정` : weight! } }),
+      }],
+    })
+    // What the picture does not say.
+    const place = !s.trend && at.item?.rank, told = [
+      place && `${s.name}에서 지금 ${place}위입니다.`, day && entry.index_pct !== null && `${place ? "" : `${s.name} `}편입 후 ${fundOf(entry.index)}는 ${pct(entry.index_pct)}입니다.`, o && thin(o) && "거래가 적으니 나눠서 사세요.",
+    ].filter(Boolean).join(" ")
+    for (const line of [told, entry && day && earlyText([entry.day], s.record.since ?? s.as_of)]) if (line) notes.push(line)
+  }
   const fits = stand && stand.fifty !== null && stand.fifty > 0 && stand.high >= -15
-  return fund || !share.symbol ? [] : [{ kind: "text", lines: ["두 전략이 보유하거나 사려는 종목이 아닙니다.", ...(stand ? [`듀얼 모멘텀의 가격 조건(50일선보다 높고 52주 최고가의 85% 이상)에는 ${fits ? "맞습니다" : "맞지 않습니다"}.`] : [])] }]
+  if (!notes.length && !fund && share.symbol) notes.push("두 전략이 보유하거나 사려는 종목이 아닙니다.", ...(stand ? [`듀얼 모멘텀의 가격 조건(50일선보다 높고 52주 최고가의 85% 이상)에는 ${fits ? "맞습니다" : "맞지 않습니다"}.`] : []))
+  return { blocks, notes, entries }
 }
 
 function reportsBlock({ share, reports }: SharePage): Block[] {
   const scored = reports.filter((r) => r.target_hit != null)
   if (!reports.length) return []
   return [{
-    kind: "table", title: `학회 리포트 ${reports.length}건${scored.length ? `, 목표가가 있는 ${scored.length}건 중 ${scored.filter((r) => r.target_hit).length}건 도달` : ""}`,
-    heads: ["발간일", "목표가", "발간 후 수익률"],
-    rows: reports.slice(0, LISTED).map((r) => ({
-      name: `${date(r.date)} ${r.club_label}${r.stance === "sell" ? " 매도 의견" : ""}`,
-      figures: [r.target == null ? { text: "없음" } : { text: price(r.target, share.market), note: r.target_hit == null ? undefined : r.target_hit ? "도달" : "미도달" }, change(r.return_pct)],
-    })),
+    kind: "table", title: `학회 리포트 ${reports.length}건${scored.length ? `, 목표가 도달 ${scored.filter((r) => r.target_hit).length}건` : ""}`, heads: ["목표가", "발간 후 수익률"],
+    rows: reports.slice(0, LISTED).map((r) => ({ name: `${date(r.date)} ${r.club_label}${r.stance === "sell" ? " 매도" : ""}`, figures: [{ text: r.target == null ? "없음" : price(r.target, share.market) }, change(r.return_pct)] })),
   }]
 }
 
 /** One share: its price over time, how strong it is, where it stands in its market, and what the strategies and the clubs make of it. */
 export function shareCard(page: SharePage, past: History | null, asked: Asked): Card {
-  const { share, stock, industry, places, fund, close } = page, { market } = share, stand = past && standOf(past), ranked = fund?.ranked
-  const rank = stock ?? ranked, write = (value: number) => price(value, market)
-  const returns: (Figure & { label: string })[] = stand ? returnsOf(stand) : [
+  const { share, stock, industry, places, fund, close } = page, { market } = share, stand = past && standOf(past), ranked = fund?.ranked, rank = stock ?? ranked, write = (value: number) => price(value, market)
+  const returns: Fact[] = stand ? returnsOf(stand) : [
     { label: "1개월", ...change(rank?.return_1m) }, { label: "3개월", ...change(rank?.return_3m) }, { label: "1년", ...change(rank?.return_12m) }, ...(stock ? [{ label: YEAR_HIGH, ...change(stock.from_high) }] : []),
   ]
-  const strength: (Figure & { label: string })[] = [
-    ...(rank ? [{ label: "RS (1~99)", text: `${rank.rs}`, note: stock ? `한 달 전 ${stock.rs_month_ago ?? "–"}` : `업종 ETF ${fund!.of}개 중 ${ranked!.rank}위` }] : []),
-    ...(industry ? [{ label: "업종 흐름", text: STAGE_NAME[industry.stage], note: `업종 RS ${num(industry.rs)}, 한 달 전 ${num(industry.rs_month_ago)}` }] : []),
-    ...(stand ? distances(stand) : []),
+  const pairs: Pair[] = [
+    ...(rank ? [{ label: "RS", text: `${rank.rs}`, ...(stock?.rs_month_ago == null ? {} : { note: `한 달 전 ${stock.rs_month_ago}` }) }] : []),
+    ...(fund?.ranked ? [{ label: "업종 ETF 순위", text: `${fund.of}개 중 ${fund.ranked.rank}위` }] : []),
+    ...(industry ? [{ label: "업종 RS", text: num(industry.rs), note: `한 달 전 ${num(industry.rs_month_ago)}` }, { label: "업종 흐름", text: STAGE_NAME[industry.stage] }] : []),
+    ...places.map(({ label, text }) => ({ label, text: text.join("") })), ...(stand && !rank ? distances(stand) : []),
   ]
-  const held = heldBy(share.ticker, asked), entries = held.map(({ strategy: s, entry }): Entered => ({ day: entry.entry_date!, name: `편입 ${dayBy(entry.entry_date!, s.as_of)}`, color: lookOf(s).color }))
-  const aside = past ? asideOf(past, market, false, asked.now) : close ? { figure: { text: write(close.price) }, lines: [{ text: `${date(close.day)} 종가` }] } : undefined, followed = strategiesBlock(page, stand, asked)
-  const lines = [...(stand ? [trendText(stand)] : []), ...(stock ? [`RS ${stock.rs}로 ${MARKET_NAME[market]} 종목 중 ${strengthText(stock.rs)}.`] : [])]
+  const priced: Priced | undefined = past ? pricedAt(past, market, false, asked.now) : close ? { kind: "hero", figure: { text: write(close.price) }, beside: [{ text: `${date(close.day)} 종가` }] } : undefined
+  const { blocks, notes, entries } = followedOf(page, stand, asked)
   return {
     title: page.title, sub: [page.title !== share.ticker && share.ticker, fund ? [fund.holds, "ETF"].filter(Boolean).join(" ") : share.industry && `${share.industry} 업종`, page.venue].filter(Boolean).join(", "),
-    aside, caption: [headline(page.title, aside), ...lines, ...urgentIn(followed), ...held.map((h) => h.text)],
+    caption: [headline(page.title, priced)],
+    notes: [...(stand ? [trendText(stand)] : []), ...(stock ? [`RS ${stock.rs}로 ${MARKET_NAME[market]} 종목 중 ${strengthText(stock.rs)}. RS는 최근 1년 주가가 다른 종목보다 강한 정도이고 99가 가장 강합니다.`] : []), ...new Set(notes)],
     blocks: [
-      ...(lines.length ? [{ kind: "text" as const, tone: "strong" as const, lines }] : []),
+      ...(priced ? [priced] : []),
       past ? { kind: "chart", chart: chartOf(past, market, asked.range, page.reports, entries, write) } : { kind: "text", lines: [share.symbol ? "지금은 시세를 받지 못해 차트를 그리지 못했습니다." : "상장폐지나 합병으로 거래가 끝나 주가가 없습니다."] },
-      ...(rank || stand ? [{ kind: "facts" as const, facts: returns }] : []),
-      ...(strength.length ? [{ kind: "facts" as const, facts: strength }] : []),
-      ...(places.length ? [{ kind: "facts" as const, inline: true, facts: places.map(({ label, text }) => ({ label, text: text.join("") })) }] : []),
-      ...followed,
-      ...held.map(heldBlock),
-      ...reportsBlock(page),
-      ...(stock ? [{ kind: "text" as const, tone: "quiet" as const, lines: [RS_TEXT] }] : []),
+      ...(rank || stand ? [{ kind: "facts" as const, facts: returns }] : []), ...(pairs.length ? [{ kind: "pairs" as const, pairs }] : []), ...blocks, ...reportsBlock(page),
     ],
   }
 }

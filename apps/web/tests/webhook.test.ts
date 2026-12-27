@@ -30,7 +30,7 @@ Object.assign(process.env, { TELEGRAM_WEBHOOK_SECRET: "s", TELEGRAM_CHAT_ID: "1"
 const { POST } = await import("../app/api/telegram/webhook/route.ts")
 
 // The evening of the data itself, whenever the test runs: a week later there would be no counts any more.
-const { as_of, strategies } = JSON.parse(readFileSync(new URL("data/ideas.json", WEB), "utf8")) as { as_of: string; strategies: Record<string, { items: { ticker: string }[] }> }
+const { as_of, strategies } = JSON.parse(readFileSync(new URL("data/ideas.json", WEB), "utf8")) as { as_of: string; strategies: Record<string, { as_of: string; items: { ticker: string }[] }> }
 const now = Date.parse(`${as_of}T19:10:00+09:00`), DAY = 86_400
 mock.timers.enable({ apis: ["Date"], now })
 const errors = mock.method(console, "error", () => {}) // a refusal that a test asks for is no news
@@ -48,8 +48,8 @@ function yahoo(url: URL): Response {
 }
 
 type Button = { text: string; callback_data?: string; url?: string }
-type Sent = { method: string; text: string; keys: string[] | null; buttons: Button[]; size: number[] | null }
-type Asked = { room?: boolean; /** What Telegram does not take. */ refused?: string[]; /** Whether the source of prices answers. */ priced?: boolean; /** The words are behind a button that was pressed. */ pressed?: boolean }
+type Sent = { method: string; text: string; /** What of it is folded away. */ folded: string; keys: string[] | null; buttons: Button[]; size: number[] | null }
+type Asked = { room?: boolean; /** What Telegram does not take: a method, or a field of it. */ refused?: string[]; /** Whether the source of prices answers. */ priced?: boolean; /** The words are behind a button that was pressed. */ pressed?: boolean }
 /** What the bot sends back, and the small courtesies apart. */
 async function ask(text: string, { room = false, refused = [], priced = true, pressed = false }: Asked = {}): Promise<{ status: number; sent: Sent[]; also: string[] }> {
   const sent: Sent[] = [], also: string[] = []
@@ -59,10 +59,11 @@ async function ask(text: string, { room = false, refused = [], priced = true, pr
     if (url.protocol === "data:") return load(address)
     if (url.host !== "api.telegram.org") return priced ? yahoo(url) : Response.json({}, { status: 500 })
     const method = url.pathname.split("/").at(-1)!, body = typeof init.body === "string" ? JSON.parse(init.body) : Object.fromEntries(init.body), markup = typeof body.reply_markup === "string" ? JSON.parse(body.reply_markup) : body.reply_markup
-    if (refused.includes(method)) return Response.json({ ok: false, description: "no" }, { status: 400 })
+    if (refused.some((name) => name === method || name in body)) return Response.json({ ok: false, description: "no" }, { status: 400 })
     if (!method.startsWith("send") || method === "sendChatAction") { also.push(method); return Response.json({ ok: true }) }
-    const png = body.photo && new DataView(await (body.photo as Blob).arrayBuffer())
-    sent.push({ method, text: body.caption ?? body.text, keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? [png.getUint32(16), png.getUint32(20)] : null })
+    const png = body.photo && new DataView(await (body.photo as Blob).arrayBuffer()), [quote] = JSON.parse(body.caption_entities ?? "[]") as { type: string; offset: number; length: number }[]
+    assert.ok(!quote || quote.type === "expandable_blockquote")
+    sent.push({ method, text: body.caption ?? body.text, folded: quote ? body.caption.slice(quote.offset, quote.offset + quote.length) : "", keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? [png.getUint32(16), png.getUint32(20)] : null })
     return Response.json({ ok: true })
   }) as unknown as typeof fetch
   const chat = room ? { id: -5, type: "supergroup" } : { id: 1, type: "private" }, from = { id: room ? 77 : 1, is_bot: false }, message = { message_id: 1, date: Math.floor(now / 1000), chat }
@@ -77,7 +78,8 @@ test("every answer is a picture that fits a phone, drawn from the data of the da
   for (const [text, count] of [["/today", 1], ["/portfolio", null], ["/buy 3000만", 2], ["/odds", 1], ["/stock 삼성전자 5년", 1], ["/stock NVDA", 1], ["/stock 코스피", 1], ["/stock ZZZZ", 1]] as const) {
     const { status, sent, also } = await ask(text)
     assert.ok(status === 200 && sent.length >= (count ?? 2) && sent.length <= (count ?? 4) && also.includes("sendChatAction"), `${text}: ${sent.length}`)
-    for (const { method, size, text: caption } of sent) assert.ok(method === "sendPhoto" && size![0] === 1080 && size![1]! > 300 && size![1]! < 2700 && caption.length > 10 && !/undefined|NaN|null/.test(caption), `${text}: ${method} ${size} ${caption}`)
+    // Telegram makes a picture smaller until its longer side is 1,280: a higher one could not be read.
+    for (const { method, size, text: caption, folded } of sent) assert.ok(method === "sendPhoto" && size![0] === 1080 && size![1]! > 300 && size![1]! < 1900 && caption.length > 10 && caption.length <= 1000 && caption.endsWith(folded) && !/undefined|NaN|null/.test(caption), `${text}: ${method} ${size} ${caption}`)
   }
   assert.equal(errors.mock.callCount(), 0, JSON.stringify(errors.mock.calls.map((c) => String(c.arguments))))
 })
@@ -107,19 +109,22 @@ test("a command without an amount says how to name one, and leaves those buttons
 
 test("the portfolio shows what each strategy holds at the latest price, with a button for each share", async () => {
   const { sent } = await ask("현재 포트폴리오"), first = sent[0]!
-  assert.match(first.text, /^미국 상승률 상위 3종목 현재 포트폴리오\n하루 수익률 \+\d/)
+  assert.match(first.text, /^미국 상승률 상위 3종목 현재 포트폴리오\n/)
   assert.deepEqual(first.buttons.slice(0, 3).map((b) => b.callback_data).sort(), strategies.top3!.items.map((i) => `/stock ${i.ticker}`).slice(0, 3).sort())
   assert.equal(first.buttons.at(-1)!.url, "https://verdict-archive.vercel.app/strategy/top3")
   const words = (await ask("/portfolio 텍스트")).sent.map((m) => m.text).join("\n")
-  assert.match(words, /최근 1년 수익률: 상위 3종목[^]*비중 [\d.]+%, [^\n]*현재가 \$999\.00 \(하루 \+11\.0%\), 현재 수익률 [+–\d-]/)
+  assert.match(words, /^미국 상승률 상위 3종목, [^]*누적 수익률 \([^]* → \$999\.00, [^]*듀얼 모멘텀, [^]*최근 1년 수익률, [^]*최근 1년 편출 종목/)
+  // What is said of all of them stands under the last picture alone.
+  assert.deepEqual(sent.map(({ folded }) => folded.includes("수익률은 환율과 거래비용을 반영한 원화 기준입니다.")), sent.map((_, i) => i === sent.length - 1))
   // Without prices it stands on the published closes, and says so.
   const silent = await ask("/portfolio 텍스트", { priced: false })
-  assert.ok(silent.status === 200 && silent.sent[0]!.text.includes("지금 시세를 받지 못해"), silent.sent[0]!.text)
+  assert.ok(silent.status === 200 && silent.sent[0]!.text.startsWith(`미국 상승률 상위 3종목, ${strategies.top3!.as_of.slice(5).replace("-", ".")} 종가\n`) && silent.sent.some(({ text }) => text.includes("지금 시세를 받지 못해")), silent.sent[0]!.text)
 })
 
 test("a share is analysed, and its buttons bring other periods", async () => {
   const { sent } = await ask("삼성전자 3000만"), [one] = sent
   assert.match(one!.text, /^삼성전자 999원, \+99 \(\+11\.00%\)\n주가가 50일선과 200일선보다 높아/)
+  assert.ok(one!.folded.startsWith("주가가 50일선과") && one!.folded.includes("RS"), one!.folded)
   assert.deepEqual([names(one!.buttons), one!.buttons[1]!.callback_data], [["6개월 차트", "5년 차트", "사이트에서 보기"], "/stock 005930 5년 3,000만원"])
   const pressed = await ask(one!.buttons[1]!.callback_data!, { pressed: true })
   assert.deepEqual([kinds(pressed.sent), pressed.also.sort(), names(pressed.sent[0]!.buttons)], [["sendPhoto"], ["answerCallbackQuery", "sendChatAction"], ["6개월 차트", "1년 차트", "사이트에서 보기"]])
@@ -138,6 +143,12 @@ test("what is asked for unclearly comes back as buttons, and what nobody knows i
   for (const text of ["/stock 999999", "없는회사이름"]) assert.match((await ask(text)).sent[0]!.text, /맞는 종목을 찾지 못했습니다/, text)
   assert.match((await ask("/stock ZZZZ", { priced: false })).sent[0]!.text, /시세를 받지 못했습니다/)
   assert.deepEqual((await ask("/refresh", { pressed: true })).sent, [], "a button can start nothing")
+})
+
+test("a picture that is not taken for its folded notes comes with plain ones", async () => {
+  const [usual] = (await ask("/dual 3000만")).sent, { status, sent: [plain] } = await ask("/dual 3000만", { refused: ["caption_entities"] })
+  assert.ok(status === 200 && usual!.folded && !plain!.folded)
+  assert.deepEqual([plain!.method, plain!.text, plain!.keys], ["sendPhoto", usual!.text, usual!.keys])
 })
 
 test("a picture that is not taken comes as text, and only a text that is not taken asks Telegram to try again", async () => {

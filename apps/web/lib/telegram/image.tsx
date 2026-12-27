@@ -6,8 +6,8 @@ import type { CSSProperties, ReactNode } from "react"
 
 import { crowd } from "../calls.ts"
 import type { Direction } from "../format.ts"
-import type { Bar, Block, Card, Chart, Figure, Row } from "./card.ts"
-import { roundSteps, timeSteps } from "./scale.ts"
+import type { Bar, Block, Card, Chart, Item, Line } from "./card.ts"
+import { timeSteps } from "./scale.ts"
 
 let fonts: Promise<{ name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" }[]> | undefined
 /**
@@ -34,211 +34,268 @@ function loadFonts() {
   return fonts
 }
 
-// Satori reads no CSS variables: the light theme of packages/ui/src/styles/globals.css in plain colours.
-const THEME: Record<string, string> = {
-  "--background": "#fbfaf7", "--foreground": "#11171d", "--muted-foreground": "#575e66", "--muted": "#f1f0ec", "--border": "#dfded8",
-  "--highlight": "#fee5b3", "--highlight-foreground": "#5f3808", "--up": "#cc2827", "--down": "#1d60bc", "--chart-1": "#00897a", "--chart-3": "#6a4ce2", "--chart-muted": "#9a9fa5",
-}
+// Satori reads no CSS variables: the light theme of packages/ui/src/styles/globals.css in plain colours, on the white of its cards.
+const THEME: Record<string, string> = { "--foreground": "#11171d", "--muted-foreground": "#575e66", "--up": "#cc2827", "--down": "#1d60bc", "--chart-1": "#00897a", "--chart-3": "#6a4ce2", "--chart-muted": "#a4a9af" }
 const c = (token: string) => THEME[token] ?? token
-const INK = c("--foreground"), QUIET = c("--muted-foreground"), RULE = c("--border"), PAPER = c("--background")
+const PAPER = "#ffffff", INK = c("--foreground"), QUIET = "#6b7178", FAINT = "#e6e8ea", MARKER = "#ffe291"
 const colorOf = (way: Direction | undefined) => (way === "up" ? c("--up") : way === "down" ? c("--down") : INK)
 
-/** Telegram may shrink a picture until its longer side is 1,280: at this width the small print can still be read in one 1.7 times as high. */
-const WIDTH = 1080, PAD = 44, ROOM = WIDTH - 2 * PAD
-const SMALL = 25, BODY = 30
+/**
+ * No line, box or frame parts one thing from another, only room does: least within a row, more between rows, most between
+ * groups. A picture has one large thing, which is what it is about, and everything hangs on its two edges.
+ * Telegram may shrink a picture until its longer side is 1,280: at this width the small print can still be read in one 1.7 times as high.
+ */
+const WIDTH = 1080, PAD = 76, ROOM = WIDTH - 2 * PAD
+const SMALL = 28, BODY = 34, NAME = 38, LEAD = 64, HERO = 120
+const ROWS = 40, GROUPS = 80, PARTS = 128, COLUMNS = 64, THIRDS = [390, 260, 278]
 
 const flex = (style: CSSProperties = {}): CSSProperties => ({ display: "flex", ...style })
 const column = (style: CSSProperties = {}): CSSProperties => flex({ flexDirection: "column", ...style })
-const ONE_LINE: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }
+const LINE: CSSProperties = { whiteSpace: "nowrap" }
 
-/** About how wide a line is. A box of a known width is laid out once, one that has to find its own again and again at every level above it. */
-const widthOf = (text: string, size: number) => [...text].reduce((sum, letter) => sum + (letter >= "ㄱ" ? 0.89 : /[ .,:()]/.test(letter) ? 0.32 : /[%$+]/.test(letter) ? 0.9 : 0.65), 0.1) * size
-
-/** Satori breaks a line inside Korean words and at the "&" of "S&P 500": every word is laid out on its own, and that name is one word. */
-const words = (text: string, size: number, style: CSSProperties = {}) => (
-  <div style={flex({ flexWrap: "wrap", columnGap: size * 0.25, fontSize: size, lineHeight: 1.42, ...style })}>
-    {text.split(/ (?!500)/).map((word, i) => <span key={i} style={{ whiteSpace: "nowrap" }}>{word}</span>)}
-  </div>
-)
-const stacked = (lines: string[], size: number, style: CSSProperties = {}, first: CSSProperties = {}) => (
-  <div style={column(style)}>{lines.map((line, i) => <div key={i} style={flex()}>{words(line, size, i ? {} : first)}</div>)}</div>
-)
-
-function facts(list: (Figure & { label: string })[], inline: boolean) {
-  const across = inline ? 3 : list.length === 5 ? 5 : 4, gap = inline ? 36 : 12, width = (ROOM - gap * (across - 1)) / across
-  return (
-    <div style={flex({ flexWrap: "wrap", columnGap: gap, rowGap: inline ? 0 : 20, marginTop: 24 })}>
-      {list.map(({ label, text, way, note }) => inline ? (
-        <div key={label} style={flex({ width, height: 52, alignItems: "center", justifyContent: "space-between", borderBottom: `1px solid ${RULE}`, fontSize: 26 })}>
-          <span style={{ color: QUIET }}>{label}</span><span style={{ fontWeight: 700, color: colorOf(way) }}>{text}</span>
-        </div>
-      ) : (
-        <div key={label} style={column({ width })}>
-          <span style={{ fontSize: SMALL, color: QUIET, ...ONE_LINE }}>{label}</span>
-          <span style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.25, color: colorOf(way), ...ONE_LINE }}>{text}</span>
-          {note && <span style={{ fontSize: SMALL - 1, color: QUIET, ...ONE_LINE }}>{note}</span>}
-        </div>
-      ))}
-    </div>
-  )
-}
-
+/** About how wide a line is. */
+const widthOf = (text: string, size: number) => [...text].reduce((sum, letter) => sum + (letter >= "ㄱ" ? 0.89 : /[ .,:()]/.test(letter) ? 0.32 : /[%$+~]/.test(letter) ? 0.9 : 0.65), 0.1) * size
+const widest = (texts: string[], size: number) => Math.max(0, ...texts.map((text) => widthOf(text, size)))
 /** Cut to a width by hand: the "…" that Satori sets stands half behind the edge. */
 function cut(text: string, size: number, width: number) {
   let kept = text
   while (kept && widthOf(kept === text ? text : `${kept}가`, size) > width) kept = kept.slice(0, -1)
   return kept === text ? text : `${kept.trimEnd()}…`
 }
+/** Satori breaks a line inside Korean words and at the "&" of "S&P 500": every word is laid out on its own, and that name is one word. */
+const words = (text: string, size: number, style: CSSProperties = {}) => (
+  <div style={flex({ flexWrap: "wrap", columnGap: size * 0.25, fontSize: size, lineHeight: 1.45, ...style })}>
+    {text.split(/ (?!500)/).map((word, i) => <span key={i} style={LINE}>{word}</span>)}
+  </div>
+)
+/** A stroke of a marker behind the lower part of a line: this is to be done. */
+const marked = (from: number, to: number): CSSProperties => ({ backgroundImage: `linear-gradient(to bottom, ${PAPER} ${from}%, ${MARKER} ${from}%, ${MARKER} ${to}%, ${PAPER} ${to}%)` })
+const dot = (color: string) => <div style={{ width: 18, height: 18, borderRadius: 9, background: c(color) }} />
+const named = (title: string, color?: string) => <div style={flex({ alignItems: "center", columnGap: 16, flexShrink: 1 })}>{color && dot(color)}{words(title, NAME, { fontWeight: 700, lineHeight: 1.3 })}</div>
+const stroke = ({ color, dashed }: Pick<Line, "color" | "dashed">) => <svg width={34} height={6} viewBox="0 0 34 6"><path d="M0,3H34" stroke={c(color)} strokeWidth={5} strokeDasharray={dashed ? "8 5" : undefined} /></svg>
 
-/** Each figure's column is as wide as its longest entry, and the names have the rest. The first figure leads where none has a colour. */
-function table(title: string | undefined, heads: string[], rows: Row[], dense: boolean) {
-  const plain = !rows.some((r) => r.figures.some((f) => f.way))
-  const noted = !dense && rows.some((r) => r.note ?? r.figures.some((f) => f.note)), height = dense ? 50 : noted ? 92 : 66, size = dense ? 26 : BODY, small = SMALL - 1
-  const gap = 40, width = dense ? (ROOM - gap) / 2 : ROOM, half = dense ? Math.ceil(rows.length / 2) : rows.length, apart = dense ? 14 : 28
-  const widths = heads.slice(1).map((head, k) => apart + Math.max(widthOf(head, small), ...rows.map(({ figures }) => Math.max(widthOf(figures[k]?.text ?? "", size), noted ? widthOf(figures[k]?.note ?? "", small) : 0)))), rest = width - widths.reduce((sum, w) => sum + w, 0), room = rest + 0.6 * apart
-  const part = (rows: Row[]) => (
-    <div style={column({ width })}>
-      <div style={flex({ width, height: 42, alignItems: "center", fontSize: small, color: QUIET, borderBottom: `2px solid ${INK}` })}>
-        <span style={{ width: rest }}>{heads[0]}</span>{widths.map((w, k) => <div key={k} style={flex({ width: w, justifyContent: "flex-end" })}>{heads[k + 1]}</div>)}
+const lead = (text: string, todo: boolean) => (
+  <div style={flex()}><span style={{ fontSize: widthOf(text, LEAD) > ROOM ? 46 : LEAD, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.26, color: todo ? INK : QUIET, ...(todo ? { padding: "0 10px", marginLeft: -10, ...marked(58, 92) } : {}), ...LINE }}>{text}</span></div>
+)
+
+/** Shares under each other, or by name and figure alone in two columns. */
+function list({ head, marked: todo, dense, items }: Extract<Block, { kind: "list" }>) {
+  const width = dense ? (ROOM - COLUMNS) / 2 : ROOM, half = dense ? Math.ceil(items.length / 2) : items.length, size = dense ? 30 : NAME
+  const row = ({ name, note, figure, beside }: Item, i: number) => {
+    const right = Math.max(widthOf(figure.text, size), dense ? 0 : widthOf(beside ?? "", SMALL)) + 24
+    return (
+      <div key={i} style={flex({ width, justifyContent: "space-between", marginTop: i ? (dense ? 18 : ROWS) : 0 })}>
+        <div style={column({ alignItems: "flex-start" })}>
+          <span style={{ fontSize: size, fontWeight: dense ? 400 : 700, lineHeight: 1.3, ...LINE }}>{cut(name, size, width - right)}</span>
+          {!dense && note && <span style={{ fontSize: SMALL, color: QUIET, marginTop: 4, ...LINE }}>{cut(note, SMALL, width - right)}</span>}
+        </div>
+        <div style={column({ alignItems: "flex-end" })}>
+          <span style={{ fontSize: size, fontWeight: 700, lineHeight: 1.3, color: colorOf(figure.way), ...LINE }}>{figure.text}</span>
+          {!dense && beside && <span style={{ fontSize: SMALL, color: QUIET, marginTop: 4, ...LINE }}>{beside}</span>}
+        </div>
       </div>
-      {rows.map(({ name, note, figures }, i) => (
-        <div key={i} style={flex({ width, height, alignItems: "center", borderBottom: i === rows.length - 1 ? "none" : `1px solid ${RULE}` })}>
-          <div style={column({ width: rest })}>
-            <span style={{ width: rest, fontSize: size, fontWeight: 700, whiteSpace: "nowrap" }}>{cut(name, size, room)}</span>
-            {noted && note && <span style={{ width: rest, fontSize: small, color: QUIET, whiteSpace: "nowrap" }}>{cut(note, small, room)}</span>}
-          </div>
-          {widths.map((w, k) => (
-            <div key={k} style={column({ width: w, alignItems: "flex-end" })}>
-              <span style={{ fontSize: size, fontWeight: figures[k]?.way || (plain && k === 0) ? 700 : 400, color: colorOf(figures[k]?.way), whiteSpace: "nowrap" }}>{figures[k]?.text ?? ""}</span>
-              {noted && figures[k]?.note && <span style={{ fontSize: small, color: QUIET, whiteSpace: "nowrap" }}>{figures[k].note}</span>}
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
+    )
+  }
   return (
-    <div style={column({ width: ROOM, marginTop: 26 })}>
-      {title && <span style={{ fontSize: BODY, fontWeight: 700, marginBottom: 2 }}>{title}</span>}
-      <div style={flex({ width: ROOM, columnGap: gap, alignItems: "flex-start" })}>{part(rows.slice(0, half))}{dense && part(rows.slice(half))}</div>
+    <div style={column()}>
+      {head && <div style={flex({ justifyContent: "space-between", alignItems: "baseline", fontSize: SMALL, color: QUIET, marginBottom: 26 })}><span style={todo ? { fontSize: BODY, fontWeight: 700, color: INK, padding: "0 8px", marginLeft: -8, ...marked(56, 94) } : {}}>{head[0]}</span><span>{head[1] ?? ""}</span></div>}
+      <div style={flex({ columnGap: COLUMNS, alignItems: "flex-start" })}>
+        <div style={column({ width })}>{items.slice(0, half).map(row)}</div>{dense && <div style={column({ width })}>{items.slice(half).map(row)}</div>}
+      </div>
     </div>
   )
 }
 
-function bars(list: Bar[]) {
-  const wide = (chance: number) => (chance / 100) * ROOM
+type Table = Extract<Block, { kind: "table" }>
+/** Figures under each other. Many columns share the room evenly, a few stand at the right edge, at the same place in `all` tables of a card. */
+function table({ title = "", heads, rows }: Table, all: Table[]) {
+  const across = heads.length, own = heads.map((head, k) => Math.max(widthOf(head, SMALL), widest(all.flatMap((t) => t.rows.map((r) => r.figures[k]?.text ?? "")), 31)))
+  const swatch = rows.some((r) => r.line) ? 50 : 0, first = swatch + widest(rows.map((r) => r.name), 31) + 20, even = (ROOM - first) / across, widths = across > 3 ? own.map(() => even) : own.map((w, k) => (k ? w + 56 : w))
+  const name = ROOM - widths.reduce((sum, w) => sum + w, 0), apart = widthOf(title, SMALL) > name // else it stands in the row of the heads
   return (
-    <div style={column({ marginTop: 10 })}>
-      {list.map(({ name, color, at, most = at, value, note }) => (
-        <div key={name} style={column({ marginTop: 24 })}>
-          <div style={flex({ justifyContent: "space-between", alignItems: "baseline" })}><span style={{ fontSize: 32, fontWeight: 700 }}>{name}</span><span style={{ fontSize: 40, fontWeight: 700 }}>{value}</span></div>
-          <div style={flex({ position: "relative", width: ROOM, height: 26, marginTop: 4, borderRadius: 6, background: c("--muted") })}>
-            {most > at && <div style={flex({ position: "absolute", left: 0, width: wide(most), height: 26, borderRadius: 6, background: c(color), opacity: 0.25 })} />}
-            <div style={flex({ position: "absolute", left: 0, width: Math.max(wide(at), 4), height: 26, borderRadius: 6, background: c(color) })} />
-          </div>
-          <div style={flex({ marginTop: 6 })}>{words(note, SMALL, { color: QUIET })}</div>
+    <div style={column({ rowGap: 20 })}>
+      {apart && <span style={{ fontSize: SMALL, color: QUIET }}>{title}</span>}
+      <div style={flex({ fontSize: SMALL, color: QUIET, marginBottom: 6 })}><span style={{ width: name, ...LINE }}>{apart ? "" : title}</span>{widths.map((width, k) => <div key={k} style={flex({ width, justifyContent: "flex-end" })}>{heads[k]}</div>)}</div>
+      {rows.map((r, i) => (
+        <div key={i} style={flex({ alignItems: "center", fontSize: 31, lineHeight: 1.35 })}>
+          <div style={flex({ width: name, alignItems: "center", columnGap: 16 })}>{r.line && stroke(r.line)}<span style={{ fontWeight: r.strong ? 700 : 400, ...LINE }}>{cut(r.name, 31, name - swatch)}</span></div>
+          {widths.map((width, k) => <div key={k} style={flex({ width, justifyContent: "flex-end", fontWeight: r.strong || r.figures[k]?.way ? 700 : 400, color: r.figures[k]?.way || r.strong ? colorOf(r.figures[k]?.way) : QUIET, ...LINE })}>{r.figures[k]?.text ?? ""}</div>)}
         </div>
       ))}
     </div>
   )
 }
 
-const PLOT = { width: ROOM - 112, height: 360 } // the rest of the width is the axis
-const PILL = 30
+const bars = (list: Bar[]) => (
+  <div style={column({ rowGap: 52 })}>
+    {list.map(({ name, color, at, most = at, value, range, note }) => (
+      <div key={name} style={column()}>
+        <div style={flex({ justifyContent: "space-between", alignItems: "baseline" })}>
+          <span style={{ fontSize: BODY, fontWeight: 700 }}>{name}</span>
+          <div style={flex({ alignItems: "baseline", columnGap: 16 })}>{range && <span style={{ fontSize: SMALL, color: QUIET }}>{range}</span>}<span style={{ fontSize: 48, fontWeight: 700, letterSpacing: "-0.02em" }}>{value}</span></div>
+        </div>
+        <div style={flex({ position: "relative", height: 14, marginTop: 8, borderRadius: 7, background: FAINT })}>
+          {most > at && <div style={{ position: "absolute", left: 0, width: (most / 100) * ROOM, height: 14, borderRadius: 7, background: c(color), opacity: 0.28 }} />}
+          <div style={{ position: "absolute", left: 0, width: Math.max((at / 100) * ROOM, 14), height: 14, borderRadius: 7, background: c(color) }} />
+        </div>
+        <span style={{ fontSize: SMALL, color: QUIET, marginTop: 14 }}>{note}</span>
+      </div>
+    ))}
+  </div>
+)
 
-/** Candles or lines over time with their values at the right, reports as small tags under their day and the entry into a portfolio as a flag above its own. */
-function chart({ title, dates, lines, candles, reports = [], targets: expected = [], entries = [], write }: Chart) {
-  const { width, height } = PLOT, step = width / dates.length, x = (i: number) => (i + 0.5) * step
+const TALL = 400, TAG = 34, AXIS = 26 // px: the plot, a tag on it, its small print
+const GOAL = "#d79a1e"
+type Put = { left: number; wide: number; top: number; text: string }
+
+/**
+ * Candles or lines over time. No grid and no scale: every line has its name at its end, the highest and the lowest price are written
+ * where they were, and what else there is to read stands under the plot. The entry into a portfolio is a flag over its day, and the
+ * reports of the clubs have a lane of their own along the bottom.
+ */
+function chart({ title, dates, lines, candles, ends, reports = [], targets: expected = [], entries = [] }: Chart) {
   const seen = [...(candles ? [...candles.high, ...candles.low] : []), ...lines.flatMap((line) => line.values)].filter((v) => v !== null)
   let low = Math.min(...seen), high = Math.max(...seen)
-  const reach = 0.6 * (high - low), targets = expected.filter((t) => t.price < high + reach && t.price > low - reach) // a target far away would flatten the price
+  const reach = 0.6 * (high - low), targets = expected.filter((t) => t.price < high + reach && t.price > low - reach), lasting = targets.filter((t) => t.to === dates.length - 1).at(-1) // a target far away would flatten the price
   low = Math.min(low, ...targets.map((t) => t.price)); high = Math.max(high, ...targets.map((t) => t.price))
-  const pad = 0.05 * (high - low || Math.abs(high) || 1), floor = Math.max(low - pad * (reports.length ? 2.6 : 1), candles ? 0 : -Infinity), top = high + pad * (entries.length ? 2.6 : 1)
-  const y = (value: number) => height * (1 - (value - floor) / (top - floor)), at = (i: number, value: number) => `${x(i).toFixed(1)},${y(value).toFixed(1)}`
+  const named = [
+    ...lines.flatMap(({ name, color, dashed, quiet, values }) => { const value = values.at(-1); return value == null ? [] : [{ name, color: c(color), text: quiet ? QUIET : INK, dashed, quiet, value }] }),
+    ...(lasting ? [{ name: "목표가", color: GOAL, text: "#96690a", dashed: true, quiet: true, value: lasting.price }] : []),
+  ]
+  const width = ROOM - widest(named.map((n) => n.name), AXIS) - (candles ? 18 : 44), step = width / dates.length, x = (i: number) => (i + 0.5) * step, floor = TALL - (reports.length ? TAG + 12 : 0), margin = ends ? TAG + 10 : 6
+
+  /** Where everything stands with so much room over the highest price. */
+  const laid = (above: number) => {
+    const y = (value: number) => above + (floor - above - margin) * (1 - (value - low) / (high - low || 1)), taken: Put[] = []
+    /** Whether something is drawn there: another text, a candle or a line. */
+    const covered = ({ left, wide, top }: Put) => {
+      const from = Math.max(0, Math.floor(left / step)), to = Math.min(dates.length, Math.ceil((left + wide) / step)), hits = (one: number, other = one) => y(one) < top + TAG && y(other) > top
+      return taken.some((t) => left < t.left + t.wide && t.left < left + wide && Math.abs(t.top - top) < TAG)
+        || dates.slice(from, to).some((_, k) => (candles && hits(candles.high[from + k]!, candles.low[from + k]!)) || lines.some((line) => { const value = line.values[from + k]; return value != null && hits(value) }))
+    }
+    /** A text at its day, moved on until nothing is under it. */
+    const put = (middle: number, text: string, size: number, top: number, away: 1 | -1, room = 0): Put => {
+      const wide = widthOf(text, size) + room, own = { left: Math.min(Math.max(middle - wide / 2, 0), width - wide), wide, top, text }
+      for (let moved = 0; moved < 120 && covered(own) && own.top + away * 4 + TAG <= floor; moved += 4) own.top += away * 4
+      taken.push(own)
+      return own
+    }
+    const flags = entries.map(({ at, name, color }) => ({ ...put(x(at), name, 23, y(candles?.high[at] ?? high) - TAG - 20, -1, 22), color, x: x(at), to: y(candles?.high[at] ?? high) - 4 }))
+    const highest = candles && candles.high.indexOf(Math.max(...candles.high)), lowest = candles && candles.low.indexOf(Math.min(...candles.low)), goal = lasting ? undefined : targets.at(-1)
+    const texts = ends && candles ? [put(x(highest!), ends.high, AXIS, y(candles.high[highest!]!) - TAG - 4, -1), put(x(lowest!), ends.low, AXIS, y(candles.low[lowest!]!) + 4, 1)] : []
+    const wanted = goal && put(x(goal.from) + widthOf("목표가", 23) / 2, "목표가", 23, y(goal.price) - TAG - 4, -1)
+    return { y, texts, wanted, flags, least: Math.min(0, ...taken.map((t) => t.top)) }
+  }
+  const first = laid(margin), { y, texts, wanted, flags } = first.least < 0 ? laid(margin - first.least) : first, at = (i: number, value: number) => `${x(i).toFixed(1)},${y(value).toFixed(1)}`
   const drawn = (values: (number | null)[]) => values.reduce<string>((d, value, i) => (value === null ? d : `${d}${i && values[i - 1] !== null && d ? "L" : "M"}${at(i, value)}`), "")
-  const body = Math.max(1, step * 0.62), side = (up: boolean) => {
+  const body = Math.max(1, step * 0.64), side = (up: boolean) => {
     const days = dates.flatMap((_, i) => (candles && candles.close[i]! >= candles.open[i]! === up ? [i] : []))
     return {
       wicks: days.map((i) => `M${at(i, candles!.high[i]!)}L${at(i, candles!.low[i]!)}`).join(""),
-      bodies: days.map((i) => { const [a, b] = [y(candles!.open[i]!), y(candles!.close[i]!)], h = Math.max(1, Math.abs(a - b)); return `M${(x(i) - body / 2).toFixed(1)},${Math.min(a, b).toFixed(1)}h${body.toFixed(1)}v${h.toFixed(1)}h${(-body).toFixed(1)}z` }).join(""),
+      bodies: days.map((i) => { const [a, b] = [y(candles!.open[i]!), y(candles!.close[i]!)], h = Math.max(1.5, Math.abs(a - b)); return `M${(x(i) - body / 2).toFixed(1)},${Math.min(a, b).toFixed(1)}h${body.toFixed(1)}v${h.toFixed(1)}h${(-body).toFixed(1)}z` }).join(""),
     }
   }
-  const steps = roundSteps(floor, top, 5), digits = steps.some((value) => value % 1) ? 2 : 0, times = timeSteps(dates), zero = !candles && floor < 0 && top > 0
-  const tags = crowd(reports.map((r) => x(r.at)), 96).map(([first, last]) => {
-    const group = reports.slice(first, last + 1), middle = (x(group[0]!.at) + x(group.at(-1)!.at)) / 2, span = candles?.low.slice(Math.max(0, group[0]!.at - 9), group.at(-1)!.at + 10) ?? []
-    return { text: group.length > 1 ? `${group.length}건` : group[0]!.name, x: middle, y: Math.min(y(Math.min(...span)) + 12, height - PILL - 2) }
+  const tags = crowd(reports.map((r) => x(r.at)), 100).map(([from, to]) => {
+    const group = reports.slice(from, to + 1), text = group.length > 1 ? `${group.length}건` : group[0]!.name, wide = widthOf(text, 23) + 22
+    return { text, wide, left: Math.min(Math.max((x(group[0]!.at) + x(group.at(-1)!.at) - wide) / 2, 0), width - wide), top: TALL - TAG }
   })
-  const flags: { name: string; color: string; x: number; left: number; wide: number; top: number; to: number }[] = []
-  for (const { at: i, name, color } of entries) {
-    const wide = 18 + widthOf(name, 21), left = Math.min(Math.max(x(i) - wide / 2, 0), width - wide), under = candles?.high.slice(Math.max(0, Math.floor(left / step)), Math.ceil((left + wide) / step)) ?? []
-    const above = Math.max(y(Math.max(...under)) - PILL - 14, 0), meets = flags.some((f) => left < f.left + f.wide && f.left < left + wide && Math.abs(f.top - above) < PILL)
-    flags.push({ name, color, x: x(i), left, wide, top: !meets ? above : above >= PILL + 4 ? above - PILL - 4 : above + PILL + 4, to: y(candles?.high[i] ?? low) - 3 })
-  }
-  const said = (name: string, tag: boolean) => ({ name, color: "--highlight-foreground", dashed: true, last: null, tag })
-  const legend = [...lines.map((line) => ({ ...line, tag: false })), ...(tags.length ? [said("학회 리포트", true)] : []), ...(targets.length ? [said("목표가", false)] : [])]
+
+  // The names at the ends of the lines, apart by at least a line of text.
+  const said = named.map((n) => ({ ...n, top: y(n.value) - TAG / 2 })).sort((a, b) => a.top - b.top)
+  for (let i = 1; i < said.length; i++) said[i]!.top = Math.max(said[i]!.top, said[i - 1]!.top + TAG)
+  for (let i = said.length - 1, last = TALL - TAG; i >= 0; last = said[i]!.top - TAG, i--) said[i]!.top = Math.min(said[i]!.top, last)
+  const pill = ({ left, wide, top, text }: Put, background: string, color: string, i: number) => <div key={i} style={flex({ position: "absolute", left, top, width: wide, height: TAG, alignItems: "center", justifyContent: "center", borderRadius: 8, fontSize: 23, fontWeight: 700, background, color })}>{text}</div>
+  const small = ({ left, top, text }: Put, size: number, color: string) => <span key={text} style={{ position: "absolute", left, top, fontSize: size, lineHeight: `${TAG}px`, color, ...LINE }}>{text}</span>
   return (
-    <div style={column({ marginTop: 28 })}>
-      <div style={flex({ flexWrap: "wrap", alignItems: "center", columnGap: 26, fontSize: 26 })}>
-        <span style={{ fontWeight: 700 }}>{title}</span>
-        {legend.map(({ name, color, dashed, last, tag }) => (
-          <div key={name} style={flex({ alignItems: "center", columnGap: 9 })}>
-            {tag ? <div style={flex({ width: 24, height: 18, borderRadius: 5, background: c("--highlight"), border: `1px solid ${c("--highlight-foreground")}` })} />
-              : <svg width={30} height={6}><path d="M0,3H30" stroke={c(color)} strokeWidth={5} strokeDasharray={dashed ? "8 5" : undefined} /></svg>}
-            <span style={{ color: QUIET }}>{name}</span>{last && <span style={{ fontWeight: 700, color: colorOf(last.way) }}>{last.text}</span>}
+    <div style={column()}>
+      {title && <span style={{ fontSize: SMALL, color: QUIET, marginBottom: 14 }}>{title}</span>}
+      <div style={flex({ position: "relative", width: ROOM, height: TALL + 48 })}>
+        <svg width={width} height={TALL} viewBox={`0 0 ${width} ${TALL}`} style={{ position: "absolute", left: 0, top: 0 }}>
+          {!candles && low < 0 && high > 0 && <path d={`M0,${y(0).toFixed(1)}H${width}`} stroke={FAINT} strokeWidth={3} />}
+          {targets.map((t, i) => <path key={i} d={`M${x(t.from).toFixed(1)},${y(t.price).toFixed(1)}H${x(t.to).toFixed(1)}`} stroke={GOAL} strokeWidth={3} strokeDasharray="4 8" strokeLinecap="round" />)}
+          {candles && [true, false].map((up) => { const { wicks, bodies } = side(up), color = c(up ? "--up" : "--down"); return <g key={String(up)}><path d={wicks} stroke={color} strokeWidth={Math.max(1, step * 0.14)} /><path d={bodies} fill={color} /></g> })}
+          {[...lines].reverse().map((line) => <path key={line.name} d={drawn(line.values)} fill="none" stroke={c(line.color)} strokeWidth={candles ? 3 : 5} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={line.dashed ? "2 9" : undefined} />)}
+          {flags.map((flag, i) => <path key={i} d={`M${flag.x.toFixed(1)},${flag.top + TAG}V${Math.max(flag.to, flag.top + TAG).toFixed(1)}`} stroke={c(flag.color)} strokeWidth={3} />)}
+        </svg>
+        {said.map((n) => (
+          <div key={n.name} style={flex({ position: "absolute", left: width + 18, top: n.top, height: TAG, alignItems: "center", columnGap: 10 })}>
+            {!candles && <div style={{ width: 16, height: 16, borderRadius: 8, border: `4px solid ${n.color}`, background: n.dashed ? PAPER : n.color }} />}
+            <span style={{ fontSize: AXIS, color: n.text, fontWeight: n.quiet ? 400 : 700, ...LINE }}>{n.name}</span>
           </div>
         ))}
-      </div>
-      <div style={flex({ position: "relative", width: ROOM, height: height + 40, marginTop: 14 })}>
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", left: 0, top: 0 }}>
-          {steps.map((value) => <path key={value} d={`M0,${y(value).toFixed(1)}H${width}`} stroke={zero && value === 0 ? QUIET : RULE} strokeWidth={1.5} />)}
-          {targets.map((t, i) => <path key={i} d={`M${x(t.from).toFixed(1)},${y(t.price).toFixed(1)}H${x(t.to).toFixed(1)}`} stroke={c("--highlight-foreground")} strokeWidth={2.5} strokeDasharray="9 7" />)}
-          {candles && [true, false].map((up) => { const { wicks, bodies } = side(up), color = c(up ? "--up" : "--down"); return <g key={String(up)}><path d={wicks} stroke={color} strokeWidth={Math.max(1, step * 0.16)} /><path d={bodies} fill={color} /></g> })}
-          {lines.map((line) => <path key={line.name} d={drawn(line.values)} fill="none" stroke={c(line.color)} strokeWidth={candles ? 3 : 4} strokeLinejoin="round" strokeDasharray={line.dashed ? "10 7" : undefined} />)}
-          {flags.map((flag, i) => <path key={i} d={`M${flag.x.toFixed(1)},${flag.top + PILL}V${Math.max(flag.to, flag.top + PILL).toFixed(1)}`} stroke={c(flag.color)} strokeWidth={3} />)}
-        </svg>
-        {steps.filter((value) => !candles || Math.abs(y(value) - y(candles.close.at(-1)!)) > PILL + 2).map((value) => <span key={value} style={{ position: "absolute", left: width + 14, top: y(value) - 16, fontSize: SMALL - 1, lineHeight: "32px", color: QUIET }}>{write(value, digits)}</span>)}
-        {candles && <div style={flex({ position: "absolute", left: width + 6, top: y(candles.close.at(-1)!) - PILL / 2, height: PILL, padding: "0 8px", alignItems: "center", borderRadius: 6, fontSize: SMALL - 1, fontWeight: 700, background: INK, color: PAPER })}>{candles.now}</div>}
-        {times.map(({ at: i, text }) => <span key={i} style={{ position: "absolute", left: Math.min(x(i), width - 60), top: height + 6, fontSize: SMALL - 1, color: QUIET }}>{text}</span>)}
-        {flags.map(({ name, color, left, wide, top }) => <div key={name} style={flex({ position: "absolute", left, top, width: wide, height: PILL, alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 21, fontWeight: 700, background: c(color), color: PAPER })}>{name}</div>)}
-        {tags.map((tag, i) => {
-          const wide = 18 + widthOf(tag.text, 21)
-          return <div key={i} style={flex({ position: "absolute", left: Math.min(Math.max(tag.x - wide / 2, 0), width - wide), top: tag.y, width: wide, height: PILL, alignItems: "center", justifyContent: "center", borderRadius: 6, fontSize: 21, fontWeight: 700, background: c("--highlight"), color: c("--highlight-foreground"), border: `1px solid ${c("--highlight-foreground")}` })}>{tag.text}</div>
-        })}
+        {texts.map((text) => small(text, AXIS, QUIET))}
+        {wanted && small(wanted, 23, "#96690a")}
+        {flags.map((flag, i) => pill(flag, c(flag.color), PAPER, i))}
+        {tags.map((tag, i) => pill(tag, MARKER, INK, i))}
+        {timeSteps(dates).map(({ at: i, text }) => <span key={i} style={{ position: "absolute", left: Math.min(x(i), width - 60), top: TALL + 12, fontSize: AXIS, color: QUIET }}>{text}</span>)}
       </div>
     </div>
   )
 }
 
-function drawn(block: Block): ReactNode {
+function drawn(block: Block, all: Block[]): ReactNode {
   switch (block.kind) {
-    case "part": return (
-      <div style={flex({ justifyContent: "space-between", alignItems: "baseline", marginTop: 32, paddingTop: 22, borderTop: `3px solid ${INK}` })}>
-        <span style={{ fontSize: 36, fontWeight: 700 }}>{block.title}</span>{block.state && <span style={{ fontSize: 34, fontWeight: 700, color: block.strong ? INK : QUIET }}>{block.state}</span>}
+    case "part": return named(block.title, block.color)
+    case "lead": return lead(block.text, block.marked ?? false)
+    case "hero": return (
+      <div style={column()}>
+        {block.label && <span style={{ fontSize: SMALL, color: QUIET }}>{block.label}</span>}
+        <span style={{ fontSize: HERO, fontWeight: 700, letterSpacing: "-0.035em", lineHeight: 1.14, marginLeft: -4, color: colorOf(block.figure.way), ...LINE }}>{block.figure.text}</span>
+        <div style={flex({ flexWrap: "wrap", columnGap: 32, marginTop: 4 })}>{(block.beside ?? []).map((b) => <span key={b.text} style={{ fontSize: b.way ? BODY : 30, fontWeight: b.way ? 700 : 400, color: b.way ? colorOf(b.way) : QUIET, ...LINE }}>{b.text}</span>)}</div>
       </div>
     )
-    case "todo": return stacked(block.lines, BODY, { width: ROOM, marginTop: 18, padding: "16px 24px", borderRadius: 14, background: c("--highlight"), color: c("--highlight-foreground") }, { fontWeight: 700 })
-    case "text": return stacked(block.lines, block.tone === "quiet" ? SMALL : BODY, { marginTop: 16, ...(block.tone === "quiet" ? { color: QUIET } : block.tone === "strong" ? { fontWeight: 700 } : {}) })
-    case "facts": return facts(block.facts, block.inline ?? false)
-    case "table": return table(block.title, block.heads, block.rows, block.dense ?? false)
+    case "facts": return (
+      <div style={flex()}>
+        {block.facts.map(({ label, text, way, note, quiet }, i) => (
+          <div key={label} style={column({ width: block.facts.length > 3 ? ROOM / block.facts.length : THIRDS[i]!, rowGap: 4 })}>
+            <span style={{ fontSize: SMALL, color: QUIET, ...LINE }}>{label}</span>
+            <span style={{ fontSize: 40, fontWeight: 700, letterSpacing: "-0.01em", color: quiet ? QUIET : colorOf(way), ...LINE }}>{text}</span>
+            {note && <span style={{ fontSize: 26, color: QUIET, ...LINE }}>{note}</span>}
+          </div>
+        ))}
+      </div>
+    )
+    case "pairs": {
+      if (!block.wide) return (
+        <div style={flex({ flexWrap: "wrap", columnGap: COLUMNS, rowGap: 22 })}>
+          {block.pairs.map(({ label, text, note }) => (
+            <div key={label} style={flex({ width: (ROOM - COLUMNS) / 2, justifyContent: "space-between", alignItems: "baseline" })}>
+              <span style={{ fontSize: SMALL, color: QUIET, ...LINE }}>{label}</span>
+              <div style={flex({ alignItems: "baseline", columnGap: 14 })}>{note && <span style={{ fontSize: 26, color: QUIET, ...LINE }}>{note}</span>}<span style={{ fontSize: 31, fontWeight: 700, ...LINE }}>{text}</span></div>
+            </div>
+          ))}
+        </div>
+      )
+      const left = widest(block.pairs.map((p) => p.label), SMALL) + 28
+      return (
+        <div style={column({ rowGap: 14 })}>
+          {block.pairs.map(({ label, text }, i) => <div key={i} style={flex()}>{label && <span style={{ width: left, flexShrink: 0, fontSize: SMALL, lineHeight: `${1.45 * BODY}px`, color: QUIET, ...LINE }}>{label}</span>}{words(text, BODY, { width: label ? ROOM - left : ROOM, fontWeight: block.strong ? 700 : 400 })}</div>)}
+        </div>
+      )
+    }
+    case "list": return list(block)
+    case "table": return table(block, all.filter((b) => b.kind === "table"))
     case "bars": return bars(block.bars)
     case "chart": return chart(block.chart)
+    case "text": return <div style={column({ rowGap: 8 })}>{block.lines.map((line, i) => <div key={i} style={flex()}>{words(line, BODY)}</div>)}</div>
   }
 }
 
+/** The room over a block. What answers its title stands close to it. */
+const over = (block: Block, before: Block | undefined) =>
+  block.kind === "part" ? PARTS : block.kind === "lead" ? 18 : block.kind === "hero" ? 52 : (block.kind === "pairs" && block.wide) || block.kind === "text" ? 40 : before?.kind === "lead" || block.kind === "facts" ? 60 : GROUPS
+
 /** The card as one picture for a phone. Its height is what the content needs. */
-export async function drawCard({ title, sub, aside, blocks }: Card): Promise<Uint8Array> {
+export async function drawCard({ title, color, sub, stamp, blocks }: Card): Promise<Uint8Array> {
+  const several = blocks[0]?.kind === "part" // each part has a title of its own, and the card's is a small line over them
   const image = new ImageResponse(
     <div style={column({ width: WIDTH, padding: PAD, background: PAPER, color: INK, fontFamily: "Pretendard", fontSize: BODY })}>
-      <div style={flex({ justifyContent: "space-between", alignItems: "flex-start", columnGap: 30 })}>
-        <div style={column({ flexShrink: 1, flexGrow: 1, flexBasis: 0 })}>{words(title, 48, { fontWeight: 700, lineHeight: 1.25 })}<div style={flex({ marginTop: 6 })}>{words(sub, 27, { color: QUIET })}</div></div>
-        {aside && (
-          <div style={column({ alignItems: "flex-end", flexShrink: 0 })}>
-            <span style={{ fontSize: 50, fontWeight: 700, lineHeight: 1.2, color: colorOf(aside.figure.way) }}>{aside.figure.text}</span>
-            {aside.lines.map(({ text, way }) => <span key={text} style={{ fontSize: way ? 29 : SMALL, fontWeight: way ? 700 : 400, color: way ? colorOf(way) : QUIET }}>{text}</span>)}
-          </div>
-        )}
+      <div style={flex({ justifyContent: "space-between", alignItems: several ? "baseline" : "center", columnGap: 40 })}>
+        {several ? <span style={{ fontSize: SMALL, color: QUIET }}>{title}</span> : named(title, color)}
+        {stamp && <span style={{ fontSize: SMALL, color: QUIET, flexShrink: 0, ...LINE }}>{stamp}</span>}
       </div>
-      {blocks.map((block, i) => <div key={i} style={column({ width: ROOM })}>{drawn(block)}</div>)}
+      {sub && <span style={{ fontSize: SMALL, color: QUIET, marginTop: 6 }}>{sub}</span>}
+      {blocks.map((block, i) => <div key={i} style={column({ width: ROOM, marginTop: several && i === 0 ? 60 : over(block, blocks[i - 1]) })}>{drawn(block, blocks)}</div>)}
     </div>,
     // Without a height the picture is as high as what is in it; the type asks for a number.
     { width: WIDTH, height: undefined as unknown as number, fonts: await loadFonts() })

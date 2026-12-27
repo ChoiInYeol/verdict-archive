@@ -15,10 +15,10 @@ import { indexOf, type Index } from "../search.ts"
 import { amountText, DEFAULT_CAPITAL } from "../sizing.ts"
 import { strategyPath } from "../strategies.ts"
 import { dueOf, phaseOf } from "../todo.ts"
-import { bookCards, soldCard } from "./book.ts"
+import { bookCards, soldCard, yearCard } from "./book.ts"
 import type { Card } from "./card.ts"
 import { oddsAnswer } from "./odds.ts"
-import { endedText, sheetCard, todayCard, unreadText, type Intent } from "./orders.ts"
+import { endedText, sheetCards, todayCard, unreadText, type Intent } from "./orders.ts"
 import { labelOf, priceCard, rangeOf, seek, shareCard, sinceOf } from "./share.ts"
 
 /** A button under a message, as Telegram wants it. What is behind one is read as if it had been typed. */
@@ -60,15 +60,19 @@ async function pricesOf(ticker: string, symbol: string, since: Date): Promise<Hi
   }
 }
 
+/** What is said under a later picture of an answer need not stand under the earlier ones. */
+const saidOnce = (all: { card: Card; press?: Button[][] }[]): Answer[] =>
+  all.map(({ card, ...rest }, i) => ({ ...rest, card: { ...card, notes: card.notes.filter((note) => !all.slice(i + 1).some((later) => later.card.notes.includes(note))) } }))
+
 /** What prices of today are needed for besides the shares: the indices they are compared with, and the won. */
 const besides = (items: IdeaItem[], leaving: Purchase[] = []) => [...new Set([...items.flatMap((i) => i.signal?.index ?? []), ...leaving.map((p) => p.index)]), "USDKRW"]
 
 async function portfolio(strategies: FollowedStrategy[], now: Date): Promise<Answer[]> {
   const held = strategies.flatMap((s) => s.items), leaving = strategies.flatMap((s) => s.leaving)
   const quotes = await pricesNow([...new Set([...held, ...leaving].map((i) => i.ticker)), ...besides(held, leaving)])
-  const books: Answer[] = strategies.flatMap((s) => bookCards(s, navData, quotes, ideasData, now).map((card, i) => (i ? { card } : { card, press: [...choices(followed([s])), onSite(strategyPath(s.key))] })))
-  const card = soldCard(strategies)
-  return card ? [...books, { card, press: [strategies.map((s) => ({ text: `${s.short} 더 보기`, url: `${SITE}${strategyPath(s.key)}#returns` }))] }] : books
+  const books = strategies.flatMap((s) => bookCards(s, quotes, ideasData, now).map((card, i) => (i ? { card } : { card, press: [...choices(followed([s])), onSite(strategyPath(s.key))] })))
+  const sold = soldCard(strategies), year = { card: yearCard(strategies, navData) }
+  return saidOnce([...books, year, ...(sold ? [{ card: sold, press: [strategies.map((s) => ({ text: `${s.short} 더 보기`, url: `${SITE}${strategyPath(s.key)}#returns` }))] }] : [])])
 }
 
 let index: Index | undefined
@@ -110,7 +114,7 @@ export async function answer(intent: Intent, now: Date): Promise<Answer[] | null
   const { command, capital, query } = intent, counted = strategies.filter((s) => command === "/buy" || command === `/${s.key}`)
   if (counted.length) {
     if (query) return [{ text: unreadText(command) }]
-    return counted.map((s) => (phaseOf(s, now) === "ended" ? { text: endedText(s) } : { card: sheetCard(capital ?? DEFAULT_CAPITAL, capital !== null, s, ideasData.usdkrw, now) }))
+    return counted.flatMap((s): Answer[] => (phaseOf(s, now) === "ended" ? [{ text: endedText(s) }] : sheetCards(capital ?? DEFAULT_CAPITAL, capital !== null, s, ideasData.usdkrw, now).map((card) => ({ card }))))
   }
   if (command === "/today") return [{ card: todayCard(strategies, now), press: [...choices(followed(strategies.filter((s) => s.trades.length))), onSite("")] }]
   if (command === "/portfolio") return portfolio(strategies, now)

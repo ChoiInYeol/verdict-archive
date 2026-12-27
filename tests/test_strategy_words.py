@@ -9,7 +9,7 @@ from verdict.factory.followed import DUAL, FOLLOWED, TOP3
 from verdict.factory.spec import REWEIGHT
 from verdict.prices.indices import INDEX_FUNDS, KOSPI_TR_ETF
 from verdict.site.catalog import STRATEGIES
-from verdict.telegram import orders
+from verdict.telegram import card, orders
 
 WEB = lake.ROOT / "apps" / "web" / "lib"
 TEXT = (WEB / "strategies.ts").read_text(encoding="utf-8")
@@ -45,8 +45,14 @@ def test_the_rule_of_dual_momentum():
 
 
 def test_the_evening_message_and_the_bot_share_their_sentences():
-    said = (WEB / "todo.ts").read_text(encoding="utf-8") + (WEB / "signals.ts").read_text(encoding="utf-8")
-    assert all(text in said for text in (orders.TRADED, orders.KEPT, orders.UNRANKED, orders.RETURN, orders.EARLY))
+    said = "".join((WEB / name).read_text(encoding="utf-8") for name in ("todo.ts", "signals.ts", "telegram/book.ts"))
+    assert all(text in said for text in (orders.TRADED, orders.WAITED, orders.UNRANKED, orders.RETURN, orders.COMING, orders.BASIS, orders.EARLY))
+
+
+def test_the_evening_pictures_have_the_colours_of_the_bots_and_of_the_site():
+    lines, drawn = (WEB.parent / "components" / "strategy" / "lines.ts").read_text(encoding="utf-8"), (WEB / "telegram" / "image.tsx").read_text(encoding="utf-8")
+    of, hexes = dict(re.findall(r'(\w+): \{ color: "(--[\w-]+)"', lines)), dict(re.findall(r'"(--[\w-]+)": "(#\w+)"', drawn))
+    assert card.COLORS == {f.key: hexes[of[f.key]] for f in FOLLOWED}
 
 
 def test_the_index_funds_are_those_the_returns_were_counted_on():
