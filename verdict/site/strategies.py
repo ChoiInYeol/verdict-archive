@@ -78,9 +78,11 @@ def rules(s: spec.Spec, names: dict[str, str], past: dict | None = None) -> list
     show, where = s.show, s.doc["universe"]
     if s.trade:
         (rate, best), (dear, less), *dearer = past["costs"]
+        at = {"open", "close"} if s.trade.sell in ("open", "close") else {"open"} if s.trade.late else {"close"}
+        at |= {"if open"} if s.trade.sell == "close" or s.trade.keep else set()  # the open itself says whether it trades there
         return [["매매 대상", ", ".join(name for _, name in s.funds())], *([what, show[of].format(watch=s.watch and s.watch[1])] for what, of in (("매수", "buy"), ("매도", "sell"))),
                 ["비용", f"주문할 때마다 수수료 {rate:g}%를 뺐습니다. 수수료가 {dear:g}%면 {SIM_START.year}년부터의 연평균 수익률이 {best:.1f}%에서 {less:.1f}%로" + "".join(f", {own:g}%면 {cagr:.1f}%로" for own, cagr in dearer) + " 낮아집니다."],
-                ["주문", " ".join(text for at, text in ORDERS[where].items() if at in (("open",) if s.trade.late else ("open", "close") if s.trade.sell == "open" else ("close",)))],
+                ["주문", " ".join(text for when, text in ORDERS[where].items() if when in at)],
                 ["세금", TAXES[where]]]
     if s.mix:
         return [["투자 대상", ", ".join(names[key] for key in s.mix["of"])], ["선택 기준", show["by"]], ["비중", f"{s.mix['pick']}개 전략에 같은 금액씩"],
@@ -108,10 +110,12 @@ def sold(own: dict) -> dict | None:
 def traded(s: spec.Spec, past: dict, now: dict) -> dict:
     """What a reader needs to do as one that trades funds does: which funds, when it buys and sells or at what price, and what it holds, orders
     and did last; and what the same rule made on other funds. A fund goes by its code."""
-    known = trade.limits(s.trade)
-    return {"funds": [{"market": s.trade.market, "ticker": code, "name": name} for code, name in s.funds()], "sells": "open" if s.trade.sell == "open" else "close", "late": s.trade.late,
-            **known, "keep": known["keep"] and num(100 * known["keep"], 2), "average": known["average"] and {"name": s.watch[1], "days": known["average"], "gap": num(now["gap"], 1)},
-            **{name: now[name] for name in ("held", "orders", "trades")}, "also": [{name: own[name] for name in ("name", "cagr", "mdd", "held_cagr", "held_mdd")} for own in past["also"]], "until": past["dates"][-1]}
+    plan, known = s.trade, trade.limits(s.trade)
+    return {"funds": [{"market": plan.market, "ticker": code, "name": name} for code, name in s.funds()], "sells": "open" if plan.sell == "open" else "close", "late": "open" if plan.late else "close" if plan.waits else None,
+            "weekdays": known["weekdays"], "range": known["range"], "keep": known["keep"] and num(100 * known["keep"], 2), "average": known["average"] and {"name": s.watch[1], "days": known["average"], "gap": num(now["gap"], 1)},
+            "opens": now.get("opens"), "parts": now.get("parts") and {"of": plan.parts, **now["parts"]},
+            "lines": [{"say": line["say"], "fund": fund or None, "now": i == now["line"]} for i, (line, (_, fund)) in enumerate(zip(s.doc["trade"]["hold"], plan.hold))] if plan.hold else None,
+            **{name: now[name] for name in ("as_of", "held", "orders", "trades")}, "also": [{name: own[name] for name in ("name", "cagr", "mdd", "held_cagr", "held_mdd")} for own in past["also"]], "until": past["dates"][-1]}
 
 
 def build_strategies(board: dict, lines: dict, pasts: dict[str, dict], nav: dict, names: dict[tuple[str, str], str]) -> tuple[dict, dict]:

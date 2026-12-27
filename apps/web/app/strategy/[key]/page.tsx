@@ -10,7 +10,7 @@ import { besideOf } from "@/components/board/api"
 import { Holdings } from "@/components/board/holdings"
 import { States } from "@/components/board/states"
 import { StrategyChart } from "@/components/board/strategy-chart"
-import { Elsewhere, Ledger, NextOrders } from "@/components/board/trading"
+import { Elsewhere, Ledger, Lines, NextOrders } from "@/components/board/trading"
 import { fundText, madeText, nameIn, ratioText } from "@/components/board/words"
 import { KpiList } from "@/components/kpi"
 import { PageHeader } from "@/components/page-header"
@@ -70,7 +70,8 @@ async function Strategy({ params }: Pick<Props, "params">) {
         { label: "가장 크게 떨어진 폭(MDD)", value: pct(strategy.mdd), detail: beside((o) => o.mdd) },
       ]} />
 
-      {trading.length > 0 && <NextOrders board={boardData} of={trading} />}
+      {trading.length > 0 && <NextOrders of={trading} />}
+      {trade?.lines && <Lines trade={trade} />}
 
       <Section id="chart" title={`${since}년부터의 수익률`} description={[fundText(strategy, since), madeText(strategy)].filter(Boolean).join(" ")} action={<Link href={`/strategy/compare?of=${key}#performance`} className={LINK}>다른 전략과 비교하기</Link>}>
         <StrategyChart of={key} name={title} />
@@ -79,10 +80,10 @@ async function Strategy({ params }: Pick<Props, "params">) {
       {holding && <Held holding={holding} />}
       {mix && <Mix mix={mix} market={strategy.market} />}
       {trade && <Ledger trade={trade} />}
-      {trade && <Elsewhere strategy={strategy} since={since} />}
+      {trade && trade.also.length > 0 && <Elsewhere strategy={strategy} since={since} />}
       <States board={boardData} strategy={strategy} />
       <Years names={boardData.years.map(String)} rows={years} looks={looksOf(years)} asOf={boardData.as_of} />
-      {sold && <Trades sold={sold} turnover={turnover} since={since} funds={trade !== null} />}
+      {sold && <Trades sold={sold} turnover={turnover} since={since} parts={trade && (trade.parts?.of ?? 1)} />}
 
       <Section id="rules" title="규칙">
         <Terms rows={[...(rules ?? []), ...(fund && !trade ? [["비슷한 ETF", `${fund.name}${fund.code === fund.name ? "" : ` (${fund.code})`}`] as const] : []), ["출처", source]]} />
@@ -160,14 +161,14 @@ function Mix({ mix, market }: { mix: Of<"mix">; market: BoardStrategy["market"] 
   )
 }
 
-/** `funds`: it goes in and out with all of its money, so that what it turns over is a number of trades. */
-const Trades = ({ sold: { trades, win_pct, payoff, tpi }, turnover, since, funds }: { sold: Of<"sold">; turnover: number | null; since: number; funds: boolean }) => (
-  <Section id="trades" title="매매 성적" description={`${since}년부터 ${funds ? "사고판" : "편입했다가 편출한"} ${num(trades)}번의 결과입니다.`}>
+/** `parts`: for one that trades funds, into how many parts its money goes, so that what it turns over is a number of trades. */
+const Trades = ({ sold: { trades, win_pct, payoff, tpi }, turnover, since, parts }: { sold: Of<"sold">; turnover: number | null; since: number; parts: number | null }) => (
+  <Section id="trades" title="매매 성적" description={`${since}년부터 ${parts ? "사고판" : "편입했다가 편출한"} ${num(trades)}번의 결과입니다.`}>
     <KpiList items={[
       { label: "승률", value: `${num(win_pct)}%`, detail: "이익을 내고 판 비율" },
       { label: "손익비", value: ratioText(payoff), detail: `평균 이익 ÷ 평균 손실. 승률이 ${num(100 / (1 + payoff))}%를 넘으면 이익` },
       { label: "TPI", value: ratioText(tpi), detail: "승률 × (1 + 손익비). 1보다 크면 이익" },
-      ...(turnover === null ? [] : [funds ? { label: "한 해 매매 횟수", value: `${num(turnover / 100)}번`, detail: "사서 파는 것까지가 한 번" } : { label: "연 회전율", value: `${num(turnover)}%`, detail: `해마다 보유 종목을 ${num(turnover / 100, 1)}번 모두 바꾼 것과 같음` }]),
+      ...(turnover === null ? [] : [parts ? { label: "한 해 매매 횟수", value: `${num((parts * turnover) / 100)}번`, detail: "사서 파는 것까지가 한 번" } : { label: "연 회전율", value: `${num(turnover)}%`, detail: `해마다 보유 종목을 ${num(turnover / 100, 1)}번 모두 바꾼 것과 같음` }]),
     ]} />
   </Section>
 )

@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import re
 import signal
 import subprocess
 import sys
 import textwrap
+import types
 from pathlib import Path
 
 import pandas as pd
@@ -106,6 +108,25 @@ def test_silver_replace_is_atomic_and_keeps_the_old_file_on_failure(tmp_path):
         replace_atomic(target, boom)
     assert target.read_text(encoding="utf-8") == "old"
     assert leftovers(tmp_path) == []
+
+
+def test_a_file_that_somebody_reads_for_a_moment_is_replaced_after_it(tmp_path, monkeypatch):
+    """As the local web server does with the page models on Windows."""
+    target, put, asked = tmp_path / "x.json", os.replace, []
+
+    def busy(tmp, path):
+        asked.append(path)
+        if len(asked) < 3:
+            raise PermissionError(5, "Access is denied")
+        put(tmp, path)
+    monkeypatch.setattr(files, "os", types.SimpleNamespace(name="nt", replace=busy, fdopen=os.fdopen))
+    monkeypatch.setattr(files.time, "sleep", lambda seconds: None)
+    replace_atomic(target, lambda fh: fh.write("new"))
+    assert target.read_text(encoding="utf-8") == "new" and len(asked) == 3
+    monkeypatch.setattr(files, "os", types.SimpleNamespace(name="posix", replace=lambda tmp, path: (_ for _ in ()).throw(PermissionError()), fdopen=os.fdopen))
+    with pytest.raises(PermissionError):
+        replace_atomic(target, lambda fh: fh.write("newer"))
+    assert target.read_text(encoding="utf-8") == "new" and [path.name for path in tmp_path.iterdir()] == ["x.json"]
 
 
 def test_publish_new_never_overwrites_and_leaves_no_temp(tmp_path):

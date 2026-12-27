@@ -8,8 +8,13 @@ positive whole numbers. Results are cached by their text, so settings that share
     mean  std  max  min  sum (x, n)      over the last n sessions, this one included
     ema(x, n)  corr(x, y, n)
     rank(x)  zscore(x)  demean(x)        across the shares in the list that day; rank runs 0 to 1, strongest 1
-    rsi(n)  atr(n)  macd(a, b, c)        of the share's own prices; macd is the histogram over the close
+    rsi(n)  atr(n)  macd(a, b, c)        of the share's own prices; macd is the histogram over the close. rsi(x, n): of any other series
     where(test, a, b)  log  abs  sign
+    valuewhen(test, x)                   x on the last session on which the test held, this one included
+    beyond(y, x, n)                      how far y is over what x explains: over the line through both in the n sessions before this one, in
+                                         standard deviations of what that line left over
+    month(x)  weekly_rsi(x, n)           x over its last value of the month before, minus 1; of the closes of whole weeks, this one's from its
+                                         last session on. Only where the days are known (factory/trade.py)
     & | ~  and comparisons               tests; an unknown value fails every test
 """
 from __future__ import annotations
@@ -19,6 +24,7 @@ import functools
 from collections.abc import Sequence
 
 import numpy as np
+import pandas as pd
 
 
 class FormulaError(ValueError):
@@ -161,6 +167,29 @@ def _corr(x, y, n):
     return cover / (_std(x, n) * _std(y, n) * (n - 1) / n)
 
 
+def fitted(y, x, n) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The line y = a + b x through the last n sessions, this one included: a, b, and the standard deviation of what it leaves over."""
+    y, x = np.broadcast_arrays(_wide(y), _wide(x))
+    both = np.isfinite(x) & np.isfinite(y)
+    x, y = np.where(both, x, np.nan), np.where(both, y, np.nan)
+    spread = _std(x, n) ** 2
+    slope = (_mean(x * y, n) - _mean(x, n) * _mean(y, n)) * n / (n - 1) / spread
+    return _mean(y, n) - slope * _mean(x, n), slope, np.sqrt(np.maximum(_std(y, n) ** 2 - slope ** 2 * spread, 0.0))
+
+
+def _beyond(y, x, n):
+    start, slope, left = (delay(own, 1) for own in fitted(y, x, n))
+    return (y - start - slope * x) / left
+
+
+def _valuewhen(test, x):
+    if not (isinstance(test, np.ndarray) and test.dtype == bool):
+        raise FormulaError("valuewhen needs a test first")
+    test, x = np.broadcast_arrays(test, _wide(x))
+    last = np.maximum.accumulate(np.where(test, np.arange(len(test))[:, None], -1))
+    return np.where(last >= 0, np.take_along_axis(x, np.maximum(last, 0), 0), np.nan)
+
+
 def _rsi(close, n):
     move = close - delay(close, 1)
     up = _kernels()["ema"](np.where(np.isfinite(move), np.maximum(move, 0), np.nan), 1 / _window(n), int(n))
@@ -183,16 +212,18 @@ def _macd(close, fast, slow, signal):
 class Formulas:
     """Evaluates formulas on one panel. `fields` maps names to days-by-shares arrays (or days by 1 for the market).
 
-    `sessions`: for a list of two countries, the rows on which each market was open and the columns of its shares."""
+    `sessions`: for a list of two countries, the rows on which each market was open and the columns of its shares.
+    `days`: those of the rows and the session after the last of them, for what goes by weeks and months."""
 
-    def __init__(self, fields: dict[str, np.ndarray], inside: np.ndarray, keep: int = 400, sessions: Sequence[tuple[np.ndarray, np.ndarray]] = ()):
-        self.fields, self.inside, self.keep, self.sessions = fields, inside, keep, sessions
+    def __init__(self, fields: dict[str, np.ndarray], inside: np.ndarray, keep: int = 400, sessions: Sequence[tuple[np.ndarray, np.ndarray]] = (), days: pd.DatetimeIndex | None = None):
+        self.fields, self.inside, self.keep, self.sessions, self.days = fields, inside, keep, sessions, days
         self._done: dict[str, np.ndarray] = {}
-        windows = {"delay": delay, "change": _change, "mean": _mean, "std": _std, "max": _max, "min": _min, "sum": _sum, "ema": _ema, "corr": _corr}
-        own = {"rsi": (_rsi, ["close"]), "atr": (_atr, ["high", "low", "close"]), "macd": (_macd, ["close"])}
+        windows = {"delay": delay, "change": _change, "mean": _mean, "std": _std, "max": _max, "min": _min, "sum": _sum, "ema": _ema, "corr": _corr, "beyond": _beyond, "valuewhen": _valuewhen}
+        own = {"atr": (_atr, ["high", "low", "close"]), "macd": (_macd, ["close"])}
         self.functions = {
             **{name: functools.partial(self._counted, window) for name, window in windows.items()},
             **{name: lambda *n, window=window, prices=prices: self._counted(window, *(self.fields[p] for p in prices), *n) for name, (window, prices) in own.items()},
+            "rsi": lambda *asked: self._counted(_rsi, *(asked if len(asked) > 1 else (self.fields["close"], *asked))), "month": self._month, "weekly_rsi": self._weekly_rsi,
             "rank": self._rank, "zscore": self._zscore, "demean": self._demean, "where": self._where,
             "log": lambda x: np.log(np.where(x > 0, x, np.nan)), "abs": np.abs, "sign": np.sign}
 
@@ -280,6 +311,23 @@ class Formulas:
             except TypeError as problem:
                 raise FormulaError(f"{node.func.id}: {problem}") from None
         raise FormulaError(f"cannot use {ast.unparse(node)!r} in a formula")
+
+    def _ends(self, period: str) -> np.ndarray:
+        """Whether each session is the last one of its week or month."""
+        if self.days is None:
+            raise FormulaError(f"nothing here goes by the {period}: the days are not known")
+        own = self.days.to_period({"week": "W", "month": "M"}[period])
+        return np.asarray(own[1:] != own[:-1])
+
+    def _month(self, x):
+        before = delay(_valuewhen(self._ends("month")[:, None], x), 1)
+        return _wide(x) / before - 1
+
+    def _weekly_rsi(self, x, n):
+        ends, x = self._ends("week"), _wide(x)
+        out = np.full(x.shape, np.nan)
+        out[ends] = _rsi(np.ascontiguousarray(x[ends]), n)
+        return _valuewhen(ends[:, None], out)
 
     # Across the list
     def _rank(self, x): return _kernels()["rank"](np.ascontiguousarray(np.broadcast_to(_wide(x), self.inside.shape)), self.inside)

@@ -9,7 +9,7 @@ other docs only for the area you touch.
 - **Pipeline (Python 3.12, `uv`)**: the package `verdict/`, one folder per domain, one command `uv run va`. It collects reports,
   transcribes, scores, runs the strategies and writes files. There is no database server.
 - **Strategies (`strategies/*.toml`)**: a file is a strategy. `[show]` puts it on the board, on a page of its own, in `/api/strategies` and in
-  the bot; `[follow]` makes it one of those the evening message tells; `[trade]` buys and sells one or two ETFs in place of ranking shares. No code may name a strategy that is only shown.
+  the bot; `[follow]` makes it one of those the evening message tells; `[trade]` buys and sells a few ETFs in place of ranking shares. No code may name a strategy that is only shown.
 - **Data lake (`data/`)**: `bronze/` raw and append-only, `silver/` validated, `gold/` aggregates. Every path comes from
   `verdict/lake.py`; never spell `data/...` literals in code.
 - **Serving**: `verdict/site/` is the only writer of `apps/web/data/*.json`, one page-shaped model per file, built from gold.

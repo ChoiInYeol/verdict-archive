@@ -11,7 +11,7 @@ Telegram으로 운영 알림을 보낸다. "조용한 데이터 부패" 방지�
   * 파싱 이슈 급증 (경고, 비차단) — data/silver/reports/parse_issues.csv +15행 이상이면 소스 포맷 변경 의심.
   * 전략 신선도 — 보유 종목과 일별 평가액이 완료 거래일 기준으로 2세션 넘게 밀리면 갱신 실패.
   * 전략별 리밸런싱 (경고, 비차단) — 리밸런싱일의 종가가 나왔는데 판단하지 못했거나, 보유 종목의 시세가 없거나 늦음.
-  * 시장 자료 (경고, 비차단) — RS와 업종 자료, 전략 순위가 2세션 이상 밀리면 토큰 만료나 적재 실패, 업종 ETF 순위가 밀리면 Yahoo 시세 실패.
+  * 시장 자료 (경고, 비차단) — RS와 업종 자료, 전략 순위가 2세션 이상 밀리면 토큰 만료나 적재 실패, 업종 ETF 순위나 ETF를 사고파는 전략 하나가 밀리면 Yahoo 시세 실패.
   * 수집기 실패 (경고, 비차단) — 워크플로가 FAILED_COLLECTORS 로 넘긴 학회 이름.
 
 Behavior contract: quality failures return nonzero and block publication; Telegram notification is best-effort and independent. Dry-run is strictly read-only.
@@ -188,9 +188,14 @@ def undecided(ideas: dict, now: dt.datetime) -> list[str]:
     return [f"{STRATEGIES[one.key]} {day}" for one in FOLLOWED if dt.date.fromisoformat(day := ideas["strategies"][one.key]["next"]) <= closed_bar_end(one.markets[0], now=now)]
 
 
+def _country(key: str) -> str:
+    """Of a strategy of the board: value-kr is one of Korea."""
+    return key.rpartition("-")[2].upper()
+
+
 def undecided_on_board(board: dict) -> list[str]:
     """Those of the board that had the prices of their deciding close and did not decide. They get them hours after the evening's run."""
-    late = [key for key, own in board["strategies"].items() if own["next"] <= board["as_of"][key.rpartition("-")[2].upper()]]
+    late = [key for key, own in board["strategies"].items() if own["next"] <= board["as_of"][_country(key)]]
     return [f"전략 순위의 {len(late)}개({late[0]} 등)"] if late else []
 
 
@@ -263,6 +268,7 @@ def collect_metrics() -> dict:
     try:
         board = json.loads(lake.GOLD_BOARD.read_text(encoding="utf-8"))
         metrics["board_as_of"], waiting = board["as_of"], undecided_on_board(board)
+        metrics["stopped"] = {key: own["as_of"] for key, own in board["trades"].items() if own["as_of"] < board["as_of"][_country(key)]}
         metrics["undecided"] = None if metrics["undecided"] is None else metrics["undecided"] + waiting
         metrics["not_on_board"] = [s.key for s in spec.shown() if "follow" not in s.doc and not any(s.key in board[held] for held in ("strategies", "trades", "mixes"))]
     except Exception:
@@ -362,6 +368,8 @@ def warnings_for(metrics: dict, prev: dict | None, *, now: dt.datetime | None = 
         for market, last in (metrics.get(key) or {}).items():
             if (behind := missed_sessions(last, (market,), instant)) >= MARKET_LATE:
                 notes.append(f"{'한국' if market == 'KR' else '미국'} {name} {behind}거래일 지연 (마지막 {last}), {look}")
+    if late := [f"{key}({last}까지)" for key, last in (metrics.get("stopped") or {}).items() if missed_sessions(last, (_country(key),), instant) >= MARKET_LATE]:
+        notes.append(f"ETF 시세가 없어 멈춘 전략: {', '.join(late)}, refresh-market 로그의 'stays as it was' 확인")
     if (filed := metrics.get("accounts_filed")) and (instant.date() - dt.date.fromisoformat(filed)).days > ACCOUNTS_LATE:
         notes.append(f"미국 재무 자료가 {filed} 제출분까지만 있음, refresh-market 로그의 'accounts' 확인")
     if metrics.get("not_on_board"):

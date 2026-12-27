@@ -6,23 +6,23 @@ import { Section } from "@/components/section"
 import { Signed } from "@/components/signed"
 import { boardPath } from "@/lib/board"
 import { date, pct } from "@/lib/format"
-import type { Board, BoardStrategy, FundTrading } from "@/lib/schemas"
+import { monthDay } from "@/lib/moments"
+import type { BoardStrategy, FundTrading } from "@/lib/schemas"
 
 import { Orders } from "./orders"
 
 const HEADS = "hover:bg-transparent [&>th]:text-xs [&>th]:font-normal [&>th]:text-muted-foreground"
 
 /** What to do next: of a strategy that trades funds, or of each of those that a strategy of strategies holds. */
-export function NextOrders({ board, of }: { board: Board; of: BoardStrategy[] }) {
-  const asOf = (s: BoardStrategy) => board.markets.find((m) => m.key === s.beside)!.as_of
+export function NextOrders({ of }: { of: BoardStrategy[] }) {
   return (
     <Section id="orders" title="다음 주문">
-      {of.length === 1 ? <Orders trade={of[0]!.trade!} market={of[0]!.beside} asOf={asOf(of[0]!)} /> : (
+      {of.length === 1 ? <Orders trade={of[0]!.trade!} market={of[0]!.beside} /> : (
         <div className="grid gap-x-12 gap-y-10 lg:grid-cols-3 [&>*]:min-w-0">
           {of.map((s) => (
             <div key={s.key} className="flex flex-col gap-4">
               <h3 className="text-sm font-semibold"><Link href={boardPath(s.key)} className="tap-area underline-offset-4 hover:underline">{s.title}</Link></h3>
-              <Orders trade={s.trade!} market={s.beside} asOf={asOf(s)} narrow />
+              <Orders trade={s.trade!} market={s.beside} narrow />
             </div>
           ))}
         </div>
@@ -31,9 +31,30 @@ export function NextOrders({ board, of }: { board: Board; of: BoardStrategy[] })
   )
 }
 
-/** What it bought and sold last, the latest first: down one table and then the other where there is room for two. */
+/** Which fund is held when, for one that reads its conditions from the top, and which of them the last close met. */
+export function Lines({ trade: { lines, funds, as_of } }: { trade: FundTrading }) {
+  const names = new Map(funds.map((f) => [f.ticker, f.name]))
+  return (
+    <Section id="conditions" title="조건별 보유 ETF" description="위에서부터 확인해 처음 맞는 조건의 ETF를 보유합니다.">
+      <Table className="max-w-3xl text-sm">
+        <TableCaption className="sr-only">조건과 그때 보유하는 ETF, {monthDay(as_of)} 종가에 맞는 조건</TableCaption>
+        <TableHeader><TableRow className={HEADS}><TableHead scope="col" className="ps-0">종가 조건</TableHead><TableHead scope="col" className="pe-0">보유 ETF</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {lines?.map(({ say, fund, now }) => (
+            <TableRow key={say} aria-current={now || undefined} className={cn(now && "font-semibold")}>
+              <th scope="row" className={cn("py-2.5 ps-0 pe-4 text-left whitespace-normal", !now && "font-normal")}>{say}{now && <span className="ms-2 inline-block text-xs text-primary">{monthDay(as_of)} 종가</span>}</th>
+              <TableCell className="pe-0">{fund ? names.get(fund) : "현금"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Section>
+  )
+}
+
+/** What it bought and sold last, the latest first: down one table and then the other where there is room for two. What is sold on the day it was bought has one day. */
 export function Ledger({ trade: { funds, trades } }: { trade: FundTrading }) {
-  const names = new Map(funds.map((f) => [f.ticker, f.name])), several = funds.length > 1, half = Math.ceil(trades.length / 2)
+  const names = new Map(funds.map((f) => [f.ticker, f.name])), several = funds.length > 1, half = Math.ceil(trades.length / 2), daily = trades.every((t) => t.bought === t.sold)
   return (
     <Section id="ledger" title="최근 매매" description={`최근 ${trades.length}번의 매매이고, 수익률은 수수료를 뺀 값입니다.`}>
       <div className="grid gap-x-16 lg:grid-cols-2 [&>*]:min-w-0">
@@ -42,13 +63,13 @@ export function Ledger({ trade: { funds, trades } }: { trade: FundTrading }) {
             <TableCaption className="sr-only">최근 매매{i > 0 && ", 이어서"}</TableCaption>
             <TableHeader className={cn(i > 0 && "max-lg:sr-only")}>
               <TableRow className={HEADS}>
-                <TableHead scope="col" className="ps-0">매수일</TableHead><TableHead scope="col">매도일</TableHead>{several && <TableHead scope="col">ETF</TableHead>}<TableHead scope="col" className="pe-0 text-right">수익률</TableHead>
+                <TableHead scope="col" className="ps-0">{daily ? "매매일" : "매수일"}</TableHead>{!daily && <TableHead scope="col">매도일</TableHead>}{several && <TableHead scope="col">ETF</TableHead>}<TableHead scope="col" className="pe-0 text-right">수익률</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((t) => (
                 <TableRow key={t.bought}>
-                  <th scope="row" className="py-2 pe-2 text-left font-normal">{date(t.bought)}</th><TableCell>{date(t.sold)}</TableCell>
+                  <th scope="row" className="py-2 pe-2 text-left font-normal">{date(t.bought)}</th>{!daily && <TableCell>{date(t.sold)}</TableCell>}
                   {several && <TableCell className="whitespace-normal">{names.get(t.fund)}</TableCell>}<TableCell className="pe-0 text-right font-semibold"><Signed value={t.made} /></TableCell>
                 </TableRow>
               ))}

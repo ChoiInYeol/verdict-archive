@@ -54,6 +54,14 @@ export function sessionAfter(market: Market, day: string): string {
   return next
 }
 
+/** The last day before `day` on which it traded. */
+export function sessionBefore(market: Market, day: string): string {
+  let before = day
+  do before = new Date(Date.parse(before) - DAY).toISOString().slice(0, 10)
+  while (!hoursOf(market, before))
+  return before
+}
+
 /**
  * The close before the session a quote is from: ours when that session follows it, for the one Yahoo states can be of an
  * older day (the KOSDAQ's on 2026-12-24 was two sessions late).

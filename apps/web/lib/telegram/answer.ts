@@ -18,7 +18,7 @@ import type { RangeKey } from "../ranges.ts"
 import { findShares, indexOf, type Index } from "../search.ts"
 import { amountText, DEFAULT_CAPITAL } from "../sizing.ts"
 import { KEYS, strategyPath, type StrategyKey } from "../strategies.ts"
-import { pastOf, type Pasts } from "../trade.ts"
+import { pastOf, pricedBy, type Pasts } from "../trade.ts"
 import { leadersOf, leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "./board.ts"
 import { bookCard, bookPages } from "./book.ts"
 import type { Card } from "./card.ts"
@@ -54,7 +54,7 @@ function choices(names: { name: string; ask: string }[], command = "/stock"): Bu
   return rows
 }
 const picks = (shares: { market: Market; ticker: string; name: string }[]) => choices([...new Map(shares.map((s) => [s.ticker, { name: nameOf(s), ask: s.ticker }])).values()].slice(0, OFFERED))
-const opened = (list: BoardStrategy[], among = true) => choices(list.slice(0, OFFERED).map((s) => ({ name: tagOf(s, among), ask: s.key })), "/strategy")
+const opened = (list: BoardStrategy[], among = true, most = OFFERED) => choices(list.slice(0, most).map((s) => ({ name: tagOf(s, among), ask: s.key })), "/strategy")
 /** The main functions, for whoever does not know a command. */
 export const MENU: Button[][] = [
   [go("TODAY", "/today"), go("PORTFOLIO", "/portfolio"), go("TRADES", "/trades")], [go("ASSET", "/asset"), go("RETURN", "/return"), go("ODDS", "/odds")],
@@ -83,7 +83,7 @@ async function pricesOf(ticker: string, symbol: string, since: Date): Promise<Hi
 /** The sessions of the funds that strategies trade, since what is held now was bought. */
 async function pastsOf(trading: BoardStrategy[]): Promise<Pasts> {
   const since = new Map<string, number>()
-  for (const { trade, beside } of trading) for (const { ticker } of trade!.funds) since.set(ticker, Math.min(since.get(ticker) ?? Infinity, Date.parse(trade!.held?.since ?? boardData.markets.find((m) => m.key === beside)!.as_of)))
+  for (const { trade } of trading) for (const key of pricedBy(trade!)) since.set(key, Math.min(since.get(key) ?? Infinity, Date.parse(trade!.held[0]?.since ?? trade!.as_of)))
   const found = await Promise.all([...since].map(async ([ticker, day]) => [ticker, await pricesOf(ticker, knownOf([ticker])[0]!.symbol, new Date(day - 10 * 86_400_000))] as const))
   return Object.fromEntries(found.flatMap(([ticker, own]) => (own && own !== "unknown" ? [[ticker, pastOf(own)]] : [])))
 }
@@ -120,12 +120,12 @@ async function strategy(found: BoardStrategy[], words: string, { page = 1, capit
   if (!s) return { text: `? ${words}\n/strategy ${boardData.strategies.find((own) => own.kind === "factor")!.title}`, press: [[go("RANK", "/rank"), go("REGIME", "/regime")]] }
   if (each.length > 1) return { text: `${words}?${each.length > OFFERED ? ` +${each.length - OFFERED}` : ""}`, press: opened(each, false) }
   if (followed) return book([followed], capital, page, now)
-  const twin = twinOf(boardData, s), pages = strategyPages(s), where = s.beside.toLowerCase(), pasts = await pastsOf(tradingOf(boardData, s))
+  const twin = twinOf(boardData, s), pages = strategyPages(boardData, s), where = s.beside.toLowerCase(), pasts = await pastsOf(tradingOf(boardData, s))
   return {
     card: strategyCard(boardData, s, now, page, pasts),
     press: [
       ...paged(`/strategy ${s.key}`, Math.min(page, pages), pages), ...(twin ? [byCountry((country) => `/strategy ${(country === where ? s : twin).key}`, s.beside)] : []),
-      ...(s.mix ? opened(held(boardData, s.mix)[0]?.strategies ?? [], s.market !== "ALL") : picks([...(s.trade?.funds ?? []), ...(s.holding?.held ?? []), ...(s.holding?.waiting ?? [])])), ...(s.fund && !s.trade ? [[go(s.fund.name, `/stock ${s.fund.code}`)]] : []),
+      ...(s.mix ? opened(held(boardData, s.mix)[0]?.strategies ?? [], s.market !== "ALL", s.mix.of.length) : picks([...(s.trade?.funds ?? []), ...(s.holding?.held ?? []), ...(s.holding?.waiting ?? [])])), ...(s.fund && !s.trade ? [[go(s.fund.name, `/stock ${s.fund.code}`)]] : []),
       [go("RANK", `/rank ${where}`), go("REGIME", `/regime ${where}`), onSite(boardPath(s.key))],
     ],
   }

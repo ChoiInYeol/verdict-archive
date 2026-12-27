@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -58,6 +59,17 @@ def publish_new(path: Path, data: bytes) -> None:
         os.unlink(tmp)
 
 
+def _put(tmp: str, path: Path) -> None:
+    """os.replace. Windows refuses it while somebody has the old file open, as the local web server does for a moment after each change."""
+    for left in reversed(range(20 if os.name == "nt" else 1)):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.1)
+
+
 def replace_atomic(path: Path, write) -> None:
     """Write via `write(fileobj)` to a unique temp file in the same directory, then os.replace."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -65,7 +77,7 @@ def replace_atomic(path: Path, write) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
             write(fh)
-        os.replace(tmp, path)
+        _put(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise

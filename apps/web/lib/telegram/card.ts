@@ -96,4 +96,5 @@ function linesOf(block: Block): string[] {
 export const wordsOf = ({ title, sub, stamp, blocks }: Card) =>
   [joined([title, stamp], ", "), ...(sub ? [sub] : []), "", ...blocks.flatMap(linesOf)].filter((line, i, all) => line || all[i - 1]).join("\n").trim()
 const MOST = 1000 // letters: Telegram takes 1,024 under a picture
-export const captionOf = ({ caption }: Pick<Card, "caption">) => caption.join("\n").slice(0, MOST)
+/** What is over that goes line by line, from the end. */
+export const captionOf = ({ caption }: Pick<Card, "caption">) => caption.filter((_, i) => caption.slice(0, i + 1).join("\n").length <= MOST).join("\n")

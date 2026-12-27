@@ -11,7 +11,7 @@ import pytest
 
 from verdict import lake
 from verdict.backtest import costs
-from verdict.factory import board, live, mix, past, spec, tonight, track, windows
+from verdict.factory import board, live, mix, past, spec, tonight, track, trade, windows
 from verdict.factory.expr import Formulas
 from verdict.market import accounts, members, naver
 from verdict.portfolio import universe
@@ -35,6 +35,18 @@ score = "change(close, 21)"
 [portfolio]
 hold = 5
 keep = 2.0
+'''
+MIXED = '''
+name = "섞은 전략"
+source = "test"
+idea = "test"
+universe = ["KR"]
+[show]
+family = "mix"
+by = "test"
+[mix]
+of = ["newone"]
+by = "all"
 '''
 
 
@@ -73,7 +85,7 @@ def test_every_strategy_on_the_board_has_a_family_and_the_past_of_its_present_ru
             found = past.kept(s)
             assert found, f"uv run va factory past {s.key}"
             assert found["dates"][0] == f"{board.BEGIN:%Y-%m-%d}" and found["values"][0] == 100 and len(found["dates"]) == len(found["values"])
-            assert found["also"] and found["costs"] if s.trade else set(found["since"]) == set(found["decisions"][-1]["shares"])
+            assert found["costs"] and (found["also"] or s.trade.hold) if s.trade else set(found["since"]) == set(found["decisions"][-1]["shares"])  # a table of conditions names its funds itself
 
 
 def test_what_cannot_be_followed_every_night_is_refused(files):
@@ -185,10 +197,41 @@ def test_one_without_a_past_or_a_fund_without_quotes_holds_up_no_other(one, file
     monkeypatch.setattr(tonight, "quotes", lambda market: evening().until(dt.date(2026, 12, 24)))
     monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: close})
     monkeypatch.setattr(board, "fetch_yahoo_index", lambda ticker, name: (_ for _ in ()).throw(RuntimeError(f"benchmark {name} is stale")))
-    table, held, trades, mixes, states = board.evening("KR", NIGHT, pd.DataFrame())
+    table, held, trades, mixes, states = board.evening("KR", NIGHT, pd.DataFrame(), {})
     assert list(table) == ["KOSPI", "newone-kr"] and list(held) == ["newone-kr"] and trades == mixes == {} and states["now"] in windows.STATES
     said = capsys.readouterr().out
     assert "va factory past high-52w-kr" in said and "benchmark 111111 is stale" in said
+
+
+def test_one_that_trades_funds_without_a_price_stays_as_it_was_and_holds_up_no_other(one, files, monkeypatch, capsys):
+    for path in files.glob("*.toml"):
+        if path.stem not in ("newone", "us-top3", "dual-momentum", "overnight"):
+            path.unlink()
+    (files / "mixed.toml").write_text(MIXED.replace('["newone"]', '["newone", "overnight"]'), encoding="utf-8")
+    days = pd.bdate_range("2019-06-03", "2026-12-24")
+    level = pd.Series(2500 * np.exp(np.random.default_rng(1).normal(0, 0.01, len(days)).cumsum()), days)
+    own = pd.DataFrame({name: level for name in ("open", "high", "low", "close")})
+    monkeypatch.setattr(trade, "fund_bars", lambda ticker, name: own)
+    monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: level})
+    monkeypatch.setattr(board, "fetch_yahoo_index", lambda ticker, name: level)
+    past.keep(spec.load("overnight-kr"))
+
+    def on(day: str, shown=pd.DataFrame(), told={}):  # noqa: B006
+        monkeypatch.setattr(tonight, "quotes", lambda market: evening().until(dt.date.fromisoformat(day)))
+        table, _, trades, *_ = board.evening("KR", NIGHT, shown, told)
+        return table, trades
+    before, told = on("2026-12-21")
+    assert told["overnight-kr"]["as_of"] == "2026-12-21"
+    whole, own, table, trades = own, own[:"2026-12-21"], before, told
+    for day in ("2026-12-22", "2026-12-23"):  # no prices of these two
+        table, trades = on(day, table, trades)
+        assert trades == told and table["overnight-kr"].iloc[-1] == before["overnight-kr"].iloc[-1] and table["newone-kr"].index[-1] == pd.Timestamp(day)
+        assert f"overnight-kr stays as it was on 2026-12-21: no prices of 122630 on {day}" in capsys.readouterr().out
+    with pytest.raises(RuntimeError, match="no prices of 122630"):
+        on("2026-12-23")  # nothing that could be shown in its place
+    own = whole  # everything is there again, and the days it missed count, also in what holds it
+    (late, trades), (there, _) = on("2026-12-24", table, trades), on("2026-12-24", before, told)
+    assert trades["overnight-kr"]["as_of"] == "2026-12-24" and late.iloc[-5:].to_numpy() == pytest.approx(there.iloc[-5:].to_numpy(), abs=0.02)
 
 
 def test_whether_the_leaders_of_a_market_stay_in_front_is_told_beside_chance():
@@ -204,12 +247,12 @@ def test_a_mix_tells_on_the_last_evening_of_a_month_what_it_holds_in_the_next(on
     for path in files.glob("*.toml"):
         if path.stem not in ("newone", "us-top3", "dual-momentum"):
             path.unlink()
-    (files / "mixed.toml").write_text('name = "섞은 전략"\nsource = "test"\nidea = "test"\nuniverse = ["KR"]\n[show]\nfamily = "mix"\nby = "test"\n[mix]\nof = ["newone"]\nby = "all"\npick = 1\n', encoding="utf-8")
+    (files / "mixed.toml").write_text(MIXED, encoding="utf-8")
     close = pd.Series(2500 * np.exp(np.random.default_rng(1).normal(0, 0.01, 2200).cumsum()), pd.bdate_range(end="2026-12-30", periods=2200))
     monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: close})
     for day, last in (("2026-12-29", "2026-12"), ("2026-12-30", "2027-01")):
         monkeypatch.setattr(tonight, "quotes", lambda market, day=day: evening().until(dt.date.fromisoformat(day)))
-        table, _, _, mixes, states = board.evening("KR", NIGHT, pd.DataFrame())
+        table, _, _, mixes, states = board.evening("KR", NIGHT, pd.DataFrame(), {})
         assert mixes["mixed-kr"]["months"][-1]["month"] == last and pd.Period(states["months"]["from"]) + len(states["months"]["keys"]) - 1 == pd.Period(last)
         assert table["mixed-kr"].index[-1] == pd.Timestamp(day)
 
@@ -317,6 +360,12 @@ def test_a_company_that_does_not_answer_stops_no_other(capsys):
     asked.clear()
     accounts._filed({f"US_{n}": [4] for n in range(50)}, ask)
     assert len(asked) <= 3  # once it says no, it is left alone
+    asked.clear()
+    accounts._filed({f"US_{n}": [2] for n in range(50)}, ask)
+    assert len(asked) <= accounts.QUIET + 1  # and nobody waits for one that is not there
+    asked.clear()
+    accounts._filed({f"US_{n}": [n % 2 + 1] for n in range(50)}, ask)
+    assert len(asked) == 50  # but one here and there stops nothing
 
 
 def test_what_is_filed_on_a_day_is_known_from_the_next_one():

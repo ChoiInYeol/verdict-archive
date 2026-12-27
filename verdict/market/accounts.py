@@ -69,6 +69,7 @@ SINCE = pd.Timestamp("2015-06-30")
 WAIT = 105  # days after a quarter's end the next one ends and may be told
 FEW = 2e6  # no company of the indexes has fewer shares
 MEETING = ("14A", "14C")  # invitations to the yearly meeting repeat a figure two months later, under a tag of their own
+QUIET = 5  # companies in a row without an answer: then the SEC is not there, and the evening does not wait for the other five hundred
 THEN = 60  # days after the first filing that told of a period in which another one, or a correction of it, is of the same time
 
 
@@ -90,7 +91,7 @@ def refresh(shares: Iterable[str], today: pd.Timestamp) -> pd.DataFrame:
     last = table.groupby("share")["end"].max()
     due = [share for share in sorted(shares) if share in numbers and (share not in last.index or last[share] + pd.Timedelta(days=WAIT) < today)]
     fresh = _filed({share: numbers[share] for share in due}, _ask)
-    new = pd.concat([table, fresh]).drop_duplicates(["share", "end"], keep="first").sort_values(["share", "end"], ignore_index=True)  # a figure once known stays
+    new = (pd.concat([table, fresh]) if len(fresh) else table).drop_duplicates(["share", "end"], keep="first").sort_values(["share", "end"], ignore_index=True)  # a figure once known stays
     if len(new) > len(table):
         _keep(new, lake.SILVER_US_ACCOUNTS)
     print(f"accounts: {len(due)} American companies asked, {len(new) - len(table)} new quarters")
@@ -107,7 +108,7 @@ def _ask(cik: int) -> bytes | None:
     for again in range(3):
         time.sleep(0.35 * (1 + 10 * again))
         try:
-            with urllib.request.urlopen(urllib.request.Request(FACTS.format(cik), headers={"User-Agent": AGENT, "Accept-Encoding": "gzip"}), timeout=60) as answer:
+            with urllib.request.urlopen(urllib.request.Request(FACTS.format(cik), headers={"User-Agent": AGENT, "Accept-Encoding": "gzip"}), timeout=20) as answer:
                 return gzip.decompress(answer.read())
         except urllib.error.HTTPError as refused:
             if refused.code == 404:
@@ -121,17 +122,20 @@ def _ask(cik: int) -> bytes | None:
 
 
 def _filed(wanted: dict[str, list[int]], ask) -> pd.DataFrame:
-    """The quarters of these companies. What was known of one that does not answer stands; once the SEC says no, no other is asked for."""
-    silent: dict[str, OSError] = {}
+    """The quarters of these companies. What was known of one that does not answer stands; once the SEC says no, or nothing at all, no other is
+    asked for."""
+    silent, quiet = {}, 0
 
     def one(share: str) -> pd.DataFrame:
-        if any(getattr(why, "code", None) in (401, 403, 429) for why in list(silent.values())):
+        nonlocal quiet
+        if quiet >= QUIET or any(getattr(why, "code", None) in (401, 403, 429) for why in list(silent.values())):
             return pd.DataFrame(columns=COLUMNS)
         try:
             bodies = [body for cik in wanted[share] if (body := ask(cik)) is not None]
         except OSError as why:
-            silent[share] = why
+            silent[share], quiet = why, quiet + 1
             return pd.DataFrame(columns=COLUMNS)
+        quiet = 0
         return quarters([json.loads(body).get("facts", {}) for body in bodies]).assign(share=share) if bodies else pd.DataFrame(columns=COLUMNS)
     with ThreadPoolExecutor(2) as pool:
         found = [table for table in pool.map(one, wanted) if len(table)]

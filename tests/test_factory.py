@@ -21,7 +21,7 @@ RNG = np.random.default_rng(3)
 def formulas():
     close = 100 * np.exp(RNG.normal(0, 0.02, (300, 6)).cumsum(axis=0))
     fields = {"close": close, "high": close * 1.01, "low": close * 0.99, "index": close.mean(axis=1, keepdims=True)}
-    return expr.Formulas(fields, np.ones(close.shape, bool))
+    return expr.Formulas(fields, np.ones(close.shape, bool), days=pd.bdate_range("2024-01-02", periods=302).delete(73))  # a Friday is a holiday, and the last day is still to come
 
 
 def test_windows_match_pandas_and_wait_for_enough_days(formulas):
@@ -30,19 +30,35 @@ def test_windows_match_pandas_and_wait_for_enough_days(formulas):
                          ("min(close, 20)", close.rolling(20).min()), ("change(close, 20)", close / close.shift(20) - 1),
                          ("corr(close, high, 20)", close.rolling(20).corr(close * 1.01))):
         np.testing.assert_allclose(formulas(text), wanted.to_numpy(), rtol=1e-6, atol=1e-6, err_msg=text)
+    np.testing.assert_array_equal(formulas("valuewhen(close > mean(close, 20), high)"), (close * 1.01).where(close > close.rolling(20).mean()).ffill())
     ranks = formulas("rank(close)")
     assert ranks.min() == 0 and ranks.max() == 1
 
 
+def test_a_week_counts_from_its_last_session_on_and_a_month_from_the_one_before(formulas):
+    days, close = formulas.days, pd.DataFrame(formulas.fields["close"], formulas.days[:-1])
+    months, weeks = days[:-1].strftime("%Y-%m"), days[:-1].strftime("%G-%V")
+    before = close.groupby(months).last().shift()
+    np.testing.assert_allclose(formulas("month(close)"), close / before.loc[months].to_numpy() - 1)
+    turn = close.groupby(weeks).last().diff()
+    up, down = (side.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean() for side in (turn.clip(lower=0), -turn.clip(upper=0)))
+    ends = weeks != days[1:].strftime("%G-%V")
+    assert ends[days.get_loc("2024-04-11")] and days[ends.argmax()] == pd.Timestamp("2024-01-05")  # a Thursday before the holiday
+    np.testing.assert_allclose(formulas("weekly_rsi(close, 14)"), (100 - 100 / (1 + up / down)).loc[weeks].set_axis(days[:-1])[ends].reindex(days[:-1]).ffill(), rtol=1e-6)
+    with pytest.raises(expr.FormulaError, match="the days are not known"):
+        expr.Formulas(formulas.fields, formulas.inside)("month(close)")
+
+
 @pytest.mark.parametrize("text", ["rank(change(close, 20))", "rsi(14)", "atr(20) / close", "macd(12, 26, 9)", "zscore(mean(close, 10)) - ema(close, 5)",
-                                  "where(close > mean(close, 50), 1, 0) + index / delay(index, 5)"])
+                                  "where(close > mean(close, 50), 1, 0) + index / delay(index, 5)", "beyond(close, index, 30)", "valuewhen(close > mean(close, 5), index)",
+                                  "month(close) - month(index)", "weekly_rsi(index, 5) + rsi(index, 10)"])
 def test_no_formula_changes_when_later_days_do(formulas, text):
     before = formulas(text)[:200]
     later = {k: np.concatenate([v[:200], v[200:] * 3]) for k, v in formulas.fields.items()}
-    np.testing.assert_array_equal(before, expr.Formulas(later, formulas.inside)(text)[:200])
+    np.testing.assert_array_equal(before, expr.Formulas(later, formulas.inside, days=formulas.days)(text)[:200])
 
 
-@pytest.mark.parametrize("text", ["delay(close, -1)", "delay(close, 0)", "mean(close, 2.5)", "close[1]", "__import__('os')", "close.sum()", "nothing + 1", "close > 'a'", "mean(close, 5) &"])
+@pytest.mark.parametrize("text", ["delay(close, -1)", "delay(close, 0)", "mean(close, 2.5)", "close[1]", "__import__('os')", "close.sum()", "nothing + 1", "close > 'a'", "mean(close, 5) &", "valuewhen(close, high)"])
 def test_what_is_not_a_formula_is_refused(formulas, text):
     with pytest.raises(expr.FormulaError):
         formulas(text)

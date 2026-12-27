@@ -1,0 +1,56 @@
+name = "TQQQ 스위칭"
+source = "TQQQ For The Long Term. 레딧에서 나와 자동 매매 서비스 Composer에 공개된 규칙"
+idea = "S&P 500이 200일선 위에 있으면 TQQQ를, 너무 빨리 올랐으면 변동성 ETF인 UVXY를 보유합니다. 200일선 아래에서는 인버스인 SQQQ나 미국 국채인 TLT로 옮기고, 급락한 뒤에는 TECL이나 UPRO로 반등을 노립니다."
+note = "원문은 종가에 갈아탄다. 다음 날 시가로 미루면 2020년부터의 연평균 수익률이 224%에서 118%로, 규칙이 공개된 2023년 1월부터는 60%에서 49%로 낮아진다. 공개된 뒤로는 TQQQ를 그대로 보유한 56%보다 적다. 상장 전의 3배 ETF를 지수로 만들고 변동성 ETF를 빼면 2000~2012년은 연 48%, MDD -71%였다"
+made = "2026-12-28"
+tried = 850
+universe = ["US"]
+
+[show]
+family = "trade"
+buy = "종가로 조건을 위에서부터 확인해, 처음 맞는 조건의 ETF를 다음 거래일 시가에 매수"
+sell = "맞는 조건이 바뀌면 그 시가에 팔고 갈아탐"
+fund = { US = "TQQQ" }
+
+[trade]
+at = "open"
+
+[[trade.hold]]
+when = "SPY < mean(SPY, 200) and rsi(TQQQ, 10) < 31"
+own = "TECL"
+say = "S&P 500이 200일선 아래이고 TQQQ의 RSI가 31 미만"
+
+[[trade.hold]]
+when = "SPY < mean(SPY, 200) and rsi(SPY, 10) < 30"
+own = "UPRO"
+say = "S&P 500이 200일선 아래이고 RSI가 30 미만"
+
+[[trade.hold]]
+when = "SPY < mean(SPY, 200) and TQQQ < mean(TQQQ, 20) and rsi(SQQQ, 10) > rsi(TLT, 10)"
+own = "SQQQ"
+say = "S&P 500이 200일선 아래, TQQQ가 20일선 아래이고 SQQQ의 RSI가 TLT보다 높음"
+
+[[trade.hold]]
+when = "SPY < mean(SPY, 200) and TQQQ < mean(TQQQ, 20)"
+own = "TLT"
+say = "S&P 500이 200일선 아래, TQQQ가 20일선 아래"
+
+[[trade.hold]]
+when = "SPY < mean(SPY, 200) and rsi(SQQQ, 10) < 31"
+own = "SQQQ"
+say = "S&P 500이 200일선 아래이고 SQQQ의 RSI가 31 미만"
+
+[[trade.hold]]
+when = "SPY < mean(SPY, 200)"
+own = "TQQQ"
+say = "S&P 500이 200일선 아래"
+
+[[trade.hold]]
+when = "SPY > mean(SPY, 200) and (rsi(TQQQ, 10) > 79 or rsi(UPRO, 10) > 80)"
+own = "UVXY"
+say = "TQQQ의 RSI가 79를 넘거나 UPRO의 RSI가 80을 넘음"
+
+[[trade.hold]]
+when = "SPY > mean(SPY, 200)"
+own = "TQQQ"
+say = "S&P 500이 200일선 위"

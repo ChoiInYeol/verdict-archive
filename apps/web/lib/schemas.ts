@@ -122,16 +122,21 @@ const figures = {
 }
 const ShareRef = z.object({ market, ticker: z.string(), name: z.string() })
 export type Figures = z.infer<z.ZodObject<typeof figures>>
-// One that goes in and out of funds with all of its money (verdict/factory/trade.py); a fund goes by its code. What its rule says of the next
-// orders before the price is known: null, or an empty list, where it says nothing of the kind.
+// One that goes in and out of funds (verdict/factory/trade.py), with all of its money unless it has `parts`; a fund goes by its code. What its
+// rule says of the next orders before the price is known: null, or an empty list, where it says nothing of the kind.
 const FundTrading = z.object({
+  as_of: day, // the close that all of this stands on
   funds: z.array(ShareRef).min(1),
-  sells: z.enum(["open", "close"]), late: z.boolean(), // `late`: both orders go to the open after the close that decided
+  sells: z.enum(["open", "close"]), late: z.enum(["open", "close"]).nullable(), // `late`: both orders go to the open, or to the close, after the close that decided
   weekdays: z.array(z.number().int().min(1).max(5)), // at whose close it buys whatever the prices are: 1 is Monday
   range: z.tuple([num, num]).nullable(), // the parts of a day's range under which a close is bought, and over which it is sold
   keep: maybe, // how many % an open has to be over the last close for the fund to be held on
   average: z.object({ name: z.string(), days: z.number().int(), gap: num }).nullable(), // the fund that has to be over its average, and how far it is
-  held: z.object({ fund: z.string(), since: day }).nullable(), orders: z.array(z.object({ side: z.enum(["buy", "sell"]), fund: z.string() })), // after the last close, and for the next open
+  opens: z.array(z.object({ fund: z.string(), usual: num, per: num, edge: num })).min(1).nullable(), // bought at an open and sold at that day's close: as a rule it opens `usual` % + `per` x what the S&P 500 has made since the last close, and more than `edge` over that it is bought
+  lines: z.array(z.object({ say: z.string(), fund: z.string().nullable(), now: z.boolean() })).min(1).nullable(), // which fund is held when, read from the top, and where the last close stands
+  parts: z.object({ of: z.number().int().min(2), limit: num, take: num, days: z.number().int() }).nullable(), // equal parts of the money: one is bought at a close up to `limit` % over the last, and sold on these terms
+  held: z.array(z.object({ fund: z.string(), since: day, take: maybe, until: day.nullable() })), // the first bought first; a part is sold at a close `take` % over its price, and at that of `until` whatever it is
+  orders: z.array(z.object({ side: z.enum(["buy", "sell"]), fund: z.string() })), // of a late one, for the next open or close
   trades: z.array(z.object({ fund: z.string(), bought: day, sold: day, made: num })), // the latest first, both orders paid
   also: z.array(z.object({ name: z.string(), cagr: num, mdd: num, held_cagr: num, held_mdd: num })), until: day, // the same rule on other funds since 2020, beside holding them
 })

@@ -2,10 +2,10 @@ import type { Board, BoardStrategy, Figures, Market } from "@/lib/schemas"
 
 import { fitting, held, isYearly, ranked, rowsOf, spanOf, SPANS, type Row } from "../board.ts"
 import { pct } from "../format.ts"
-import { dayText, hourText, lateAt, monthDay, PLACE } from "../moments.ts"
+import { dayText, eveningOf, hourText, lateAt, monthDay, PLACE } from "../moments.ts"
 import { closing, localTime, opening } from "../prices/session.ts"
 import { STRATEGIES, type StrategyKey } from "../strategies.ts"
-import { conditionOf, madeOf, ordersOf, standing, type Order, type Pasts } from "../trade.ts"
+import { conditionOf, madeOfAll, ordersOf, standing, usualText, type Order, type Pasts, type Standing } from "../trade.ts"
 import { pagesOf } from "./book.ts"
 import { change, type Block, type Card, type Cells, type Fact, type Pair, type Part } from "./card.ts"
 import { marketOf } from "./read.ts"
@@ -45,7 +45,6 @@ export function strategiesNamed(board: Board, words: string): { called: BoardStr
 export const oneEach = (found: BoardStrategy[]) => [...found].sort((a, b) => a.beside.localeCompare(b.beside)).filter((s, i, all) => all.findIndex((own) => stemOf(own) === stemOf(s)) === i)
 
 const marketIn = (board: Board, key: Market) => board.markets.find((m) => m.key === key)!
-const marketOn = (board: Board, market: Market) => ({ market, as_of: marketIn(board, market).as_of })
 /** Returns are in won, which has to be said where the shares are American. */
 const inWon = (market: Market, what: string) => (market === "US" ? `원화 ${what}` : what)
 const indexTag = (key: string) => INDEX[key as keyof typeof INDEX]
@@ -102,8 +101,8 @@ export function regimeCard(board: Board, market: Market, now: Date): Card {
 
 /** Its last trades, in the columns of a spreadsheet. */
 const soldSheet = ({ funds, trades }: NonNullable<BoardStrategy["trade"]>): Block => {
-  const names = new Map(funds.map((f) => [f.ticker, nameOf(f)])), several = funds.length > 1
-  return { kind: "sheet", heads: [several ? "최근 매매" : "최근 매매, 매수일", ...(several ? ["매수일"] : []), "매도일", "수익률"], rows: trades.slice(0, SOLD).map((t) => ({ cells: [...(several ? [{ text: names.get(t.fund)! }] : []), { text: shortDay(t.bought) }, { text: shortDay(t.sold) }, change(t.made)] })) }
+  const names = new Map(funds.map((f) => [f.ticker, nameOf(f)])), several = funds.length > 1, daily = trades.every((t) => t.bought === t.sold), first = daily ? "매매일" : "매수일" // what is sold on the day it was bought has one day
+  return { kind: "sheet", heads: [several ? "최근 매매" : `최근 매매, ${first}`, ...(several ? [first] : []), ...(daily ? [] : ["매도일"]), "수익률"], rows: trades.slice(0, SOLD).map((t) => ({ cells: [...(several ? [{ text: names.get(t.fund)! }] : []), { text: shortDay(t.bought) }, ...(daily ? [] : [{ text: shortDay(t.sold) }]), change(t.made)] })) }
 }
 
 const YEARS: [string, (own: Figures) => number | null][] = [["1년", (own) => own.returns.y1], ["2020~2023년 연평균", (own) => own.early], ["2024년부터 연평균", (own) => own.late], ["2020년부터 최대 낙폭", (own) => own.mdd]]
@@ -130,49 +129,85 @@ function stretchesOf(months: ReturnType<typeof held>): Pair[] {
 const NEVER = "2999-12-31"
 /** When it decides next: one made of others does so when they do, and one that trades funds goes by no such day. */
 const nextOf = (board: Board, s: BoardStrategy) => s.holding?.next ?? board.strategies.flatMap((own) => (s.mix?.of.includes(own.key) && own.holding ? [own.holding.next] : [])).sort()[0]
-/** How many pictures the shares of one take. */
-export const strategyPages = (s: BoardStrategy) => pagesOf(s.holding?.held.length ?? 0, HELD)
 
 /** Those whose next orders a strategy has: its own, or those of the strategies it is made of. */
 export const tradingOf = (board: Board, s: BoardStrategy) => (s.mix ? held(board, s.mix)[0]!.strategies : [s]).filter((own) => own.trade)
-const SOLD = 8 // of its last trades
-/** What those that trade funds hold and order next, the first order first: in a picture, and under it. */
-function tradingBlocks(board: Board, strategies: BoardStrategy[], pasts: Pasts, now: Date): { blocks: Block[]; caption: string[] } {
+const SOLD = 8, CROWDED = 4 // of its last trades; and of how many strategies the orders have room under what they hold
+/** How many pictures one takes: its shares may fill several, and the orders of many strategies have one of their own. */
+export const strategyPages = (board: Board, s: BoardStrategy) => Math.max(pagesOf(s.holding?.held.length ?? 0, HELD), tradingOf(board, s).length > CROWDED ? 2 : 1)
+
+type Told = { blocks: Block[]; caption: string[] }
+/** What those that trade funds hold, and what they order next, the first order first: in a picture, and under it. */
+function tradingBlocks(strategies: BoardStrategy[], pasts: Pasts, now: Date): { holds: Told; orders: Told } {
   const several = strategies.length > 1, each = strategies.map((s) => {
-    const { beside: market, trade } = s, own = trade!, state = standing(own, marketOn(board, market), pasts, now)
-    return { s, market, own, state, fundOf: (code: string) => nameOf(own.funds.find((f) => f.ticker === code)!), made: madeOf(own, state.held, pasts), orders: ordersOf(own, market, state, pasts, now) }
+    const { beside: market, trade } = s, own = trade!, state = standing(own, market, pasts, now), { held } = state
+    const fundOf = (code: string | null) => (code === null ? "매수한 ETF" : nameOf(own.funds.find((f) => f.ticker === code)!)), orders = ordersOf(own, market, state, pasts, now)
+    return { s, market, own, state, fundOf, orders, holds: held.length ? fundOf(held[0]!.fund) + (own.parts ? ` ${held.length}/${own.parts.of}` : "") : null, made: madeOfAll(own, held, pasts) }
   })
-  const all = each.flatMap(({ market, own, fundOf, orders }) => orders.map((o) => {
-    const time = (o.at === "open" ? opening : closing)(market, o.day), { day } = localTime("KR", new Date(time)), hour = hourText(time)
-    return { time, name: fundOf(o.fund), side: o.side, when: conditionOf(o, own, (value) => priceText(value, market), true), group: `${dayText(day)} ${hour} ${o.at === "open" ? "시가" : "종가"}`, told: `${o.side.toUpperCase()} ${fundOf(o.fund)} ${dayName(day)} ${hour} KST ${o.at.toUpperCase()}${ifText(o, own, market)}` }
-  })).sort((a, b) => a.time - b.time), either = each.some(({ own, orders }) => own.range && orders.length > 1)
-  const facts = each.flatMap(({ own: { average }, state, orders }): Fact[] => (average ? [{ label: `${average.name} ${average.days}일선 대비`, ...change(average.gap) }, ...(orders.length ? [] : [state.held ? { label: "매도 조건", text: `${average.days}일선 이탈` } : { label: "매수 조건", text: `${average.days}일선 상회` }])] : []))
-  const late = each.filter(({ state, orders }) => state.missing === "close" && !orders.length).map(({ s, state: { last } }) => `${several ? `${s.title}: ` : ""}${monthDay(last)} 종가까지 반영`), [one] = each
-  return {
+  const all = each.flatMap(({ market, own, fundOf, orders }) => (several ? summed(orders) : orders.map((order) => ({ order, count: 0 }))).map(({ order: o, count }) => {
+    const time = (o.at === "open" ? opening : closing)(market, o.day), { day } = localTime("KR", new Date(time)), hour = hourText(time), said = count ? `${count}건` : o.part ? `${monthDay(o.part)} 매수분` : ""
+    return {
+      time, name: `${fundOf(o.fund)}${said && ` ${said}`}`, side: o.side, group: `${dayText(day)} ${hour} ${o.at === "open" ? "시가" : "종가"}`, session: `${dayName(day)} ${hour} KST ${o.at.toUpperCase()}`,
+      when: o.only === "bought" ? null : count && o.only ? "각 매도가 이상일 때" : conditionOf(o, own, (value) => priceText(value, market), true),
+      told: `${o.side.toUpperCase()} ${o.fund === null ? "ETF" : fundOf(o.fund)}${count ? ` x${count}` : o.part ? ` (${monthDay(o.part)})` : ""}${count && o.only ? " IF CLOSE ≥ TARGET" : ifText(o, own, market)}`,
+    }
+  })).sort((a, b) => a.time - b.time), sessions = [...new Set(all.map((o) => o.group))].map((group) => all.filter((o) => o.group === group))
+  const either = each.flatMap(({ own, orders }) => (orders.length < 2 ? [] : own.range ? ["저가권 마감이 둘이면 더 낮게 마감한 쪽만 매수"] : own.opens ? ["시가가 둘 다 해당하면 더 크게 벗어난 쪽만 매수"] : []))
+  const facts = each.flatMap(({ own: { average }, state, orders }): Fact[] => (average ? [{ label: `${average.name} ${average.days}일선 대비`, ...change(average.gap) }, ...(orders.length ? [] : [state.held.length ? { label: "매도 조건", text: `${average.days}일선 이탈` } : { label: "매수 조건", text: `${average.days}일선 상회` }])] : []))
+  const idle = each.flatMap(({ s, market, own, state, orders }) => { const [said, told] = (!orders.length && laterText(own, market, state, now)) || []; return said && told ? [{ s, said, told }] : [] }), later = [...new Set(idle.map((o) => o.said))]
+  const [one] = each, line = several ? undefined : one!.own.lines?.find((own) => own.now)
+  const pairs: Pair[] = [...(line ? [{ label: `${monthDay(one!.own.as_of)} 종가 조건`, text: line.say }] : []), ...later.map((said) => (several ? { label: said, text: namesOf(idle.filter((o) => o.said === said).map((o) => o.s)) } : { label: "다음 주문", text: said }))]
+  const holds: Told = {
     blocks: [
-      !several && !one!.state.held ? { kind: "lead", text: "현금 100%", strong: true }
-        : { kind: "sheet", heads: [...(several ? ["전략"] : []), "보유", "매수일", "현재 수익률"], rows: each.map(({ s, state: { held }, fundOf, made }) => ({ cells: [...(several ? [{ text: s.title }] : []), { text: held ? fundOf(held.fund) : "현금" }, { text: held ? shortDay(held.since) : "" }, held ? change(made) : { text: "" }] })) },
-      ...(facts.length ? [{ kind: "facts" as const, facts }] : []),
-      ...(all.length ? [{ kind: "sheet" as const, heads: ["다음 주문", "", ""], rows: [...new Set(all.map((o) => o.group))].flatMap((group): Cells[] => [
-        { group }, ...all.filter((o) => o.group === group).map(({ name, when, side }) => ({ cells: [{ text: name }, { text: when ?? "" }, side === "buy" ? { text: "매수", way: "up" as const } : { text: "매도", way: "down" as const }] })),
-      ]) }] : []),
-      ...(either || late.length ? [{ kind: "text" as const, lines: [...(either ? ["저가권 마감이 둘이면 더 낮게 마감한 쪽만 매수"] : []), ...late] }] : []),
+      !several && !one!.holds ? { kind: "lead", text: "현금 100%", strong: true }
+        : { kind: "sheet", heads: [...(several ? ["전략"] : []), "보유", "매수일", one!.own.parts && !several ? "평균 수익률" : "현재 수익률"], rows: each.map(({ s, own, state: { held }, holds, made }) => ({ cells: [...(several ? [{ text: s.title.split(" (")[0]! }] : []), { text: holds ?? "현금" }, { text: !held.length || (own.parts && held.length > 1 && several) ? "" : held.length > 1 ? `${shortDay(held[0]!.since)}부터` : shortDay(held[0]!.since) }, holds ? change(made) : { text: "" }] })) },
     ],
-    caption: [...each.map(({ s, state: { held }, fundOf }) => `${several ? `${tagOf(s)}: ` : ""}HOLD ${held ? `${fundOf(held.fund)} SINCE ${monthDay(held.since)}` : "CASH"}`), ...all.map((o) => o.told), ...(either ? ["TWO LOW CLOSES: BUY THE LOWER ONE"] : [])],
+    caption: several ? ["HOLD", ...each.map(({ s, state: { held }, holds }) => `${tagOf(s)}: ${holds ? `${holds} (${monthDay(held[0]!.since)})` : "CASH"}`)] : [`HOLD ${one!.holds ? `${one!.holds} SINCE ${monthDay(one!.state.held[0]!.since)}` : "CASH"}`],
   }
+  const next: Told = {
+    blocks: [
+      ...(facts.length ? [{ kind: "facts" as const, facts }] : []),
+      ...(all.length ? [{ kind: "sheet" as const, heads: ["다음 주문", "", ""], rows: sessions.flatMap((own): Cells[] => [
+        { group: own[0]!.group }, ...own.map(({ name, when, side }) => ({ cells: [{ text: name }, { text: when ?? "" }, side === "buy" ? { text: "매수", way: "up" as const } : { text: "매도", way: "down" as const }] })),
+      ]) }] : []),
+      ...(either.length ? [{ kind: "text" as const, lines: [...new Set(either)] }] : []), ...(pairs.length ? [{ kind: "pairs" as const, wide: true, pairs }] : []),
+    ],
+    caption: [
+      ...sessions.flatMap((own) => [own[0]!.session, ...own.map((o) => o.told)]), ...(several ? [] : idle.map((o) => o.told)),
+      ...(several || one!.orders.length < 2 ? [] : one!.own.range ? ["TWO LOW CLOSES: BUY THE LOWER ONE"] : one!.own.opens ? ["TWO HIGH OPENS: BUY THE HIGHER ONE"] : []),
+    ],
+  }
+  return { holds, orders: next }
+}
+/** The sales of many parts as one, those apart that are sold in any case; of the others each on its own. */
+function summed(orders: Order[]): { order: Order; count: number }[] {
+  const sales = orders.filter((o) => o.part), both = [sales.filter((o) => !o.only), sales.filter((o) => o.only)].filter((own) => own.length)
+  return [...orders.filter((o) => !o.part).map((order) => ({ order, count: 0 })), ...both.map((own) => ({ order: own[0]!, count: own.length }))]
+}
+/** Where there are no orders: that there are none to send, or on which evening the next ones come, in a picture and under it. Null where another line says it. */
+function laterText({ late, lines, parts }: NonNullable<BoardStrategy["trade"]>, market: Market, { day, last, missing }: Standing, now: Date): [said: string, told: string] | null {
+  if (missing === "close" && !late && !parts) return [`${monthDay(last)} 종가까지 반영`, `UP TO ${monthDay(last)} CLOSE`]
+  const time = (late === "open" ? opening : closing)(market, day), evening = eveningOf(market, day)
+  if (missing === "close" || now.getTime() >= time) return [`${dayText(evening)} 저녁 갱신`, `UPDATE ${dayName(evening)} EVENING`]
+  const { day: here } = localTime("KR", new Date(time))
+  return lines && [`${dayText(here)} ${hourText(time)} ${late === "open" ? "시가" : "종가"} 매매 없음`, `NO TRADE ${dayName(here)} ${hourText(time)} KST ${late!.toUpperCase()}`]
 }
 /** The same as `conditionOf` under a picture: " IF OPEN ≤ ₩4,385". */
-function ifText({ at, only }: Order, { keep, range }: NonNullable<BoardStrategy["trade"]>, market: Market): string {
-  if (!only) return ""
+function ifText({ at, side, fund, part, only }: Order, trade: NonNullable<BoardStrategy["trade"]>, market: Market): string {
+  const { keep, range, opens, parts } = trade
+  if (!only) return part ? " AT ANY PRICE" : ""
   if (typeof only === "string") return ` IF ${only.toUpperCase()} AT OPEN`
-  if (only.price === null) return at === "open" ? ` IF OPEN ≤ ${pct(keep, 0)}` : ` IF CLOSE IN ${only.over ? "TOP" : "LOW"} ${pct(100 * (only.over ? 1 - range![1] : range![0]), 0, false)} OF DAY RANGE`
-  return ` IF ${at.toUpperCase()} ${at === "open" ? "≤" : only.over ? ">" : "<"} ${priceText(only.price, market)}`
+  const { over, price, by } = only
+  if (opens) return price === null ? ` IF OPEN > ${usualText(trade, fund, "S&P 500")}` : ` IF OPEN ≥ ${priceText(price, market)}`
+  if (parts) return ` IF CLOSE ${over ? "≥" : "≤"} ${price === null ? `${pct(by)} VS ${side === "buy" ? "LAST CLOSE" : "COST"}` : priceText(price, market)}`
+  if (price === null) return at === "open" ? ` IF OPEN ≤ ${pct(keep, 0)}` : ` IF CLOSE IN ${over ? "TOP" : "LOW"} ${pct(100 * (over ? 1 - range![1] : range![0]), 0, false)} OF DAY RANGE`
+  return ` IF ${at.toUpperCase()} ${at === "open" ? "≤" : over ? ">" : "<"} ${priceText(price, market)}`
 }
 
 /** One strategy: its returns beside the index and the ETF that can be bought instead, what it holds, and what its last decision changed or what it orders next. */
 export function strategyCard(board: Board, s: BoardStrategy, now: Date, page = 1, pasts: Pasts = {}): Card {
-  const { as_of, index } = marketIn(board, s.beside), { holding, mix, fund, trade } = s, pages = strategyPages(s), at = Math.min(page, pages), next = nextOf(board, s)
-  const asked = askedOf({ market: s.beside, as_of, next: next ?? NEVER, trades: [] }, now), { warning } = asked, traders = tradingOf(board, s), trading = traders.length && asked.phase !== "ended" ? tradingBlocks(board, traders, pasts, now) : null, most = warning ? FEW : NAMED, months = mix ? held(board, mix) : [], [latest] = months
+  const { as_of, index } = marketIn(board, s.beside), { holding, mix, fund, trade } = s, pages = strategyPages(board, s), at = Math.min(page, pages), next = nextOf(board, s)
+  const asked = askedOf({ market: s.beside, as_of: trade?.as_of ?? as_of, next: next ?? NEVER, trades: [] }, now), { warning } = asked, traders = tradingOf(board, s), trading = traders.length && asked.phase !== "ended" ? tradingBlocks(traders, pasts, now) : null, apart = trading && pages > 1, most = warning ? FEW : NAMED, months = mix ? held(board, mix) : [], [latest] = months
   const others: { name: string; own: Figures }[] = [{ name: index.name, own: index }, ...(fund ? [{ name: s.market === "US" ? `${fund.code} ETF` : trade && fund.name.length > HEAD ? fund.name.replace(/^\w+ /, "") : fund.name, own: fund }] : [])]
   const shares = holding?.held.slice((at - 1) * HELD, at * HELD).map((own) => ({ text: nameOf(own), note: shortDay(own.since) })) ?? []
   const told: Pair[] = [
@@ -183,16 +218,17 @@ export function strategyCard(board: Board, s: BoardStrategy, now: Date, page = 1
     ...(warning ? [...(asked.phase === "late" ? [] : [{ kind: "lead" as const, text: asked.seen, marked: asked.phase === "overdue" }]), { kind: "text" as const, lines: [warning] }] : []),
     { kind: "table", title: inWon(s.beside, "수익률"), heads: [shortOf(s).split(" (")[0]!, ...others.map((one) => one.name)], rows: YEARS.map(([name, of]) => ({ name, figures: [change(of(s)), ...others.map(({ own }) => ({ text: pct(of(own)) }))] })) },
   ]
+  if (apart && at > 1) return { title: s.title, stamp: `${monthDay(as_of)} 종가, ${at}/${pages}`, caption: [tagOf(s), ...trading.orders.caption], blocks: trading.orders.blocks }
   const holds: Block[] = !holding ? [] : shares.length ? [{ kind: "names", title: `보유 ${holding.held.length}종목`, head: "편입일", names: shares }] : [{ kind: "lead", text: "현금 100%", strong: true }]
   return {
     title: s.title, stamp: [`${monthDay(as_of)} 종가`, BACKTEST, ...(pages > 1 ? [`${at}/${pages}`] : [])].join(", "),
     caption: [
       tagOf(s), `1Y ${pct(s.returns.y1)} (${indexTag(index.key)} ${pct(index.returns.y1)})`,
       ...(holding ? [[holding.held.length ? `HOLD ${holding.held.length}` : "HOLD CASH", holding.came.length && `IN ${holding.came.length}`, holding.left.length && `OUT ${holding.left.length}`].filter(Boolean).join(", ")] : []),
-      ...(trading ? trading.caption : latest ? [`HOLD ${latest.strategies.map((own) => tagOf(own, true)).join(", ")}`] : []), ...(warning ? [asked.phase === "late" ? "UPDATE LATE" : asked.state] : next ? [`NEXT ${dayName(next)}`] : []),
+      ...(trading ? [...trading.holds.caption, ...(apart ? [] : trading.orders.caption)] : latest ? [`HOLD ${latest.strategies.map((own) => tagOf(own, true)).join(", ")}`] : []), ...(warning ? [asked.phase === "late" ? "UPDATE LATE" : asked.state] : next ? [`NEXT ${dayName(next)}`] : []),
     ],
-    blocks: at > 1 ? holds : [
-      ...blocks, ...holds, ...(trading?.blocks ?? []),
+    blocks: at > 1 && holding ? holds : [
+      ...blocks, ...holds, ...(trading?.holds.blocks ?? []), ...(apart ? [] : trading?.orders.blocks ?? []),
       ...(trade ? [soldSheet(trade)] : []),
       ...(latest && !traders.length ? [{ kind: "sheet" as const, heads: [`${Number(latest.month.slice(5))}월 보유 전략`, "비중", "1개월", "1년"], rows: latest.strategies.map((own) => ({ cells: [{ text: shortOf(own) }, { text: weightOf(100 / latest.strategies.length) }, change(own.returns.m1), change(own.returns.y1)] })) }] : []),
       ...(told.length ? [{ kind: "pairs" as const, wide: true, pairs: told }] : []),

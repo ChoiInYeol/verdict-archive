@@ -10,7 +10,7 @@ import { findShares, indexOf } from "../lib/search.ts"
 import { leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "../lib/telegram/board.ts"
 import { captionOf, wordsOf, type Card } from "../lib/telegram/card.ts"
 import { nameOf } from "../lib/telegram/words.ts"
-import type { Pasts } from "../lib/trade.ts"
+import { pricedBy, type Pasts } from "../lib/trade.ts"
 
 const file = (name: string) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), "utf8"))
 const board = BoardSchema.parse(file("strategies")), { shares } = UniverseSchema.parse(file("universe")), drawn = board.strategies.filter((s) => s.kind !== "followed") // the others have pictures of their own
@@ -56,7 +56,7 @@ test("a market is told with what did best in months like this one, the index amo
 
 test("a strategy says of which close it is, what it holds, beside what it has to beat, and when it decides next", () => {
   for (const s of drawn) {
-    const cards = Array.from({ length: strategyPages(s) }, (_, i) => strategyCard(board, s, evening, i + 1)), [first] = cards, text = wordsOf(first!), next = s.holding?.next ?? board.strategies.find((own) => own.key === s.mix?.of[0])?.holding?.next
+    const cards = Array.from({ length: strategyPages(board, s) }, (_, i) => strategyCard(board, s, evening, i + 1)), [first] = cards, text = wordsOf(first!), next = s.holding?.next ?? board.strategies.find((own) => own.key === s.mix?.of[0])?.holding?.next
     for (const said of ["종가", "백테스트", s.title, board.markets.find((m) => m.key === s.beside)!.index.name, pct(s.returns.y1), pct(s.early), pct(s.late), pct(s.mdd), ...(next ? [`다음 리밸런싱: ${dayText(next)}`] : [])]) assert.ok(text.includes(said), `${s.key}, ${said}: ${text}`)
     if (s.holding) assert.ok(s.holding.held.length ? s.holding.held.every((own) => cards.some((card) => wordsOf(card).includes(`\n${nameOf(own)}: `))) : text.includes("현금 100%"), text)
     if (s.mix && next) assert.deepEqual(first!.blocks.flatMap((b) => (b.kind === "sheet" ? b.rows.map((row) => ("cells" in row ? row.cells[0]!.text : "")) : [])), held(board, s.mix)[0]!.strategies.map((own) => own.name))
@@ -66,16 +66,18 @@ test("a strategy says of which close it is, what it holds, beside what it has to
 
 test("one that trades funds, or a mix of such, says what it holds and orders next, and under which condition", () => {
   const trading = drawn.filter((s) => tradingOf(board, s).length), morning = new Date(evening.getTime() - 13 * 3_600_000)
-  assert.ok(trading.some((s) => s.trade) && trading.some((s) => s.mix))
+  assert.ok(trading.some((s) => s.trade) && trading.some((s) => s.mix && strategyPages(board, s) > 1))
   for (const s of trading) for (const now of [morning, evening]) {
     // A day on which every fund moved from 100 to 110 and back to 101, at the edge of what is bought.
     const bar = { open: 100, high: 110, low: 100, close: 101 }, days = Array.from({ length: 40 }, (_, i) => new Date(evening.getTime() - i * 86_400_000).toISOString().slice(0, 10))
-    const pasts: Pasts = Object.fromEntries(tradingOf(board, s).flatMap((own) => own.trade!.funds.map((f) => [f.ticker, { bars: new Map(days.map((day) => [day, bar])), price: 101, at: evening.getTime() }])))
+    const pasts: Pasts = Object.fromEntries(tradingOf(board, s).flatMap((own) => pricedBy(own.trade!).map((key) => [key, { bars: new Map(days.map((day) => [day, bar])), price: 101, at: evening.getTime() }])))
     for (const known of [pasts, {}]) {
-      const card = strategyCard(board, s, now, 1, known), text = both(card)
-      assert.ok(/HOLD /.test(text) && !/NEXT|다음 리밸런싱/.test(text), text)
-      if (s.trade) assert.ok(text.includes("최근 매매") && text.includes(s.trade.held ? "보유" : "현금 100%"), text)
-      if (known === pasts && !s.trade?.average) assert.ok(/다음 주문/.test(text) && /\n(BUY|SELL) .+ KST (OPEN|CLOSE)/.test(text), text)
+      const cards = Array.from({ length: strategyPages(board, s) }, (_, i) => strategyCard(board, s, now, i + 1, known)), text = cards.map(both).join("\n")
+      assert.ok(/HOLD/.test(text) && !/NEXT|다음 리밸런싱/.test(text), text)
+      if (s.trade) assert.ok(text.includes("최근 매매") && (text.includes("현금 100%") || text.includes("\n보유\n")), text)
+      // It has orders with their session and its hour, or says that there is nothing to trade, or when it will say so.
+      if (known === pasts && !s.trade?.average) assert.ok(/다음 주문/.test(text) && /\n\d\d\.\d\d [A-Z]{3} \d\d:\d\d KST (OPEN|CLOSE)\n(BUY|SELL) |\n(NO TRADE|UPDATE) \d\d\.\d\d/.test(text), text)
+      for (const card of cards) assert.equal(captionOf(card).split("\n").length, card.caption.length, "nothing under the picture is cut off")
       assert.doesNotMatch(text, FLAWS)
     }
   }
@@ -99,7 +101,7 @@ test("figures whose updates have stopped say so, and nobody is told to trade on 
 test("a strategy with more shares than one picture holds is told on several, and a board with more strategies than one holds keeps the index", () => {
   const s = drawn.find((own) => own.holding)!, share = (i: number) => ({ ...shares[i]!, since: board.as_of }), held = Array.from({ length: 45 }, (_, i) => share(i))
   const many: BoardStrategy = { ...s, holding: { ...s.holding!, held: held.map(({ market, ticker, name, since }) => ({ market, ticker, name, since })), came: held, left: held, waiting: [] } }
-  const pages = Array.from({ length: strategyPages(many) }, (_, i) => strategyCard(board, many, evening, i + 1)), names = pages.map((card) => card.blocks.flatMap((b) => (b.kind === "names" ? b.names.map((n) => n.text) : [])))
+  const pages = Array.from({ length: strategyPages(board, many) }, (_, i) => strategyCard(board, many, evening, i + 1)), names = pages.map((card) => card.blocks.flatMap((b) => (b.kind === "names" ? b.names.map((n) => n.text) : [])))
   assert.deepEqual([names.map((page) => page.length), names.flat()], [[20, 20, 5], held.map(nameOf)])
   assert.ok(pages[0]!.stamp!.endsWith("1/3") && / 외\s\d+종목/.test(wordsOf(pages[0]!)) && !/편입:|편출:/.test(wordsOf(pages[1]!)))
   const wide: Board = { ...board, strategies: [...board.strategies, ...Array.from({ length: 40 }, (_, i) => ({ ...s, key: `new-${i}`, name: `새 전략 ${i}`, title: `새 전략 ${i}`, returns: { ...s.returns, y1: 1000 + i } }))] }

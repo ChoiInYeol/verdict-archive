@@ -80,8 +80,8 @@ def _of_funds(spec: Spec) -> dict:
         return [round(100 * float((line.iloc[-1] / 100) ** (365.25 / (line.index[-1] - eve).days) - 1), 1), round(100 * float((line / line.cummax() - 1).min()), 1)]
     own = trade.bars(plan)
     found = trade.run(plan, own, rates[0])
-    line, level = since(found.worth), np.log(history.in_won(found.worth, plan.market, own.days))
-    before = 100 * np.expm1(level.groupby(own.days.to_period("M")).last().diff().iloc[1:][:start.to_period("M") - 1])
+    line, level = since(found.worth), np.log(history.in_won(found.worth, plan.market, found.worth.index))
+    before = 100 * np.expm1(level.groupby(level.index.to_period("M")).last().diff().iloc[1:][:start.to_period("M") - 1])
     turned, also = found.trades.loc[found.trades["sold"] >= start, "made"], []
     for code, name in spec.funds("also"):
         alone = replace(plan, funds=(code,))
@@ -91,7 +91,7 @@ def _of_funds(spec: Spec) -> dict:
         also.append({"code": code, "name": name, "cagr": cagr, "mdd": mdd, "held_cagr": held, "held_mdd": fall})
     return {"rule": spec.rule, "panel": f"yahoo to {own.days[-1]:%Y-%m-%d}", "before": {"from": f"{before.index[0]}", "values": [round(float(v), 2) for v in before]},
             "dates": [f"{day:%Y-%m-%d}" for day in line.index], "values": line.tolist(),
-            "turnover": round(100 * len(turned) / ((line.index[-1] - eve).days / 365.25)), "sold": study.outcome(turned.tolist()),
+            "turnover": round(100 * len(turned) / max(plan.parts, 1) / ((line.index[-1] - eve).days / 365.25)), "sold": study.outcome(turned.tolist()),
             "also": also, "costs": [[100 * rate, told(trade.run(plan, own, rate).worth)[0]] for rate in rates]}
 
 

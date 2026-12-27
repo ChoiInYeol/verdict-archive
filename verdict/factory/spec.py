@@ -75,15 +75,33 @@ words when it buys and sells (buy, sell). All of its money is in one of the fund
     [trade]
     funds = { KR = ["122630 KODEX 레버리지"], US = ["TQQQ", "SOXL"] }   # by the country of `universe`: code and name
     buy = "place < $weak"                     # a test at each close; bought at that close
-    sell = "place > $strong"                  # a test at each later close, sold at it; "open": at the next open
+    sell = "place > $strong"                  # a test at each later close, sold at it; "open": at the next open. "close": `buy` is a test at
+                                              # each open, of what is known by then; bought at that open and sold at the close of the same day
     keep = "gap > $gap"                       # with sell = "open": held to the close if this is so at the open, and longer if `buy` is so there
     rank = "-place"                           # of several that may be bought, the one where this is highest
-    at = "open"                               # both orders go to the open after the close that decided, instead of to that close
+    at = "open"                               # both orders go to the open after the close that decided, instead of to that close; "next close": to
+                                              # the close after it
     watch = { US = "QQQ" }                    # a fund whose closes are the field `watched`; [show] may name it as {watch}
     also = { US = ["QQQ", "SMH"] }            # funds on which its page shows the same rule, so that a reader sees whether it is luck
 
 Its fields are those of a day's bar, open high low close, and gap: the open over the close before, less 1; place: where the close lies between
-the low, 0, and the high, 1; weekday: 1 is Monday.
+the low, 0, and the high, 1; weekday: 1 is Monday; left: the sessions of the month that are still to come; night: in Korea, what the S&P 500 has
+made since the last close. The name of an American fund stands for its closes: SPY > mean(SPY, 200).
+
+One that is always in the fund that the state of the market asks for has a list in place of funds, buy and sell, and one country as its
+`universe`. It is read from the top at each close, and the first test that holds is followed; `at` is then "open" or "next close":
+
+    [[trade.hold]]
+    when = "SPY < mean(SPY, 200) and rsi(TQQQ, 10) < 31"
+    own = "TECL"                              # left out: no fund
+    say = "S&P 500이 200일선 아래이고 TQQQ의 10일 RSI가 31 미만"
+
+One that buys and sells a single fund in parts has these in place of buy and sell. At each close they give the orders for the next one:
+
+    parts = 7                                 # equal parts of the money; one at most is bought at a close, where one was free before it
+    limit = "close * 1.05"                    # bought if that close is not over this
+    take = "0.025"                            # a part is sold at any later close that is at least so much over its price, as it was asked for
+    days = "7"                                # when it was bought, and at the close of so many sessions later whatever it is
 
 A strategy of strategies holds other files in equal parts and looks at them anew each month. It has this in place of everything from [params] on:
 
@@ -107,7 +125,7 @@ from verdict.factory.engine import Exits
 FOLDER = lake.ROOT / "strategies"
 SHARES = {"rebalance", "after", "words", "signal", "filters", "market", "portfolio", "exit", "search", "limits"}  # what only a file that ranks shares has
 KNOWN = {"": {"name", "source", "idea", "note", "made", "tried", "universe", "show", "follow", "params", "mix", "trade"} | SHARES,
-         "show": {"family", "by", "but", "fund", "buy", "sell"}, "follow": {"key", "place", "against", "folder"}, "mix": {"of", "by", "pick"}, "trade": {"funds", "buy", "sell", "keep", "rank", "at", "watch", "also"},
+         "show": {"family", "by", "but", "fund", "buy", "sell"}, "follow": {"key", "place", "against", "folder"}, "mix": {"of", "by", "pick"}, "trade": {"funds", "buy", "sell", "keep", "rank", "at", "watch", "also", "hold", "parts", "limit", "take", "days"},
          "signal": {"score"}, "market": {"on", "check"}, "portfolio": {"hold", "size", "keep", "weight", "parked", "reweight"},
          "exit": {"risk", "stop", "stop_part", "take", "take_part", "even", "trail", "atr", "when", "days", "refill", "cooldown"}, "limits": {"some"}}
 ALWAYS = 1e6  # times `hold`: more places than any list has, so that even a share without a rank stays
@@ -160,12 +178,18 @@ class Trade:
     """What a strategy that goes in and out of funds does (factory/trade.py), every choice made."""
     market: str
     funds: tuple[str, ...]
-    buy: str
-    sell: str
+    buy: str = ""
+    sell: str = ""
     keep: str | None = None
     rank: str | None = None
     watch: str | None = None
     late: bool = False  # traded at the open after the close that decided
+    waits: bool = False  # or at the close after it
+    hold: tuple[tuple[str, str], ...] = ()  # tests from the top, and the fund that each asks for: "" for none
+    parts: int = 0
+    limit: str | None = None
+    take: str | None = None
+    days: str | None = None
 
 
 def named(text: str) -> tuple[str, str]:
@@ -204,8 +228,9 @@ class Spec:
         own, where, params = self.doc.get("trade"), self.doc["universe"], self.doc.get("params", {})
         if own is None:
             return None
-        tests = {name: _fill(own[name], params) for name in ("buy", "sell", "keep", "rank") if name in own}
-        return Trade(where, tuple(code for code, _ in self.funds()), **tests, watch=self.watch and self.watch[0], late=own.get("at", "close") == "open")
+        tests = {name: _fill(own[name], params) for name in ("buy", "sell", "keep", "rank", "limit", "take", "days") if name in own}
+        return Trade(where, tuple(code for code, _ in self.funds()), **tests, watch=self.watch and self.watch[0], late=own.get("at") == "open", waits=own.get("at") == "next close",
+                     hold=tuple((_fill(line["when"], params), named(line.get("own", ""))[0]) for line in own.get("hold", [])), parts=own.get("parts", 0))
 
     @property
     def watch(self) -> tuple[str, str] | None:
@@ -215,7 +240,9 @@ class Spec:
 
     def funds(self, which: str = "funds") -> list[tuple[str, str]]:
         """Code and name of those it trades, or of those it is shown on as well (also)."""
-        return [named(text) for text in self.doc["trade"].get(which, {}).get(self.doc["universe"], [])]
+        own = self.doc["trade"]
+        listed = [line["own"] for line in own["hold"] if "own" in line] if which == "funds" and "hold" in own else own.get(which, {}).get(self.doc["universe"], [])
+        return [named(text) for text in dict.fromkeys(listed)]
 
     @property
     def rule(self) -> str:
@@ -335,11 +362,26 @@ def _checked(spec: Spec) -> Spec:
             raise SpecError(f"{spec.key}: [mix] by is one of {MIXED}, and pick no more than there are in `of`")
         if spec.doc["universe"] == BOTH and spec.mix["by"] != "all":
             raise SpecError(f"{spec.key}: one that holds some of both countries holds all of them; their markets have no state in common")
-    elif lacking := {"buy", "sell"} - set(spec.doc["trade"]) or not spec.funds() and {"funds"}:
-        raise SpecError(f"{spec.key}: [trade] needs {', '.join(sorted(lacking))}")
-    elif spec.doc["trade"].get("at", "close") not in ("close", "open") or spec.trade.sell == "open" and spec.trade.late or spec.trade.keep and spec.trade.sell != "open":
-        raise SpecError(f"{spec.key}: `at` is close or open, and neither at = \"open\" nor a sale at a close goes with what a night does")
+    else:
+        _check_trade(spec, spec.doc["trade"])
     return spec
+
+
+def _check_trade(spec: Spec, own: dict) -> None:
+    """That the file asks for one of the kinds of trading there are, and for all that this one needs."""
+    kind, needs = next(((name, needs) for name, needs in (("hold", {"hold"}), ("parts", {"funds", "parts", "limit", "take", "days"})) if name in own), ("", {"funds", "buy", "sell"}))
+    if lacking := needs - set(own) or not spec.funds() and {"funds"}:
+        raise SpecError(f"{spec.key}: [trade] needs {', '.join(sorted(lacking))}")
+    if extra := set(own) - needs - ({"at"} if kind == "hold" else {"also", "watch"} if kind else {"keep", "rank", "at", "watch", "also"}):
+        raise SpecError(f"{spec.key}: {', '.join(sorted(extra))} does not go with `{kind or 'buy'}` in [trade]")
+    if own.get("at", "close") not in (("open", "next close") if kind == "hold" else ("close", "open", "next close")):
+        raise SpecError(f"{spec.key}: `at` is open or next close" + ("" if kind == "hold" else ", or close, which it is unless given"))
+    if kind == "hold" and any({"when", "say"} - set(line) or set(line) - {"when", "own", "say"} for line in own["hold"]):
+        raise SpecError(f"{spec.key}: a line of [[trade.hold]] has `when` and `say`, and `own` unless it asks for no fund")
+    if kind == "parts" and not (isinstance(own["parts"], int) and own["parts"] > 1 and len(spec.funds()) == 1):
+        raise SpecError(f"{spec.key}: parts is a whole number over 1, of the money in one fund")
+    if spec.trade.sell in ("open", "close") and "at" in own or spec.trade.keep and spec.trade.sell != "open":
+        raise SpecError(f"{spec.key}: what is held for a night or a day has no `at`, and only a night has `keep`")
 
 
 def read(path: Path) -> list[Spec]:
