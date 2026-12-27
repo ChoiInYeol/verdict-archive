@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 
 import type { History } from "@/lib/prices/contract"
 
@@ -32,17 +32,41 @@ async function load(key: string) {
   }
 }
 
+function subscribe(key: string, notify: () => void) {
+  const mine = listeners.get(key) ?? new Set()
+  listeners.set(key, mine.add(notify))
+  const entry = known.get(key)
+  if (!entry || Date.now() - entry.at > FRESH) void load(key)
+  return () => { mine.delete(notify) }
+}
+
 /** Daily bars of a share or an index, asked for once and shared by all that show them on the page. */
 export function usePastPrices(key: string | null): PastPrices {
-  const watch = useCallback((notify: () => void) => {
-    if (!key) return () => {}
-    const mine = listeners.get(key) ?? new Set()
-    listeners.set(key, mine.add(notify))
-    const entry = known.get(key)
-    if (!entry || Date.now() - entry.at > FRESH) void load(key)
-    return () => { mine.delete(notify) }
-  }, [key])
+  const watch = useCallback((notify: () => void) => (key ? subscribe(key, notify) : () => {}), [key])
   return useSyncExternalStore(watch, () => (key && known.get(key)?.value) || LOADING, () => LOADING)
+}
+
+const RENEWED = 2 * 60_000 // how long the CDN keeps an answer while the market is open
+const NONE: Record<string, PastPrices> = {}
+/** The same for several at once, by key: the same object until one of them changes. With `now`, a clock that ticks while their market is open, they are asked for again every two minutes. */
+export function usePastPricesOf(keys: string[], now: Date | null): Record<string, PastPrices> {
+  const list = [...new Set(keys)].sort().join()
+  const [watch, read] = useMemo(() => {
+    const wanted = list.split(",").filter(Boolean)
+    let held = NONE
+    return [
+      (notify: () => void) => { const stops = wanted.map((key) => subscribe(key, notify)); return () => stops.forEach((stop) => stop()) },
+      () => {
+        const values = wanted.map((key) => known.get(key)?.value ?? LOADING)
+        if (values.some((value, i) => value !== held[wanted[i]!])) held = Object.fromEntries(wanted.map((key, i) => [key, values[i]!]))
+        return held
+      },
+    ]
+  }, [list])
+  useEffect(() => {
+    if (now) for (const key of list.split(",").filter(Boolean)) if (Date.now() - (known.get(key)?.at ?? Infinity) > RENEWED) void load(key)
+  }, [list, now])
+  return useSyncExternalStore(watch, read, () => NONE)
 }
 
 export function retryPastPrices(key: string) {

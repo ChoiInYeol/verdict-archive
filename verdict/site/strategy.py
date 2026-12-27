@@ -14,7 +14,7 @@ def build_nav(nav: dict) -> dict:
     return {"as_of": nav["dates"][-1], "dates": nav["dates"],
             "lines": [{"key": key, "name": names[key], "kind": kind, "values": values}
                       for kind, names, group in (("strategy", STRATEGIES, nav["strategies"]), ("index", BENCHMARKS, nav["benchmarks"])) for key, values in group.items()],
-            "costs": {"sell_tax_pct": num(100 * costs.SELL_TAX), "friction_pct": num(100 * costs.BASE.buy)}}
+            "costs": {"sell_tax_pct": num(100 * costs.SELL_TAX), "friction_pct": num(100 * costs.BASE.buy), "fund_pct": {market: num(100 * rates[0], 3) for market, rates in costs.FUND.items()}}}
 
 
 def build_exits(found: dict) -> dict:

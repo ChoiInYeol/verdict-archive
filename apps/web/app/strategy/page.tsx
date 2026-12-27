@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 }
 
 const { costs } = navData, { strategies, states, years, as_of } = boardData
-const made = strategies.flatMap((s) => s.made ?? []).sort().at(-1)
+const made = strategies.flatMap((s) => s.made ?? []).sort().at(-1)!
 
 export default function StrategiesPage() {
   return (
@@ -34,7 +34,7 @@ export default function StrategiesPage() {
 
       <Section
         id="ranking" title="전체 순위"
-        description={`전략과 지수, 비슷한 방식의 ETF를 같은 기간으로 비교합니다.${made ? ` 매일 알리는 전략의 규칙은 ${date(made)}까지 이 기간의 결과를 보고 정했으니, 앞으로는 이보다 낮을 수 있습니다.` : ""}`}
+        description={`전략과 지수, ETF를 같은 기간으로 비교합니다. 매일 알리는 전략과 ETF 매매 전략의 규칙은 ${date(made)}까지 이 기간의 결과를 보고 정했으니, 앞으로는 이보다 낮을 수 있습니다.`}
       >
         <Ranking rows={rankRows(boardData)} />
       </Section>
@@ -44,8 +44,8 @@ export default function StrategiesPage() {
 
       <Section id="method" title="계산 방법">
         <Terms rows={[
-          ["매매", "매월 마지막 거래일의 종가로 살 종목을 정하고 다음 거래일 시가에 사고팝니다. 매일 알리는 전략의 리밸런싱일은 각 전략 페이지에 있습니다."],
-          ["비용", `팔 때 거래세 ${pct(costs.sell_tax_pct, 1, false)}, 사고팔 때마다 수수료 등 ${pct(costs.friction_pct, 1, false)}를 뺍니다. 모든 수익률은 원화 기준이고, 양도소득세는 빼지 않았습니다.`],
+          ["매매", "매월 마지막 거래일의 종가로 살 종목을 정하고 다음 거래일 시가에 사고팝니다. 매일 알리는 전략과 ETF 매매 전략의 매매일은 각 전략 페이지에 있습니다."],
+          ["비용", `팔 때 거래세 ${pct(costs.sell_tax_pct, 1, false)}, 사고팔 때마다 수수료 등 ${pct(costs.friction_pct, 1, false)}를 뺍니다. ETF 매매 전략은 거래세가 없어 주문할 때마다 수수료 ${pct(costs.fund_pct.KR, 3, false)}(미국 ${pct(costs.fund_pct.US, 1, false)})만 뺍니다. 모든 수익률은 원화 기준이고, 양도소득세와 배당소득세는 빼지 않았습니다.`],
           ["배당", `전략과 지수의 수익률에는 배당이 들어 있지 않고, ETF와 ${STRATEGIES.top3.short}에는 들어 있습니다. 그만큼 높게 나온 값입니다.`],
           ["빠진 종목", "인수되거나 파산해 지금 거래되지 않는 미국 회사는 가격을 구할 수 없어 뺐습니다. 그래서 미국 전략은 실제보다 높게 나왔을 수 있습니다."],
           ["시장 상황", `코스피와 S&P 500이 200일선 위인지 아래인지, 그렇게 된 지 3개월이 지났는지에 따라 ${states.length}가지로 나눕니다. ${years[0]}년부터의 달을 그달이 시작될 때의 상황으로 나눠 평균을 냈습니다.`],

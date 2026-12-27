@@ -7,7 +7,7 @@ import type { Board, BoardStrategy, Lines } from "@/lib/schemas"
 import { listOf, oneOf, placesOf } from "../components/board/api.ts"
 import { NamesSchema } from "../components/board/contract.ts"
 import { COLUMN_KEYS, FIRST, folded, placed, rankRows, type RankRow } from "../components/board/rank.ts"
-import { fundText, lastingText, leadersText, monthsText, nameIn, switchingText } from "../components/board/words.ts"
+import { fundText, lastingText, leadersText, madeText, monthsText, nameIn, ratioText, switchingText } from "../components/board/words.ts"
 import { choicesOf, drawnWith } from "../components/strategy/choices.ts"
 import { looksOf, MOST } from "../components/strategy/lines.ts"
 import { CONTRACT } from "../lib/contract.ts"
@@ -61,7 +61,16 @@ test("the ETF of the same idea is told against the strategy by the figures a rea
   assert.equal(text(12.6, 18.8), "비슷한 방식의 ETF인 MTUM은 2020년부터 연평균 18.8%로 이 전략보다 6.2%p 높았습니다.")
   assert.match(text(12.6, 10)!, /2\.6%p 낮았습니다/)
   assert.match(text(12.61, 12.58)!, /같았습니다/)
-  assert.equal(fundText({ cagr: 1, fund: null }, 2020), null)
+  assert.equal(fundText({ cagr: 1, fund: null, trade: null }, 2020), null)
+})
+
+test("one that trades funds is told beside holding the fund, and with the number of rules that were tried before it", () => {
+  const { trade } = board.strategies.find((s) => s.trade)!
+  assert.equal(fundText({ cagr: 37.9, trade, fund: { name: "KODEX 레버리지", cagr: 21.3, mdd: -81 } } as BoardStrategy, 2020), "KODEX 레버리지를 계속 보유했다면 2020년부터 연평균 21.3%, 최대 낙폭 -81.0%였습니다.")
+  assert.equal(madeText({ made: "2026-12-28", tried: 1400 }), "약 1,400가지 조건을 시험해 2026.12.28에 정한 규칙이라, 앞으로의 수익률은 이보다 낮을 수 있습니다.")
+  assert.deepEqual([madeText({ made: "2026-12-28", tried: null })!.slice(0, 10), madeText({ made: null, tried: null })], ["2026.12.28", null])
+  assert.deepEqual([1.04, 1.99, 2, 17.78].map(ratioText), ["1.04", "1.99", "2.0", "17.8"])
+  for (const s of board.strategies.filter((own) => own.trade || own.mix?.of.some((key) => board.strategies.find((one) => one.key === key)!.trade))) assert.ok(s.made && s.tried, `${s.key}: chosen for what it had made, and its page does not say so`)
 })
 
 test("the table counts places from the best in every column, and keeps what has no figure at the end", () => {

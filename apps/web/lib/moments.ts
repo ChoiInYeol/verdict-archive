@@ -32,9 +32,11 @@ export function dayWord(day: string, now: Date | null): string {
   return away === -1 ? "어제" : away === 0 ? "오늘" : away === 1 ? "내일" : dayText(day)
 }
 
-/** When a market opens on one of its days: "오늘 23:30", "12.28(월) 23:30". */
-export function openWord(market: Market, day: string, now: Date | null): string {
-  const here = localTime("KR", new Date(opening(market, day)))
+/** When a market opens, or closes, on one of its days: "오늘 23:30", "12.28(월) 23:30". */
+export const openWord = (market: Market, day: string, now: Date | null) => momentWord(opening(market, day), now)
+export const closeWord = (market: Market, day: string, now: Date | null) => momentWord(closing(market, day), now)
+function momentWord(at: number, now: Date | null): string {
+  const here = localTime("KR", new Date(at))
   return `${dayWord(here.day, now)} ${clock(here.minute)}`
 }
 

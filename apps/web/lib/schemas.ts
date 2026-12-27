@@ -104,7 +104,7 @@ export const NavSchema = z.object({
   ...envelope,
   dates: z.array(day).min(2),
   lines: z.array(z.object({ key: z.string(), name: z.string(), kind: z.enum(["strategy", "index"]), values: z.array(num) })).min(1),
-  costs: z.object({ sell_tax_pct: num, friction_pct: num }),
+  costs: z.object({ sell_tax_pct: num, friction_pct: num, fund_pct: z.object({ KR: num, US: num }) }), // `fund_pct`: an order for an ETF, on which there is no tax to sell
 }).superRefine((doc, ctx) => {
   for (const line of doc.lines) if (line.values.length !== doc.dates.length) ctx.addIssue({ code: "custom", message: `${line.key}: one value per date` })
 })
@@ -122,11 +122,24 @@ const figures = {
 }
 const ShareRef = z.object({ market, ticker: z.string(), name: z.string() })
 export type Figures = z.infer<z.ZodObject<typeof figures>>
+// One that goes in and out of funds with all of its money (verdict/factory/trade.py); a fund goes by its code. What its rule says of the next
+// orders before the price is known: null, or an empty list, where it says nothing of the kind.
+const FundTrading = z.object({
+  funds: z.array(ShareRef).min(1),
+  sells: z.enum(["open", "close"]), late: z.boolean(), // `late`: both orders go to the open after the close that decided
+  weekdays: z.array(z.number().int().min(1).max(5)), // at whose close it buys whatever the prices are: 1 is Monday
+  range: z.tuple([num, num]).nullable(), // the parts of a day's range under which a close is bought, and over which it is sold
+  keep: maybe, // how many % an open has to be over the last close for the fund to be held on
+  average: z.object({ name: z.string(), days: z.number().int(), gap: num }).nullable(), // the fund that has to be over its average, and how far it is
+  held: z.object({ fund: z.string(), since: day }).nullable(), orders: z.array(z.object({ side: z.enum(["buy", "sell"]), fund: z.string() })), // after the last close, and for the next open
+  trades: z.array(z.object({ fund: z.string(), bought: day, sold: day, made: num })), // the latest first, both orders paid
+  also: z.array(z.object({ name: z.string(), cagr: num, mdd: num, held_cagr: num, held_mdd: num })), until: day, // the same rule on other funds since 2020, beside holding them
+})
 const BoardStrategy = z.object({
   key: z.string(), name: z.string(), title: z.string(), // the title says the country as well
-  kind: z.enum(["followed", "factor", "mix"]), market: z.enum(["KR", "US", "ALL"]),
+  kind: z.enum(["followed", "factor", "trade", "mix"]), market: z.enum(["KR", "US", "ALL"]),
   beside: market, // the market whose state and index it is told by
-  family: z.string(), idea: z.string(), source: z.string(), made: day.nullable(),
+  family: z.string(), idea: z.string(), source: z.string(), made: day.nullable(), tried: z.number().int().positive().nullable(), // the day its rule was chosen for what it had made, and out of how many
   ...figures,
   states: z.array(z.object({ months: z.number().int(), mean: maybe, index: maybe, ahead: z.number().int() })).length(MARKET_STATES.length), // a month's average, and in how many it was ahead of the index
   fund: z.object({ code: z.string(), name: z.string(), ...figures }).nullable(),
@@ -135,7 +148,9 @@ const BoardStrategy = z.object({
   sold: z.object({ trades: z.number().int(), win_pct: num, payoff: num, tpi: num }).nullable(),
   holding: z.object({ decided: day, next: day, held: z.array(ShareRef.extend({ since: day })), came: z.array(ShareRef), left: z.array(ShareRef), waiting: z.array(ShareRef) }).nullable(),
   mix: z.object({ of: z.array(z.string()), by: z.enum(["all", "year", "state"]), months: z.array(z.object({ month: z.string(), held: z.array(z.string()) })).min(1) }).nullable(),
+  trade: FundTrading.nullable(),
 })
+export type FundTrading = z.infer<typeof FundTrading>
 export type BoardStrategy = z.infer<typeof BoardStrategy>
 export const BoardSchema = z.object({
   ...envelope, since: day, years: z.array(z.number().int()).min(1),
@@ -153,11 +168,11 @@ export const BoardSchema = z.object({
   for (const s of doc.strategies) {
     if ([s, s.fund].some((own) => own && own.years.length !== doc.years.length)) ctx.addIssue({ code: "custom", message: `${s.key}: one value per year` })
     if (!families.has(s.family) || s.mix?.of.some((key) => !keys.has(key))) ctx.addIssue({ code: "custom", message: `${s.key}: a family or a strategy that is not here` })
-    if ((s.holding === null) !== (s.kind !== "factor") || (s.mix === null) !== (s.kind !== "mix")) ctx.addIssue({ code: "custom", message: `${s.key}: a ${s.kind} says what it holds` })
+    if (([["factor", s.holding], ["trade", s.trade], ["mix", s.mix]] as const).some(([kind, own]) => (own !== null) !== (s.kind === kind))) ctx.addIssue({ code: "custom", message: `${s.key}: a ${s.kind} says what it holds` })
   }
 })
 export type Board = z.infer<typeof BoardSchema>
-export const LINE_KINDS = ["followed", "factor", "mix", "index", "fund"] as const
+export const LINE_KINDS = ["followed", "factor", "trade", "mix", "index", "fund"] as const
 export type LineKind = (typeof LINE_KINDS)[number]
 export const LinesSchema = z.object({
   ...envelope, dates: z.array(day).min(2),

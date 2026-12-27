@@ -7,9 +7,10 @@ import { pct } from "../lib/format.ts"
 import { dayText } from "../lib/moments.ts"
 import { BoardSchema, UniverseSchema, type Board, type BoardStrategy } from "../lib/schemas.ts"
 import { findShares, indexOf } from "../lib/search.ts"
-import { leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, twinOf } from "../lib/telegram/board.ts"
+import { leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "../lib/telegram/board.ts"
 import { captionOf, wordsOf, type Card } from "../lib/telegram/card.ts"
 import { nameOf } from "../lib/telegram/words.ts"
+import type { Pasts } from "../lib/trade.ts"
 
 const file = (name: string) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), "utf8"))
 const board = BoardSchema.parse(file("strategies")), { shares } = UniverseSchema.parse(file("universe")), drawn = board.strategies.filter((s) => s.kind !== "followed") // the others have pictures of their own
@@ -55,11 +56,28 @@ test("a market is told with what did best in months like this one, the index amo
 
 test("a strategy says of which close it is, what it holds, beside what it has to beat, and when it decides next", () => {
   for (const s of drawn) {
-    const cards = Array.from({ length: strategyPages(s) }, (_, i) => strategyCard(board, s, evening, i + 1)), [first] = cards, text = wordsOf(first!), next = s.holding?.next ?? board.strategies.find((own) => own.key === s.mix!.of[0])!.holding!.next
-    for (const said of ["종가", "백테스트", s.title, board.markets.find((m) => m.key === s.beside)!.index.name, pct(s.returns.y1), pct(s.early), pct(s.late), pct(s.mdd), `다음 리밸런싱: ${dayText(next)}`]) assert.ok(text.includes(said), `${s.key}, ${said}: ${text}`)
+    const cards = Array.from({ length: strategyPages(s) }, (_, i) => strategyCard(board, s, evening, i + 1)), [first] = cards, text = wordsOf(first!), next = s.holding?.next ?? board.strategies.find((own) => own.key === s.mix?.of[0])?.holding?.next
+    for (const said of ["종가", "백테스트", s.title, board.markets.find((m) => m.key === s.beside)!.index.name, pct(s.returns.y1), pct(s.early), pct(s.late), pct(s.mdd), ...(next ? [`다음 리밸런싱: ${dayText(next)}`] : [])]) assert.ok(text.includes(said), `${s.key}, ${said}: ${text}`)
     if (s.holding) assert.ok(s.holding.held.length ? s.holding.held.every((own) => cards.some((card) => wordsOf(card).includes(`\n${nameOf(own)}: `))) : text.includes("현금 100%"), text)
-    if (s.mix) assert.deepEqual(first!.blocks.flatMap((b) => (b.kind === "sheet" ? b.rows.map((row) => ("cells" in row ? row.cells[0]!.text : "")) : [])), held(board, s.mix)[0]!.strategies.map((own) => own.name))
+    if (s.mix && next) assert.deepEqual(first!.blocks.flatMap((b) => (b.kind === "sheet" ? b.rows.map((row) => ("cells" in row ? row.cells[0]!.text : "")) : [])), held(board, s.mix)[0]!.strategies.map((own) => own.name))
     for (const card of cards) assert.doesNotMatch(both(card), FLAWS)
+  }
+})
+
+test("one that trades funds, or a mix of such, says what it holds and orders next, and under which condition", () => {
+  const trading = drawn.filter((s) => tradingOf(board, s).length), morning = new Date(evening.getTime() - 13 * 3_600_000)
+  assert.ok(trading.some((s) => s.trade) && trading.some((s) => s.mix))
+  for (const s of trading) for (const now of [morning, evening]) {
+    // A day on which every fund moved from 100 to 110 and back to 101, at the edge of what is bought.
+    const bar = { open: 100, high: 110, low: 100, close: 101 }, days = Array.from({ length: 40 }, (_, i) => new Date(evening.getTime() - i * 86_400_000).toISOString().slice(0, 10))
+    const pasts: Pasts = Object.fromEntries(tradingOf(board, s).flatMap((own) => own.trade!.funds.map((f) => [f.ticker, { bars: new Map(days.map((day) => [day, bar])), price: 101, at: evening.getTime() }])))
+    for (const known of [pasts, {}]) {
+      const card = strategyCard(board, s, now, 1, known), text = both(card)
+      assert.ok(/HOLD /.test(text) && !/NEXT|다음 리밸런싱/.test(text), text)
+      if (s.trade) assert.ok(text.includes("최근 매매") && text.includes(s.trade.held ? "보유" : "현금 100%"), text)
+      if (known === pasts && !s.trade?.average) assert.ok(/다음 주문/.test(text) && /\n(BUY|SELL) .+ KST (OPEN|CLOSE)/.test(text), text)
+      assert.doesNotMatch(text, FLAWS)
+    }
   }
 })
 

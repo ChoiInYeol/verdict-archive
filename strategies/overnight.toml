@@ -1,0 +1,19 @@
+name = "오버나잇"
+source = "Lou, Polk & Skouras (2019), A Tug of War: Overnight Versus Intraday Expected Returns. 금요일 밤을 빼는 것은 French (1980), Stock Returns and the Weekend Effect"
+idea = "종가에 사서 다음 거래일 시가에 팝니다. 국내 ETF는 밤사이에 오르고 장중에는 제자리이거나 내린 날이 많았습니다. 주말을 넘기는 금요일 밤은 쉽니다."
+note = "레버리지와 인버스를 뺀 국내 주식형 ETF 217개의 평균에서 2013년부터 어느 구간이든 밤의 수익률이 낮보다 높았다. 금요일 밤을 빼는 것과 이 ETF를 쓰는 것은 결과를 보고 정했다"
+made = "2026-12-28"
+tried = 1400
+universe = ["KR"]
+
+[show]
+family = "trade"
+buy = "월요일부터 목요일까지 종가에 매수"
+sell = "다음 거래일 시가에 매도"
+fund = { KR = "122630 KODEX 레버리지" }
+
+[trade]
+funds = { KR = ["122630 KODEX 레버리지"] }
+buy = "weekday < 5"
+sell = "open"
+also = { KR = ["069500 KODEX 200", "229200 KODEX 코스닥150", "233740 KODEX 코스닥150레버리지", "091160 KODEX 반도체"] }

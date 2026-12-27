@@ -14,10 +14,10 @@ import rsHistoryJson from "@/data/rs-history.json"
 import sectorsJson from "@/data/sectors.json"
 import statsJson from "@/data/stats.json"
 import stocksJson from "@/data/stocks.json"
-import strategiesJson from "@/data/strategies.json"
 import strategyLinesJson from "@/data/strategy-lines.json"
 import tradesJson from "@/data/trades.json"
 import trendJson from "@/data/trend.json"
+import { boardData } from "@/lib/board-data"
 import { CONTRACT } from "@/lib/contract"
 import { ideasData } from "@/lib/ideas"
 import { monthsOf, type MonthLine } from "@/lib/odds"
@@ -26,7 +26,7 @@ import type { IdeaItem, Market, Report, Stage } from "@/lib/schemas"
 import { KEYS, STRATEGIES, type StrategyKey } from "@/lib/strategies"
 import { shareOf, universeData } from "@/lib/universe"
 
-export { ideasData, shareOf, universeData }
+export { boardData, ideasData, shareOf, universeData }
 
 // Parsed once when the build loads this module: invalid data fails `next build`, never a page at runtime.
 export const reportsData = CONTRACT.reports.parse(reportsJson)
@@ -45,7 +45,6 @@ export const growthData = CONTRACT.growth.parse(growthJson)
 export const rankData = CONTRACT.rank.parse(rankJson)
 export const tradesData = CONTRACT.trades.parse(tradesJson)
 export const trendData = CONTRACT.trend.parse(trendJson)
-export const boardData = CONTRACT.strategies.parse(strategiesJson)
 export const linesData = CONTRACT["strategy-lines"].parse(strategyLinesJson)
 
 const labels = new Map(clubsData.clubs.map((c) => [c.key, c.label]))

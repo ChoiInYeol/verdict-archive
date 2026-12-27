@@ -39,8 +39,18 @@ def with_dividends(symbol: str) -> pd.Series:
 
 def fetch_yahoo_index(ticker: str, cache_name: str) -> pd.Series:
     """Daily closes of an index, a fund or the dollar, stored as IDX_{cache_name} and brought up to the last finished session."""
+    return _stored(ticker, cache_name, ["open", "close"] if (ticker, cache_name) in INDEX_FUNDS.values() else ["close"])["close"].sort_index()
+
+
+def fund_bars(ticker: str, cache_name: str) -> pd.DataFrame:
+    """The same store with what a day's bar has besides, for a strategy that trades the fund itself (factory/trade.py). Distributions are reinvested."""
+    columns = ["open", "high", "low", "close"]
+    return _stored(ticker, cache_name, columns)[columns].sort_index()
+
+
+def _stored(ticker: str, cache_name: str, columns: list[str]) -> pd.DataFrame:
     key, market = f"IDX_{cache_name}", yahoo.market_of(ticker)
-    path, end, columns = lake.SILVER_PRICES / f"{key}.csv", closed_bar_end(market), ["open", "close"] if (ticker, cache_name) in INDEX_FUNDS.values() else ["close"]
+    path, end = lake.SILVER_PRICES / f"{key}.csv", closed_bar_end(market)
     stored = read_price_csv(path) if path.exists() else pd.DataFrame()
     stored = stored.loc[stored.index <= pd.Timestamp(end)] if len(stored) else stored
     held = {ticker: stored.index[-1].date()} if len(stored) else {}  # only the sessions after it are built from hours
@@ -50,7 +60,7 @@ def fetch_yahoo_index(ticker: str, cache_name: str) -> pd.Series:
         # A Korean holiday unknown to Yahoo repeats the close before, without volume. A real session may lack its volume too.
         return days[(days["volume"] > 0) | (days["close"] != days["close"].shift())] if market == "KR" else days
 
-    if not set(columns) <= set(stored.columns) and len(whole := ask(FIRST_DAY)):  # nothing is stored, or a fund's closes alone
+    if not set(columns) <= set(stored.columns) and len(whole := ask(FIRST_DAY)):  # nothing is stored, or less of each day than is asked for now
         stored = write_silver_prices(key, whole[columns], out_dir=lake.SILVER_PRICES)
     elif stored.empty:
         raise RuntimeError(f"Yahoo returned nothing for {ticker}")
@@ -62,7 +72,7 @@ def fetch_yahoo_index(ticker: str, cache_name: str) -> pd.Series:
         stored = write_silver_prices(key, pd.concat([stored, known.to_frame("close")]), out_dir=lake.SILVER_PRICES)
     if (end - stored.index[-1].date()).days > 10:
         raise RuntimeError(f"benchmark {cache_name} is stale after refresh (requested through {end})")
-    return stored["close"].sort_index()
+    return stored
 
 
 def load_kospi() -> pd.Series:

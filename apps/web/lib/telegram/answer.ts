@@ -1,5 +1,6 @@
 import "server-only"
 
+import { fundNamed, fundOf } from "@/lib/board-data"
 import { boardData, ideasData, largest, marketData, navData, oddsLines, rankData, stocksData, strategiesData, tradesData, universeData, type FollowedStrategy } from "@/lib/data"
 import type { History } from "@/lib/prices/contract"
 import { knownOf, latest } from "@/lib/prices/latest"
@@ -17,7 +18,8 @@ import type { RangeKey } from "../ranges.ts"
 import { findShares, indexOf, type Index } from "../search.ts"
 import { amountText, DEFAULT_CAPITAL } from "../sizing.ts"
 import { KEYS, strategyPath, type StrategyKey } from "../strategies.ts"
-import { leadersOf, leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, twinOf } from "./board.ts"
+import { pastOf, type Pasts } from "../trade.ts"
+import { leadersOf, leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "./board.ts"
 import { bookCard, bookPages } from "./book.ts"
 import type { Card } from "./card.ts"
 import { marketCard, MARKET_PERIODS, returnCard, RETURN_PERIODS } from "./compare.ts"
@@ -78,6 +80,14 @@ async function pricesOf(ticker: string, symbol: string, since: Date): Promise<Hi
   }
 }
 
+/** The sessions of the funds that strategies trade, since what is held now was bought. */
+async function pastsOf(trading: BoardStrategy[]): Promise<Pasts> {
+  const since = new Map<string, number>()
+  for (const { trade, beside } of trading) for (const { ticker } of trade!.funds) since.set(ticker, Math.min(since.get(ticker) ?? Infinity, Date.parse(trade!.held?.since ?? boardData.markets.find((m) => m.key === beside)!.as_of)))
+  const found = await Promise.all([...since].map(async ([ticker, day]) => [ticker, await pricesOf(ticker, knownOf([ticker])[0]!.symbol, new Date(day - 10 * 86_400_000))] as const))
+  return Object.fromEntries(found.flatMap(([ticker, own]) => (own && own !== "unknown" ? [[ticker, pastOf(own)]] : [])))
+}
+
 /** What the strategies hold, or with an amount how many shares of each to buy. */
 async function book(strategies: FollowedStrategy[], capital: number | null, page: number, now: Date): Promise<Answer> {
   const items = strategies.flatMap((s) => [...s.items, ...s.leaving]), quotes = capital === null ? await pricesNow([...new Set(items.map((i) => i.ticker)), "KOSPI", "SP500", "NASDAQ100", "USDKRW"]) : {}
@@ -110,12 +120,12 @@ async function strategy(found: BoardStrategy[], words: string, { page = 1, capit
   if (!s) return { text: `? ${words}\n/strategy ${boardData.strategies.find((own) => own.kind === "factor")!.title}`, press: [[go("RANK", "/rank"), go("REGIME", "/regime")]] }
   if (each.length > 1) return { text: `${words}?${each.length > OFFERED ? ` +${each.length - OFFERED}` : ""}`, press: opened(each, false) }
   if (followed) return book([followed], capital, page, now)
-  const twin = twinOf(boardData, s), pages = strategyPages(s), where = s.beside.toLowerCase()
+  const twin = twinOf(boardData, s), pages = strategyPages(s), where = s.beside.toLowerCase(), pasts = await pastsOf(tradingOf(boardData, s))
   return {
-    card: strategyCard(boardData, s, now, page),
+    card: strategyCard(boardData, s, now, page, pasts),
     press: [
       ...paged(`/strategy ${s.key}`, Math.min(page, pages), pages), ...(twin ? [byCountry((country) => `/strategy ${(country === where ? s : twin).key}`, s.beside)] : []),
-      ...(s.mix ? opened(held(boardData, s.mix)[0]?.strategies ?? []) : picks([...(s.holding?.held ?? []), ...(s.holding?.waiting ?? [])])), ...(s.fund ? [[go(s.fund.name, `/stock ${s.fund.code}`)]] : []),
+      ...(s.mix ? opened(held(boardData, s.mix)[0]?.strategies ?? [], s.market !== "ALL") : picks([...(s.trade?.funds ?? []), ...(s.holding?.held ?? []), ...(s.holding?.waiting ?? [])])), ...(s.fund && !s.trade ? [[go(s.fund.name, `/stock ${s.fund.code}`)]] : []),
       [go("RANK", `/rank ${where}`), go("REGIME", `/regime ${where}`), onSite(boardPath(s.key))],
     ],
   }
@@ -128,7 +138,7 @@ const unknown = (words: string): Answer => ({ text: `? ${words}\n${EXAMPLES}`, p
 const CHARTS = ["3M", "6M", "1Y", "3Y", "5Y", "10Y"] as const
 
 async function stock({ query, capital }: Intent, strategies: FollowedStrategy[], now: Date): Promise<Answer> {
-  const { words, range } = rangeOf(query), sought = words ? seek(shares(), words) : null, sum = sumOf(capital)
+  const { words: typed, range } = rangeOf(query), words = fundNamed(typed) ?? typed, sought = words ? seek(shares(), words) : null, sum = sumOf(capital)
   const periods = (ask: string): Button[][] => [CHARTS.map((key) => turn(key, `/stock ${ask} ${key} ${sum}`, key === range))]
   if (!words) return { text: EXAMPLES, press: [...choices((["KOSPI", "SP500", "NASDAQ100"] as const).map((key) => ({ name: INDEX[key], ask: INSTRUMENTS[key].name }))), ...picks(strategies.flatMap((s) => s.items))] }
   // A strategy goes by its whole name, unless a share or an index has the same; the shares that the name only resembles are a press away.
@@ -147,8 +157,8 @@ async function stock({ query, capital }: Intent, strategies: FollowedStrategy[],
     if (korean && past === "unknown") past = await pricesOf(code, `${code}.KQ`, since)
     if (past === "unknown") return nobody()
     if (!past) return { text: SILENT }
-    const market = korean ? "KR" as const : "US" as const
-    return { card: priceCard({ title: korean ? past.name ?? code : code, sub: [korean ? code : past.name, PLACE[market]].filter(Boolean).join(", "), market, index: false }, past, range, now), press: periods(code) }
+    const market = korean ? "KR" as const : "US" as const, traders = boardData.strategies.filter((s) => s.trade?.funds.some((f) => f.ticker === code))
+    return { card: priceCard({ title: korean ? fundOf(code)?.name ?? past.name ?? code : code, sub: [korean ? code : past.name, PLACE[market]].filter(Boolean).join(", "), market, index: false }, past, range, now), press: [...periods(code), ...opened(traders)] }
   }
   const page = sharePage(sought.ticker)!, held = strategies.some((s) => s.items.some((i) => i.ticker === sought.ticker && i.signal))
   const [past, others] = await Promise.all([page.share.symbol ? pricesOf(sought.ticker, page.share.symbol, since) : null, held ? pricesNow(["KOSPI", "SP500", "NASDAQ100", "USDKRW"]) : {}]), known = past === "unknown" ? null : past

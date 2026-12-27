@@ -8,6 +8,7 @@
     rebalance = "monthly"                     # daily, weekly, monthly, quarterly
     made = "2026-12-23"                       # only for a rule thought of after seeing results: its past is no evidence, only
                                               # the days after this one are
+    tried = 1400                              # about how many settings were looked at before it was chosen, all of the same search; its page says so
 
     [show]                                    # on the board of strategies, on a page of its own, in the API and in the bot; a file without it is only studied
     family = "momentum"                       # one of FAMILIES in verdict/site/catalog.py
@@ -68,10 +69,26 @@
     [limits]
     some = ["rs", "upside"]                   # parameters of a sweep of which at least one is not 0
 
+A strategy that goes in and out of a few funds (factory/trade.py) has this in place of everything from [signal] on, and [show] says in
+words when it buys and sells (buy, sell). All of its money is in one of the funds or in none:
+
+    [trade]
+    funds = { KR = ["122630 KODEX 레버리지"], US = ["TQQQ", "SOXL"] }   # by the country of `universe`: code and name
+    buy = "place < $weak"                     # a test at each close; bought at that close
+    sell = "place > $strong"                  # a test at each later close, sold at it; "open": at the next open
+    keep = "gap > $gap"                       # with sell = "open": held to the close if this is so at the open, and longer if `buy` is so there
+    rank = "-place"                           # of several that may be bought, the one where this is highest
+    at = "open"                               # both orders go to the open after the close that decided, instead of to that close
+    watch = { US = "QQQ" }                    # a fund whose closes are the field `watched`; [show] may name it as {watch}
+    also = { US = ["QQQ", "SMH"] }            # funds on which its page shows the same rule, so that a reader sees whether it is luck
+
+Its fields are those of a day's bar, open high low close, and gap: the open over the close before, less 1; place: where the close lies between
+the low, 0, and the high, 1; weekday: 1 is Monday.
+
 A strategy of strategies holds other files in equal parts and looks at them anew each month. It has this in place of everything from [params] on:
 
     [mix]
-    of = ["momentum", "value"]                # files of the same lists
+    of = ["momentum", "value"]                # files of the same lists; whole keys (value-kr) where `universe` is ALL, of both countries
     by = "year"                               # all: every one of them; year: the best of the last twelve months; state: the best of the
     pick = 3                                  # months that began with the market in its present state (factory/mix.py)
 """
@@ -88,12 +105,15 @@ from verdict import lake
 from verdict.factory.engine import Exits
 
 FOLDER = lake.ROOT / "strategies"
-KNOWN = {"": {"name", "source", "idea", "note", "made", "universe", "rebalance", "after", "show", "follow", "params", "words", "signal", "filters", "market", "portfolio", "exit", "search", "limits", "mix"},
-         "show": {"family", "by", "but", "fund"}, "follow": {"key", "place", "against", "folder"}, "mix": {"of", "by", "pick"}, "signal": {"score"}, "market": {"on", "check"}, "portfolio": {"hold", "size", "keep", "weight", "parked", "reweight"},
+SHARES = {"rebalance", "after", "words", "signal", "filters", "market", "portfolio", "exit", "search", "limits"}  # what only a file that ranks shares has
+KNOWN = {"": {"name", "source", "idea", "note", "made", "tried", "universe", "show", "follow", "params", "mix", "trade"} | SHARES,
+         "show": {"family", "by", "but", "fund", "buy", "sell"}, "follow": {"key", "place", "against", "folder"}, "mix": {"of", "by", "pick"}, "trade": {"funds", "buy", "sell", "keep", "rank", "at", "watch", "also"},
+         "signal": {"score"}, "market": {"on", "check"}, "portfolio": {"hold", "size", "keep", "weight", "parked", "reweight"},
          "exit": {"risk", "stop", "stop_part", "take", "take_part", "even", "trail", "atr", "when", "days", "refill", "cooldown"}, "limits": {"some"}}
 ALWAYS = 1e6  # times `hold`: more places than any list has, so that even a share without a rank stays
 REBALANCE = ("daily", "weekly", "monthly", "quarterly")
 MIXED = ("all", "year", "state")
+BOTH = "ALL"  # the `universe` of a strategy of strategies that holds some of both countries
 PARKED = ("cash", "allweather", "four", "index")
 REWEIGHT = {False: 0, True: 1, "changes": 2}  # as factory/engine.py counts them
 
@@ -136,6 +156,25 @@ class Plan:
 
 
 @dataclass(frozen=True)
+class Trade:
+    """What a strategy that goes in and out of funds does (factory/trade.py), every choice made."""
+    market: str
+    funds: tuple[str, ...]
+    buy: str
+    sell: str
+    keep: str | None = None
+    rank: str | None = None
+    watch: str | None = None
+    late: bool = False  # traded at the open after the close that decided
+
+
+def named(text: str) -> tuple[str, str]:
+    """A fund as a file has it, "069500 KODEX 200": its code and its name, which for an American one is the code."""
+    code, _, name = text.partition(" ")
+    return code, name or code
+
+
+@dataclass(frozen=True)
 class Spec:
     key: str
     doc: dict
@@ -151,21 +190,39 @@ class Spec:
     @property
     def fund(self) -> tuple[str, str] | None:
         """The code and the name of the ETF that can be bought instead."""
-        code, _, name = (self.show or {}).get("fund", {}).get(self.doc["universe"], "").partition(" ")
-        return (code, name or code) if code else None
+        own = (self.show or {}).get("fund", {}).get(self.doc["universe"])
+        return named(own) if own else None
 
     @property
     def mix(self) -> dict | None:
         """What a strategy of strategies holds, `of` by their keys on the same list."""
-        own = self.doc.get("mix")
-        return own and {"pick": len(own["of"]), **own, "of": [f"{name}-{self.doc['universe'].lower()}" for name in own["of"]]}
+        own, where = self.doc.get("mix"), self.doc["universe"]
+        return own and {"pick": len(own["of"]), **own, "of": [name if where == BOTH else f"{name}-{where.lower()}" for name in own["of"]]}
+
+    @property
+    def trade(self) -> Trade | None:
+        own, where, params = self.doc.get("trade"), self.doc["universe"], self.doc.get("params", {})
+        if own is None:
+            return None
+        tests = {name: _fill(own[name], params) for name in ("buy", "sell", "keep", "rank") if name in own}
+        return Trade(where, tuple(code for code, _ in self.funds()), **tests, watch=self.watch and self.watch[0], late=own.get("at", "close") == "open")
+
+    @property
+    def watch(self) -> tuple[str, str] | None:
+        """Code and name of the fund that one that trades funds goes by."""
+        own = self.doc["trade"].get("watch", {}).get(self.doc["universe"])
+        return named(own) if own else None
+
+    def funds(self, which: str = "funds") -> list[tuple[str, str]]:
+        """Code and name of those it trades, or of those it is shown on as well (also)."""
+        return [named(text) for text in self.doc["trade"].get(which, {}).get(self.doc["universe"], [])]
 
     @property
     def rule(self) -> str:
         """Another one when the file asks for other trades, and the same one when a plan learns to do something this file does not ask for."""
         def said(own) -> dict:
             return {f.name: said(value) if is_dataclass(value) else value for f in fields(own) if (value := getattr(own, f.name)) != f.default}
-        return hashlib.sha256(repr(self.mix or said(self.plan())).encode()).hexdigest()[:12]
+        return hashlib.sha256(repr(self.mix or said(self.trade or self.plan())).encode()).hexdigest()[:12]
 
     def grid(self) -> list[tuple[int, ...]]:
         """Every setting but those with all of [limits] some at 0."""
@@ -192,8 +249,8 @@ class Spec:
         return tuple(at)
 
     def plan(self, at: tuple[int, ...] | None = None) -> Plan:
-        if self.mix:
-            raise SpecError(f"{self.key} holds other strategies and has no plan of its own")
+        if self.mix or self.trade:
+            raise SpecError(f"{self.key} {'holds other strategies' if self.mix else 'trades funds'} and has no plan for shares")
         doc = {k: dict(v) if isinstance(v, dict) else v for k, v in self.doc.items() if k != "search"}
         for (path, values), i in zip(self.axes.items(), at if at is not None else self.base(), strict=True):
             put(doc, path, values[i])
@@ -267,12 +324,21 @@ def _plan(key: str, doc: dict) -> Plan:
 
 
 def _checked(spec: Spec) -> Spec:
-    if not spec.mix:
+    kind = next((name for name in ("mix", "trade") if name in spec.doc), None)
+    if not kind:
         spec.plan()
-    elif extra := set(spec.doc) - KNOWN[""] | set(spec.doc["mix"]) - KNOWN["mix"] | set(spec.doc) & {"params", "signal", "filters", "market", "portfolio", "exit", "search"}:
-        raise SpecError(f"{spec.key}: {', '.join(sorted(extra))} has no place in a strategy of strategies")
-    elif spec.mix.get("by") not in MIXED or not 0 < spec.mix["pick"] <= len(spec.mix["of"]):
-        raise SpecError(f"{spec.key}: [mix] by is one of {MIXED}, and pick no more than there are in `of`")
+        return spec
+    if extra := set(spec.doc) - KNOWN[""] | set(spec.doc[kind]) - KNOWN[kind] | set(spec.doc.get("show", {})) - KNOWN["show"] | set(spec.doc) & (SHARES | ({"params", "trade"} if kind == "mix" else set())):
+        raise SpecError(f"{spec.key}: {', '.join(sorted(extra))} has no place in a strategy with a [{kind}] table")
+    if kind == "mix":
+        if spec.mix.get("by") not in MIXED or not 0 < spec.mix["pick"] <= len(spec.mix["of"]):
+            raise SpecError(f"{spec.key}: [mix] by is one of {MIXED}, and pick no more than there are in `of`")
+        if spec.doc["universe"] == BOTH and spec.mix["by"] != "all":
+            raise SpecError(f"{spec.key}: one that holds some of both countries holds all of them; their markets have no state in common")
+    elif lacking := {"buy", "sell"} - set(spec.doc["trade"]) or not spec.funds() and {"funds"}:
+        raise SpecError(f"{spec.key}: [trade] needs {', '.join(sorted(lacking))}")
+    elif spec.doc["trade"].get("at", "close") not in ("close", "open") or spec.trade.sell == "open" and spec.trade.late or spec.trade.keep and spec.trade.sell != "open":
+        raise SpecError(f"{spec.key}: `at` is close or open, and neither at = \"open\" nor a sale at a close goes with what a night does")
     return spec
 
 
@@ -282,7 +348,7 @@ def read(path: Path) -> list[Spec]:
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as problem:
         raise SpecError(f"{path.name}: {problem}") from None
-    for need in ("name", "source", "universe", "mix" if "mix" in doc else "signal"):
+    for need in ("name", "source", "universe", *(["signal"] if not {"mix", "trade"} & set(doc) else [])):
         if need not in doc:
             raise SpecError(f"{path.name}: {need} is missing")
     lists = doc["universe"]
@@ -306,9 +372,9 @@ def _all() -> list[Spec]:
 
 def every() -> list[Spec]:
     """Those that trade shares by a plan of their own."""
-    return [spec for spec in _all() if not spec.mix]
+    return [spec for spec in _all() if not spec.mix and not spec.trade]
 
 
 def shown() -> list[Spec]:
-    """Those on the board, strategies of strategies among them."""
+    """Those on the board, those that trade funds and strategies of strategies among them."""
     return [spec for spec in _all() if spec.show]

@@ -12,7 +12,7 @@ const PLACED = { KR: "한국 전략", US: "미국 전략", ALL: "한국·미국 
 
 /**
  * All that can be drawn. A strategy stands beside its index without dividends, as it has none, and beside the ETF of the same idea; a strategy
- * of strategies beside the one that holds all of them. The followed ones are shown together, each with the index it has to beat.
+ * of strategies beside the others of its country, or else beside those it holds. The followed ones are shown together, each with the index it has to beat.
  */
 export function choicesOf(board: Board, { lines }: Lines, followed: { key: string; name: string; index: string }[]): Choice[] {
   const strategies = new Map(board.strategies.map((s) => [s.key, s])), index = new Map(board.markets.map((m) => [m.key, m.index.key]))
@@ -23,7 +23,10 @@ export function choicesOf(board: Board, { lines }: Lines, followed: { key: strin
       const [one, ...others] = [...followed].sort((a, b) => Number(b.key === key) - Number(a.key === key))
       return [one!.index, ...others.flatMap((other) => [other.key, other.index])]
     }
-    if (own?.mix) return [`${index.get(own.beside)}:price`, ...board.strategies.filter((s) => s.mix && s.market === own.market).map((s) => s.key)]
+    if (own?.mix) {
+      const others = board.strategies.filter((s) => s.mix && s.market === own.market && s !== own).map((s) => s.key)
+      return [`${index.get(own.beside)}:price`, ...(others.length ? others : own.mix.of)]
+    }
     if (own) return [`${index.get(own.beside)}:price`, ...(own.fund ? [`fund:${own.fund.code}`] : [])]
     return kind === "fund" ? [index.get(funds.get(key)!)!] : lines.filter((l) => l.kind === "index").map((l) => l.key).filter((other) => other !== key).slice(0, 1)
   }

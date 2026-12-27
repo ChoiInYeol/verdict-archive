@@ -55,6 +55,6 @@ export function held(board: Board, mix: NonNullable<BoardStrategy["mix"]>) {
 
 /** The best of each year among the strategies of a market, without those made of others. */
 export const bestOf = (board: Board, market: Market | "ALL") => board.years.map((year, at) => {
-  const own = ranked(rowsOf(board).filter((r) => r.kind === "factor" || r.kind === "followed"), "cagr", market).filter((r) => r.own.years[at] != null)
+  const own = ranked(rowsOf(board).filter((r) => r.path && r.kind !== "mix"), "cagr", market).filter((r) => r.own.years[at] != null)
   return { year, best: own.sort((a, b) => b.own.years[at]! - a.own.years[at]!)[0] ?? null }
 })

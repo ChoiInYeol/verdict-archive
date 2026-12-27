@@ -264,7 +264,7 @@ def collect_metrics() -> dict:
         board = json.loads(lake.GOLD_BOARD.read_text(encoding="utf-8"))
         metrics["board_as_of"], waiting = board["as_of"], undecided_on_board(board)
         metrics["undecided"] = None if metrics["undecided"] is None else metrics["undecided"] + waiting
-        metrics["not_on_board"] = [s.key for s in spec.shown() if "follow" not in s.doc and s.key not in board["strategies"] and s.key not in board["mixes"]]
+        metrics["not_on_board"] = [s.key for s in spec.shown() if "follow" not in s.doc and not any(s.key in board[held] for held in ("strategies", "trades", "mixes"))]
     except Exception:
         metrics["board_as_of"] = None
     try:

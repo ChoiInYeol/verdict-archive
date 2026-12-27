@@ -24,9 +24,9 @@ def monthly(line: pd.Series, before: pd.Series) -> pd.Series:
 
 def choose(months: pd.DataFrame, state: pd.Series, month: pd.Period, by: str, pick: int) -> list[str]:
     """What to hold in `month`, by the months before it."""
-    known = months[:month - 1]
     if by == "all":
         return list(months.columns)
+    known = months[:month - 1]
     if by == "year":
         score = known.iloc[-YEAR:].sum(min_count=YEAR)
     else:

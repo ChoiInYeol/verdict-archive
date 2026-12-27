@@ -1,0 +1,23 @@
+name = "오버나잇 (갭상승 보유)"
+source = "Ham, Ryu, Webb & Yu (2023), How do investors react to overnight returns? Evidence from Korea"
+idea = "종가에 사서 다음 거래일 시가에 팔되, 1% 넘게 올라 시작한 날에는 종가까지 보유합니다. 코스닥 150은 크게 올라 시작한 날 장중에도 더 오르는 일이 많았습니다."
+note = "코스피 200과 반도체 ETF에서는 나오지 않은 결과다. 1%를 0.5%, 1.5%, 2%로 바꿔도 2020년부터 모두 연 20%를 넘었다"
+made = "2026-12-28"
+tried = 1400
+universe = ["KR"]
+
+[show]
+family = "trade"
+buy = "월요일부터 목요일까지 종가에 매수"
+sell = "다음 거래일 시가에 매도. 시가가 전일 종가보다 1% 넘게 높으면 팔지 않고 보유하되, 금요일에는 종가에 매도"
+fund = { KR = "233740 KODEX 코스닥150레버리지" }
+
+[params]
+gap = 0.01
+
+[trade]
+funds = { KR = ["233740 KODEX 코스닥150레버리지"] }
+buy = "weekday < 5"
+sell = "open"
+keep = "gap > $gap"
+also = { KR = ["229200 KODEX 코스닥150", "122630 KODEX 레버리지", "069500 KODEX 200", "091160 KODEX 반도체"] }

@@ -1,4 +1,4 @@
-import { INSTRUMENTS, isInstrument } from "@/lib/prices/instruments"
+import { knownOf } from "@/lib/prices/latest"
 import { shelfLife } from "@/lib/prices/session"
 import { history, UnknownSymbol } from "@/lib/prices/yahoo"
 import { shareOf } from "@/lib/universe"
@@ -6,12 +6,11 @@ import { shareOf } from "@/lib/universe"
 const YEAR = 365 * 86_400_000
 const YEARS = 5 // at least; further back when a club wrote about the share earlier
 
-/** Daily bars of one share or index for its chart. Answers are kept at Vercel's CDN, so Yahoo is asked once for all readers. */
+/** Daily bars of one share, fund or index. Answers are kept at Vercel's CDN, so Yahoo is asked once for all readers. */
 export async function GET(_: Request, { params }: RouteContext<"/api/prices/[ticker]">) {
   const { ticker } = await params
-  const share = shareOf(ticker)
-  const known = share ? { symbol: share.symbol, market: share.market } : isInstrument(ticker) ? INSTRUMENTS[ticker] : null
-  if (!known?.symbol) return answer({ error: "unknown" }, 404, 86_400)
+  const share = shareOf(ticker), [known] = knownOf([ticker])
+  if (!known) return answer({ error: "unknown" }, 404, 86_400)
   const written = share?.since ? Date.parse(share.since) - YEAR : Infinity
   try {
     const body = await history(ticker, known.symbol, new Date(Math.min(Date.now() - YEARS * YEAR, written)))

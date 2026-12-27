@@ -102,12 +102,24 @@ MARKET_STATES: dict[str, tuple[str, str]] = {
 
 # What the strategies on the board have in common, by the `family` of their files: name, and the idea behind it.
 FAMILIES: dict[str, tuple[str, str]] = {
-    "momentum": ("모멘텀", "많이 오른 종목을 삽니다."), "trend": ("추세", "지수가 오를 때만 주식을 보유합니다."), "value": ("저평가·낙폭", "이익이나 자산에 비해 싸거나 많이 내린 종목을 삽니다."),
+    "trade": ("단기 매매", "ETF를 하룻밤이나 며칠만 보유합니다."),
+    "momentum": ("모멘텀", "많이 오른 종목을 삽니다."), "trend": ("추세", "지수가 오를 때만 보유합니다."), "value": ("저평가·낙폭", "이익이나 자산에 비해 싸거나 많이 내린 종목을 삽니다."),
     "quality": ("퀄리티", "돈을 잘 버는 회사를 삽니다."), "defensive": ("저변동성", "주가가 덜 출렁이는 종목을 삽니다."), "small": ("소형주", "작은 회사를 삽니다."),
     "multi": ("멀티팩터", "여러 기준을 함께 봅니다."), "mix": ("전략 배분", "위의 전략 여러 개에 나눠 투자합니다."),
 }
 COUNTRIES: dict[str, str] = {"KR": "한국", "US": "미국"}
 POOLS: dict[str, str] = {**INDEXES, "REPORTS": "학회 리포트 종목", "POOL": "한국·미국 대표 지수 종목과 학회 리포트 종목", "KR": "코스피 200과 코스닥 150 종목", "US": "S&P 500과 나스닥 100 종목"}
+
+# For a strategy that trades funds, by country: when an order for the open or the close is sent, on Korea's clock, and what tax there is.
+ORDERS: dict[str, dict[str, str]] = {
+    "KR": {"open": "시가는 08:30~09:00 동시호가에 주문합니다.", "close": "종가는 15:20~15:30 동시호가에 주문하거나, 종가가 정해진 뒤 15:40~16:00 시간외 종가로 주문합니다."},
+    "US": {"open": "시가는 23:30(서머타임 22:30) 전에 주문합니다.", "close": "종가는 06:00(서머타임 05:00)에 정해지고, 마감 뒤 애프터마켓에서도 주문할 수 있습니다."},
+}
+TAXES: dict[str, str] = {
+    "KR": "수익률에서 빼지 않았습니다. 레버리지 ETF는 매매차익과 과표기준가 상승분 중 적은 쪽에 배당소득세 15.4%를 냅니다. 국내 주식과 그 선물에서 난 이익은 과표기준가에 넣지 않아 대개 적지만, 증권사 앱에서 "
+          "과표기준가를 확인하세요. KODEX 200처럼 국내 주식만 담은 ETF는 매매차익에 세금이 없습니다.",
+    "US": "수익률에서 빼지 않았습니다. 한 해 이익에서 250만원을 뺀 금액에 양도소득세 22%를 냅니다.",
+}
 
 # Retired strategies that the parameter tests still show, as the evidence for retiring them.
 RETIRED: dict[str, str] = {"W_allweather_chandelier": "리포트 종목을 사서 고점에서 크게 내리면 매도 (예전 전략)",

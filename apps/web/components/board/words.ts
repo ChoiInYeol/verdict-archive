@@ -1,11 +1,11 @@
 import type { Board, BoardStrategy, LineKind, Market } from "@/lib/schemas"
 
 import { bestOf } from "../../lib/board.ts"
-import { num, pct, rounded } from "../../lib/format.ts"
+import { date, num, pct, rounded } from "../../lib/format.ts"
 import { josa } from "../../lib/josa.ts"
 
 /** What a line of the board is, in the word of its mark. */
-export const KINDS: Record<LineKind, string> = { followed: "매일 알림", factor: "전략", mix: "전략 배분", index: "지수", fund: "ETF" }
+export const KINDS: Record<LineKind, string> = { followed: "매일 알림", factor: "전략", trade: "ETF 매매", mix: "전략 배분", index: "지수", fund: "ETF" }
 /** Fewer months than this may be chance, and the page says so. */
 const FEW = 12
 
@@ -40,9 +40,17 @@ export function switchingText(board: Board, market: Market): string {
   return `${first}${better.length > 0 === best.length > 0 ? "고" : "지만"}, ${then}.`
 }
 
-/** What the ETF of the same idea made beside the strategy itself, for a reader who would rather buy one fund. */
-export function fundText({ cagr, fund }: Pick<BoardStrategy, "cagr" | "fund">, since: number): string | null {
+/** That a rule was made after a look at the very years it is shown on. */
+export const madeText = ({ made, tried }: Pick<BoardStrategy, "made" | "tried">) =>
+  (made ? `${tried ? `약 ${num(tried)}가지 조건을 시험해 ` : ""}${date(made)}에 정한 규칙이라, 앞으로의 수익률은 이보다 낮을 수 있습니다.` : null)
+
+/** 1.04, 4.9: a payoff or a TPI near 1 needs its second digit. */
+export const ratioText = (value: number) => num(value, value < 2 ? 2 : 1)
+
+/** What the ETF of the same idea made beside the strategy itself, for a reader who would rather buy one fund. For one that trades funds, what simply holding the fund made. */
+export function fundText({ cagr, fund, trade }: Pick<BoardStrategy, "cagr" | "fund" | "trade">, since: number): string | null {
   if (!fund || fund.cagr === null || cagr === null) return null
+  if (trade) return `${josa(fund.name, "을/를")} 계속 보유했다면 ${since}년부터 연평균 ${pct(fund.cagr, 1, false)}, 최대 낙폭 ${pct(fund.mdd)}였습니다.`
   const lead = rounded(fund.cagr, 1) - rounded(cagr, 1)
   return `비슷한 방식의 ETF인 ${josa(fund.name, "은/는")} ${since}년부터 연평균 ${pct(fund.cagr, 1, false)}로 이 전략${lead === 0 ? "과 같았습니다" : `보다 ${num(Math.abs(lead), 1)}%p ${lead > 0 ? "높았습니다" : "낮았습니다"}`}.`
 }

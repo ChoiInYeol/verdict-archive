@@ -110,6 +110,14 @@ def carried(shown: pd.Series, frozen: pd.Series, earned: pd.Series) -> pd.Series
     return pd.concat([kept, (kept.iloc[-1] * earned[earned.index > kept.index[-1]] / earned[:kept.index[-1]].iloc[-1]).round(2)])
 
 
+def in_won(level: pd.Series, market: str, days: pd.DatetimeIndex) -> pd.Series:
+    """An index, a fund or an account of a country on these days, in won: 100 on the first of them."""
+    def on_days(own: pd.Series) -> pd.Series:
+        return own.reindex(own.index.union(days)).ffill()[days]
+    worth = on_days(level) * (on_days(load_usdkrw().dropna()) if market == "US" else 1.0)
+    return (100 * worth / worth.iloc[0]).round(2)
+
+
 def rivals(days: pd.DatetimeIndex) -> dict[str, pd.Series]:
     """The KOSPI and the lines of prices/benchmarks.py, distributions reinvested, in won: 100 on the first of `days`."""
     known, dollar = pd.read_csv(lake.GOLD_BENCHMARKS, index_col=0, parse_dates=True), load_usdkrw().dropna()

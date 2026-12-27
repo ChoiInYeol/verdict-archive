@@ -27,7 +27,7 @@ data/silver/
   reports/markdown/{school}/*.md       전사본
   reports/parsed.csv, parse_issues.csv 리포트마다 한 행, 읽다가 생긴 문제
   reports/first_seen.json              리포트를 처음 받은 날
-  prices/{KR|US|IDX}_{코드}.csv *      일봉. 지수(IDX)는 종가만, 벤치마크로 쓰는 QQQ, SPY, KODEX 코스피TR은 시가도 있다
+  prices/{KR|US|IDX}_{코드}.csv *      일봉. 지수(IDX)는 종가만, 벤치마크로 쓰는 QQQ, SPY, KODEX 코스피TR은 시가도, 전략이 사고파는 ETF는 고가와 저가까지 있다
   reference/corrections.json           사람이 원문과 대조한 교정
   reference/kr_boards.json             코스피인지 코스닥인지. 시세 배치가 쓰고 export가 읽는다
   reference/kr_name_ticker.json        종목명으로 찾은 코드
@@ -42,8 +42,8 @@ data/gold/
   strategy/exits.json                  두 전략에 손절과 익절을 더하면 어땠을지. PC에서 `va factory exits`로 만든다 (ALPHA-FACTORY.md)
   strategy/backtest.json, backtest-top3.json  2020년부터의 백테스트와 마지막 1년의 판단. 전략을 더할 때 한 번만 만든다 (STRATEGY.md)
   strategies/past/{키}.json            전략 순위에 올리기 전의 백테스트. 규칙마다 한 번 (STRATEGY.md)
-  strategies/decisions/{키}.jsonl      전략 순위의 매달 결정. 추가만 한다
-  strategies/board.json, lines.json    지금 보유 종목과 시장 상황, 2020년부터의 일별 값. 밤마다 쓴다
+  strategies/decisions/{키}.jsonl      팩터 전략의 매달 결정. 추가만 한다
+  strategies/board.json, lines.json    지금 보유 종목, ETF를 사고파는 전략의 주문과 최근 매매, 시장 상황, 2020년부터의 일별 값. 밤마다 쓴다
   signals/{날짜}.json                  2026-12-24까지 공개한 예전 전략의 신호. 다시 쓰지 않는다
   portfolio/ideas.json                 두 전략이 지금 보유할 것과 사고팔 것, 편입하고 편출한 종목의 수익률
   portfolio/ideas/{날짜}, ideas/top3/{날짜}  그날의 판단(듀얼 모멘텀, 상위 3종목). 다시 쓰지 않고, 같은 종가로 다시 판단하면 {날짜}_2에 쓴다

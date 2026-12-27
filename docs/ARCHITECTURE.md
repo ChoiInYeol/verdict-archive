@@ -24,9 +24,10 @@ flowchart LR
 |---|---|---|
 | `strategies/{키}.toml` | 규칙과 읽을 말. `["KR", "US"]`면 나라마다 하나씩 | 새 파일 |
 | `verdict/factory/past.py` | 올리기 전의 백테스트. PC에서 한 번 | `uv run va factory past KEY` |
+| `verdict/factory/engine.py`, `trade.py` | 규칙대로 사고판다. 앞의 것은 종목의 순위를 매겨 다음 시가에, 뒤의 것은 ETF 한두 개를 종가나 시가에 | 저절로 |
 | `verdict/factory/board.py` | 밤마다 판단하고, 결정을 적고, 일별 값을 잇는다. `mix.py`는 전략을 묶은 전략 | 저절로 |
 | `verdict/site/strategies.py` | 수익률, 시장 상황별 성적, ETF와의 비교를 페이지 자료로 | 저절로 |
-| `apps/web/lib/board.ts` | 순위, 지금 시장에 맞는 전략, 문장. 화면, API, 봇이 함께 쓴다 | 저절로 |
+| `apps/web/lib/board.ts`, `trade.ts` | 순위, 지금 시장에 맞는 전략, 문장. ETF를 사고파는 전략의 다음 주문. 화면, API, 봇이 함께 쓴다 | 저절로 |
 | `/strategy`, `/strategy/{키}`, `/strategy/compare`, `/api/strategies`, 봇 | 보여 준다 | 저절로 |
 
 ## 무엇을 바꾸려면 어디를 고치나
@@ -39,6 +40,7 @@ flowchart LR
 | 새 전략을 시험한다 | `strategies/*.toml` (코드가 아니라 파일) | [ALPHA-FACTORY.md](ALPHA-FACTORY.md) |
 | 전략을 전략 순위에 올린다 | 그 파일에 `[show]`를 적고 `uv run va factory past KEY` | `uv run va refresh --from strategies --to export`, `tests/test_board.py` |
 | 전략을 묶는 방법을 더한다(지금은 같은 금액, 최근 1년, 시장 상황) | `verdict/factory/mix.py`의 `choose`와 `spec.py`의 `MIXED` | `tests/test_board.py`가 앞날을 보지 않는지 확인한다 |
+| ETF를 사고파는 규칙의 새 형태(새 조건, 새 주문 시각) | `verdict/factory/trade.py`와 `spec.py`의 `[trade]`, 지금 시세로 이어 가는 `apps/web/lib/trade.ts` | `tests/test_trade.py`, `npm test`. 두 곳이 같은 날 같은 ETF를 보유하는지 견준다 |
 | 식에 쓸 자료를 더한다 | 과거는 `verdict/factory/panel.py`, 밤은 `verdict/factory/tonight.py`. 회계 자료는 `verdict/market/accounts.py` | 두 곳의 판단이 같은지 지난 두 달로 견준다 |
 | 크게 벌었던 방법들의 표나 연말 급락주 목록을 다시 만든다 | `verdict/research/`. 결과는 `cache/research/`에만 쓰고 전략과 사이트는 읽지 않는다 | `uv run va research --help` |
 | 매일 저녁 알리는 전략을 더하거나 뺀다 | 전략 파일의 `[follow]`. 나머지는 [STRATEGY.md](STRATEGY.md#전략을-바꿀-때)의 순서대로 | `tests/test_strategy_words.py`가 화면의 말과 전략 파일을 대조한다 |
@@ -141,5 +143,6 @@ git status --short data apps/web/data                                  # 다 봤
 - **채점 기준**: 국내는 배당을 뺀 수익률, 미국은 배당을 포함한 수익률이고 비교 지수는 가격지수다. 두 시장의 숫자를 나란히 비교할 수 없다. 전략 화면의 비교 지수는 모두 배당을 재투자한 값이다.
 - **발간일**: 표지 날짜와 업로드 날짜 중 늦은 쪽이다. 실제로 처음 공개된 시각은 알 수 없다. 2026-12부터는 처음 받은 날을 따로 적는다(`first_seen.json`).
 - **전략의 배당**: 듀얼 모멘텀과 팩터 전략은 산 종목의 배당을 빼고 계산해 배당만큼 낮게 나온다. 그래서 전략 순위에서는 지수도 배당을 뺀 값과 견준다. 상위 3종목, ETF, 그 밖의 화면의 비교 지수에는 배당을 넣는다.
+- **ETF를 사고파는 전략**: 신호를 낸 종가와 시가에 원하는 만큼 체결된다고 본다. 세금은 빼지 않는다. 국내 레버리지 ETF의 세금은 매일의 과표기준가에 달려 있는데 그 자료가 없다. 수익률 표는 밤에 자료가 온 날까지이고, 다음 주문만 지금 시세로 이어 간다.
 - **전략 순위의 회계 자료**: 국내는 나중에 고친 값이 들어 있다. 미국은 주식 수를 종류별로만 적는 회사(비자, 버크셔 등 구성 종목의 3%쯤)의 시가총액을 몰라 가치, 소형주, 멀티팩터의 백테스트에서 빠진다.
 - **생존 편향**: 미국 지수의 구성 종목은 그날그날의 목록이지만, 2017년부터의 745종목 가운데 인수되거나 파산한 109종목은 시세를 구하지 못해 두 전략의 백테스트에서 빠졌다([DATA-LAYERS.md](DATA-LAYERS.md)). 미국 시장 전체로 계산한 곳(`/lab`의 미국 성적)은 지금 남아 있는 큰 회사만 있어 과거 성적이 실제보다 좋게 나온다. 업종 분류도 지금의 것을 과거에 그대로 쓴다.

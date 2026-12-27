@@ -73,7 +73,7 @@ def test_every_strategy_on_the_board_has_a_family_and_the_past_of_its_present_ru
             found = past.kept(s)
             assert found, f"uv run va factory past {s.key}"
             assert found["dates"][0] == f"{board.BEGIN:%Y-%m-%d}" and found["values"][0] == 100 and len(found["dates"]) == len(found["values"])
-            assert set(found["since"]) == set(found["decisions"][-1]["shares"])
+            assert found["also"] and found["costs"] if s.trade else set(found["since"]) == set(found["decisions"][-1]["shares"])
 
 
 def test_what_cannot_be_followed_every_night_is_refused(files):
@@ -185,8 +185,8 @@ def test_one_without_a_past_or_a_fund_without_quotes_holds_up_no_other(one, file
     monkeypatch.setattr(tonight, "quotes", lambda market: evening().until(dt.date(2026, 12, 24)))
     monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: close})
     monkeypatch.setattr(board, "fetch_yahoo_index", lambda ticker, name: (_ for _ in ()).throw(RuntimeError(f"benchmark {name} is stale")))
-    table, held, mixes, states = board.evening("KR", NIGHT, pd.DataFrame())
-    assert list(table) == ["KOSPI", "newone-kr"] and list(held) == ["newone-kr"] and mixes == {} and states["now"] in windows.STATES
+    table, held, trades, mixes, states = board.evening("KR", NIGHT, pd.DataFrame())
+    assert list(table) == ["KOSPI", "newone-kr"] and list(held) == ["newone-kr"] and trades == mixes == {} and states["now"] in windows.STATES
     said = capsys.readouterr().out
     assert "va factory past high-52w-kr" in said and "benchmark 111111 is stale" in said
 
@@ -209,7 +209,7 @@ def test_a_mix_tells_on_the_last_evening_of_a_month_what_it_holds_in_the_next(on
     monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: close})
     for day, last in (("2026-12-29", "2026-12"), ("2026-12-30", "2027-01")):
         monkeypatch.setattr(tonight, "quotes", lambda market, day=day: evening().until(dt.date.fromisoformat(day)))
-        table, _, mixes, states = board.evening("KR", NIGHT, pd.DataFrame())
+        table, _, _, mixes, states = board.evening("KR", NIGHT, pd.DataFrame())
         assert mixes["mixed-kr"]["months"][-1]["month"] == last and pd.Period(states["months"]["from"]) + len(states["months"]["keys"]) - 1 == pd.Period(last)
         assert table["mixed-kr"].index[-1] == pd.Timestamp(day)
 
@@ -220,7 +220,8 @@ def test_a_new_file_waits_for_its_first_night(files):
     del kept["lines"]["US"]["lines"][f"fund:{fund}"]
     page, lines = site.build_strategies(kept["board"], kept["lines"], {}, kept["nav"], {})
     told = {s["key"]: s for s in page["strategies"]}
-    assert "newone-kr" not in told and "value-kr" in told and len(told) == len(spec.shown()) - 2
+    trades = {s.key for s in spec.shown() if s.trade}  # they have no past here either, and what is made of them none
+    assert "newone-kr" not in told and "value-kr" in told and len(told) == len([s for s in spec.shown() if not s.trade and not (s.mix and trades & set(s.mix["of"]))]) - 2
     assert f"fund:{fund}" not in {line["key"] for line in lines["lines"]} and all(not s["fund"] or s["fund"]["code"] != fund for s in told.values())
 
 
@@ -372,6 +373,6 @@ def test_the_formulas_of_the_files_run_on_the_nightly_fields():
     quotes = evening()
     fields = quotes.fields | {name: np.tile(np.arange(1.0, 41.0), (len(DAYS), 1)) for name in ("high", "low", "open", "volume", "value", "cap", "earnings", "equity", "index", "in_index")}
     for s in spec.shown():
-        if not s.mix and "follow" not in s.doc:
+        if not s.mix and not s.trade and "follow" not in s.doc:
             score = Formulas(fields, quotes.member, sessions=quotes.sessions)(s.plan().score)
             assert np.isfinite(np.broadcast_to(score, quotes.member.shape)[-1]).all(), s.key

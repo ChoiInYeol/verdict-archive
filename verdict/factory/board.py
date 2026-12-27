@@ -4,12 +4,13 @@ Until it was put there a strategy has the past that was run once on the PC (fact
 the evening message tells (factory/followed.py): what it chooses at a month's end is written down once, in
 data/gold/strategies/decisions/{key}.jsonl, and its line goes on with what those shares did. Both come from the private nightly database,
 so this runs where that is loaded (`va market`, every night) and changes nothing elsewhere. The shares, the days and a line of twenty shares
-are published; their prices and accounts are not.
+are published; their prices and accounts are not. One that trades funds (factory/trade.py) follows from public prices alone: nothing of it needs
+to be written down, and its trades are worked out anew each night behind a line that stays as it was shown.
 
     lines.json  for each country its sessions since the evening before 2020 and the daily values, 100 on that evening, in won: of its index,
                 without dividends as the shares are, of every strategy, and of the ETFs that can be bought instead, distributions reinvested
-    board.json  what each holds, since when, and what its last decision changed; which strategies a mix holds and held; and how each
-                market stands now and stood at the start of every month (windows.STATES)
+    board.json  what each holds, since when, and what its last decision changed; what those that trade funds hold, order and did last; which
+                strategies a mix holds and held; and how each market stands now and stood at the start of every month (windows.STATES)
 
     uv run va refresh --from strategies --to export
 """
@@ -25,18 +26,21 @@ import numpy as np
 import pandas as pd
 
 from verdict import lake
+from verdict.backtest import costs
 from verdict.backtest.config import SIM_START
-from verdict.factory import history, live, mix, past, spec, tonight, track, windows
+from verdict.factory import history, live, mix, past, spec, tonight, track, trade, windows
+from verdict.factory.history import in_won
 from verdict.factory.expr import Formulas
 from verdict.files import append_block, replace_atomic
 from verdict.market import accounts, members
 from verdict.portfolio.universe import listed_names
 from verdict.prices.calendars import month_ended
-from verdict.prices.indices import fetch_yahoo_index, load_usdkrw
+from verdict.prices.indices import fetch_yahoo_index
 
-MARKETS = {"KR": ("KOSPI", ".KS"), "US": ("SP500", "")}  # the index of each, and what Yahoo puts behind the codes of its funds
+MARKETS = {"KR": "KOSPI", "US": "SP500"}  # the index of each
 BEGIN = pd.Timestamp(SIM_START) - pd.Timedelta(days=1)
 WAITING = 5
+TRADES = 20  # of the last ones that are told
 
 
 @dataclass(frozen=True)
@@ -106,65 +110,90 @@ def line(one: Shown, known: list[dict], quotes: live.Quotes, shown: pd.Series) -
     return history.carried(shown, pd.Series(one.past["values"], pd.to_datetime(one.past["dates"])), track.follow(one, records, quotes))
 
 
+def traded(s: spec.Spec, until: pd.Timestamp, shown: pd.Series) -> tuple[pd.Series, dict]:
+    """Of one that trades funds: its line, and what it holds, sends to the next open and did last."""
+    plan, kept = s.trade, past.kept(s)
+    own = trade.bars(plan, until)
+    found, frozen = trade.run(plan, own, costs.FUND[plan.market][0]), pd.Series(kept["values"], pd.to_datetime(kept["dates"]))
+    state = {"held": found.held and {"fund": found.held[0], "since": f"{found.held[1]:%Y-%m-%d}"}, "orders": [{"side": side, "fund": fund} for side, fund in found.orders],
+             "trades": [{"fund": t.fund, "bought": f"{t.bought:%Y-%m-%d}", "sold": f"{t.sold:%Y-%m-%d}", "made": round(t.made, 2)} for t in found.trades.iloc[:-TRADES - 1:-1].itertuples()]}
+    if span := trade.limits(plan)["average"]:
+        close = own.fields["watched"][:, 0]
+        state["gap"] = round(100 * float(close[-1] / close[-span:].mean() - 1), 2)
+    later = own.days[own.days >= frozen.index[-1]]  # none where the evening's database ends before the past does
+    return history.carried(shown, frozen, in_won(found.worth, plan.market, later) if len(later) else frozen.iloc[-1:]), state
+
+
+def mixed(s: spec.Spec, lines: pd.DataFrame, months: pd.DataFrame, state: pd.Series, shown: pd.Series, following: pd.Period | None) -> tuple[pd.Series, dict]:
+    """Of a strategy of strategies: its line, and what it held in the last months. `following`: the month that is chosen for tonight."""
+    of, by, pick = s.mix["of"], s.mix["by"], s.mix["pick"]
+    found, picks = mix.follow(lines[of], months, state, by, pick)
+    if following is not None:
+        picks[f"{following}"] = mix.choose(months, state, following, by, pick)
+    return history.carried(shown, found.iloc[:1], found), {"of": of, "by": by, "months": [{"month": month, "held": keys} for month, keys in list(picks.items())[-12:]]}
+
+
 def standing(market: str, months: pd.PeriodIndex, close: pd.Series) -> dict:
     """How the market stands now, since when its index has been on this side of its average and how far from it, and how it stood at the start
     of each month."""
     state = windows.standing(close)
     above = state.to_numpy() < 2
     since = state.index[np.flatnonzero(above != above[-1])[-1] + 1]
-    return {"index": MARKETS[market][0], "now": windows.STATES[state.iloc[-1]], "since": f"{since:%Y-%m-%d}", "gap": round(100 * (float(close.iloc[-1] / close.iloc[-windows.AVERAGE:].mean()) - 1), 2),
+    return {"index": MARKETS[market], "now": windows.STATES[state.iloc[-1]], "since": f"{since:%Y-%m-%d}", "gap": round(100 * (float(close.iloc[-1] / close.iloc[-windows.AVERAGE:].mean()) - 1), 2),
             "months": {"from": f"{months[0]}", "keys": [windows.STATES[k] for k in windows.states(close, months)]}}
 
 
-def in_won(level: pd.Series, market: str, days: pd.DatetimeIndex) -> pd.Series:
-    """100 on the evening before 2020, on these days."""
-    def on_days(own: pd.Series) -> pd.Series:
-        return own.reindex(own.index.union(days)).ffill()[days]
-    worth = on_days(level) * (on_days(load_usdkrw().dropna()) if market == "US" else 1.0)
-    return (100 * worth / worth.iloc[0]).round(2)
+def last_shown(shown: pd.DataFrame, key: str) -> pd.Series:
+    return shown.get(key, pd.Series(dtype=float)).dropna()
 
 
-def evening(market: str, moment: dt.datetime, shown: pd.DataFrame) -> tuple[pd.DataFrame, dict, dict, dict]:
-    """The lines of a country, what its strategies and its mixes hold, and how it stands. `shown`: the lines as last published. A strategy
-    that has no past yet, and an ETF that has no quotes any more, are left out and hold up no other."""
+def evening(market: str, moment: dt.datetime, shown: pd.DataFrame) -> tuple[pd.DataFrame, dict, dict, dict, dict]:
+    """The lines of a country, what its strategies hold, those that trade funds do and its mixes hold, and how it stands. `shown`: the lines as
+    last published. A strategy that has no past yet, and an ETF that has no quotes any more, are left out and hold up no other."""
     own = [s for s in spec.shown() if s.doc["universe"] == market and "follow" not in s.doc]
     if new := {s.key for s in own if not s.mix and past.kept(s) is None}:
         print(f"::warning::{', '.join(sorted(new))} not shown, without a past of the present rule; run on the PC: uv run va factory past {' '.join(sorted(new))}")
     own = [s for s in own if s.key not in new and not (s.mix and new & set(s.mix["of"]))]
-    trading, mixes = [Shown(s) for s in own if not s.mix], [s for s in own if s.mix]
+    trading, mixes = [Shown(s) for s in own if not s.mix and not s.trade], [s for s in own if s.mix]
     quotes = tonight.quotes(market)
     day = quotes.days[-1].date()
     if market == "US" and any(one.decisions()[-1]["day"] < live.period_ended(one.plan, day).isoformat() for one in trading):
         accounts.refresh([share for share, member in zip(quotes.shares, quotes.member[-1]) if member], pd.Timestamp(day))
         quotes = tonight.quotes(market)
-    lines, held = {}, {}
+    lines, held, trades = {}, {}, {}
     for one in trading:
         known = decide(one, quotes, moment)
-        lines[one.spec.key], held[one.spec.key] = line(one, known, quotes, shown.get(one.spec.key, pd.Series(dtype=float)).dropna()), holding(one, known, quotes)
-    index, suffix = MARKETS[market]
+        lines[one.spec.key], held[one.spec.key] = line(one, known, quotes, last_shown(shown, one.spec.key)), holding(one, known, quotes)
+    for s in (s for s in own if s.trade):
+        lines[s.key], trades[s.key] = traded(s, quotes.days[-1], last_shown(shown, s.key))
     close = tonight.LEVEL[market]()[:quotes.days[-1]]
     today = pd.DatetimeIndex([BEGIN, *close[pd.Timestamp(SIM_START):].index])
     table = pd.DataFrame({key: own.reindex(today).ffill() for key, own in lines.items()})
-    months = {key: mix.monthly(table[key], before(one.past)) for key, one in zip(lines, trading)}
+    months = {key: mix.monthly(table[key], before(past.kept(spec.load(key)))) for key in lines}
     ended = month_ended(today[-1].date(), market=market) == today[-1].date()  # then the next month is already chosen for
     span = pd.period_range(min(own.index[0] for own in months.values()), today[-1].to_period("M") + int(ended), freq="M")
     states = standing(market, span, close)
     state = pd.Series(states["months"]["keys"], span)
     chosen = {}
     for s in mixes:
-        brought = pd.DataFrame(months).reindex(columns=s.mix["of"]).reindex(span)
-        found, picks = mix.follow(table[s.mix["of"]], brought, state, s.mix["by"], s.mix["pick"])
-        if ended:
-            picks[f"{span[-1]}"] = mix.choose(brought, state, span[-1], s.mix["by"], s.mix["pick"])
-        table[s.key] = history.carried(shown.get(s.key, pd.Series(dtype=float)).dropna(), found.iloc[:1], found)
-        chosen[s.key] = {"of": s.mix["of"], "by": s.mix["by"], "months": [{"month": month, "held": keys} for month, keys in list(picks.items())[-12:]]}
-    table.insert(0, index, in_won(close, market, today))
-    for code, _ in filter(None, (s.fund for s in own)):
+        table[s.key], chosen[s.key] = mixed(s, table, pd.DataFrame(months).reindex(columns=s.mix["of"]).reindex(span), state, last_shown(shown, s.key), span[-1] if ended else None)
+    table.insert(0, MARKETS[market], in_won(close, market, today))
+    for code in dict.fromkeys(s.fund[0] for s in own if s.fund):
         try:
-            table[f"fund:{code}"] = in_won(fetch_yahoo_index(code + suffix, code), market, today)
+            table[f"fund:{code}"] = in_won(fetch_yahoo_index(code + trade.SUFFIX[market], code), market, today)
         except RuntimeError as late:
             print(f"::warning::{late}")
-    return table, held, chosen, states
+    return table, held, trades, chosen, states
+
+
+def across(tables: dict[str, pd.DataFrame], shown: pd.DataFrame) -> tuple[dict[str, pd.Series], dict]:
+    """The mixes that hold some of both countries, on Seoul's days: New York's close of a day stands beside Seoul's of the same date."""
+    first, *others = tables.values()
+    every = pd.concat([first, *(own.reindex(own.index.union(first.index)).ffill().reindex(first.index) for own in others)], axis=1)
+    lines, chosen = {}, {}
+    for s in (s for s in spec.shown() if s.mix and s.doc["universe"] == spec.BOTH and set(s.mix["of"]) <= set(every)):
+        lines[s.key], chosen[s.key] = mixed(s, every, pd.DataFrame(columns=s.mix["of"]), pd.Series(dtype=object), last_shown(shown, s.key), None)
+    return lines, chosen
 
 
 def before(kept: dict | None) -> pd.Series:
@@ -184,15 +213,17 @@ def main() -> int:
         print("::warning::no private market data here; the strategies on the board stay as last published")
         return 0
     moment, shown, names = dt.datetime.now(dt.timezone.utc), published(), listed_names()
-    tables, held, mixes, states = {}, {}, {}, {}
+    tables, held, trades, mixes, states = {}, {}, {}, {}, {}
     for market in MARKETS:
-        table, own, chosen, states[market] = evening(market, moment, shown.get(market, pd.DataFrame()))
+        table, own, funds, chosen, states[market] = evening(market, moment, shown.get(market, pd.DataFrame()))
         if market in shown and shown[market].index[-1] > table.index[-1]:
             raise RuntimeError(f"{market}: the database ends on {table.index[-1]:%Y-%m-%d}, before what is published")
-        tables[market], held, mixes = table, held | own, mixes | chosen
-        print(f"{market}: {len(own)} strategies and {len(chosen)} mixes to the close of {table.index[-1]:%Y-%m-%d}, {states[market]['now']} since {states[market]['since']}")
+        tables[market], held, trades, mixes = table, held | own, trades | funds, mixes | chosen
+        print(f"{market}: {len(own) + len(funds)} strategies and {len(chosen)} mixes to the close of {table.index[-1]:%Y-%m-%d}, {states[market]['now']} since {states[market]['since']}")
+    lines, chosen = across(tables, shown.get("KR", pd.DataFrame()))
+    tables["KR"], mixes = tables["KR"].assign(**lines), mixes | chosen
     asked = {share for own in held.values() for share in (*(h["share"] for h in own["held"]), *own["left"], *own["waiting"])}
-    board = {"as_of": {market: f"{table.index[-1]:%Y-%m-%d}" for market, table in tables.items()}, "states": states, "strategies": held, "mixes": mixes,
+    board = {"as_of": {market: f"{table.index[-1]:%Y-%m-%d}" for market, table in tables.items()}, "states": states, "strategies": held, "trades": trades, "mixes": mixes,
              "names": {share: names[share] for share in sorted(asked) if share in names}}
     lines = {market: {"dates": [f"{day:%Y-%m-%d}" for day in table.index], "lines": {key: [round(float(v), 2) for v in table[key]] for key in table}} for market, table in tables.items()}
     for path, payload in ((lake.GOLD_LINES, lines), (lake.GOLD_BOARD, board)):

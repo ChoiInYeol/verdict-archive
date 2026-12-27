@@ -2,17 +2,18 @@
 strategy-lines.json: the daily line of each beside the indexes and the ETFs that can be bought instead.
 
 Both are made of what verdict/factory/board.py wrote, so a new file in strategies/ comes out here by itself. The shares a strategy buys pay
-dividends that nobody has counted, so on the board the index is without them too; an ETF is with what it hands out.
+dividends that nobody has counted, so on the board the index is without them too; an ETF is with what it hands out, whether it is held or traded.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from verdict.factory import mix, spec
+from verdict.backtest.config import SIM_START
+from verdict.factory import mix, spec, trade
 from verdict.factory.board import MARKETS, before
 from verdict.factory.followed import FOLLOWED
-from verdict.site.catalog import BENCHMARKS, COUNTRIES, FAMILIES, MARKET_STATES, POOLS, STRATEGIES
+from verdict.site.catalog import BENCHMARKS, COUNTRIES, FAMILIES, MARKET_STATES, ORDERS, POOLS, STRATEGIES, TAXES
 from verdict.site.page import num
 
 EARLY = "2023-12-31"  # both followed strategies are told before and after the end of 2023
@@ -73,8 +74,14 @@ def lasting(months: dict[str, dict[str, pd.Series]], states: dict[str, pd.Series
     return {"of": of, "kept": kept, "chance": round(chance)}
 
 
-def rules(s: spec.Spec, names: dict[str, str]) -> list[list[str]]:
+def rules(s: spec.Spec, names: dict[str, str], past: dict | None = None) -> list[list[str]]:
     show, where = s.show, s.doc["universe"]
+    if s.trade:
+        (rate, best), (dear, less), *dearer = past["costs"]
+        return [["매매 대상", ", ".join(name for _, name in s.funds())], *([what, show[of].format(watch=s.watch and s.watch[1])] for what, of in (("매수", "buy"), ("매도", "sell"))),
+                ["비용", f"주문할 때마다 수수료 {rate:g}%를 뺐습니다. 수수료가 {dear:g}%면 {SIM_START.year}년부터의 연평균 수익률이 {best:.1f}%에서 {less:.1f}%로" + "".join(f", {own:g}%면 {cagr:.1f}%로" for own, cagr in dearer) + " 낮아집니다."],
+                ["주문", " ".join(text for at, text in ORDERS[where].items() if at in (("open",) if s.trade.late else ("open", "close") if s.trade.sell == "open" else ("close",)))],
+                ["세금", TAXES[where]]]
     if s.mix:
         return [["투자 대상", ", ".join(names[key] for key in s.mix["of"])], ["선택 기준", show["by"]], ["비중", f"{s.mix['pick']}개 전략에 같은 금액씩"],
                 ["리밸런싱", "매월 첫 거래일에 같은 금액으로 다시 맞춤" if s.mix["by"] == "all" else "매월 마지막 거래일까지의 성적으로 다음 달에 보유할 전략을 다시 선택"]]
@@ -86,12 +93,25 @@ def rules(s: spec.Spec, names: dict[str, str]) -> list[list[str]]:
             ["매도", f"순위가 {plan.stays}위 밖으로 밀리면 리밸런싱일에 매도"]]
 
 
+def kind_of(s: spec.Spec, followed: object = None) -> str:
+    return "followed" if followed else "mix" if s.mix else "trade" if s.trade else "factor"
+
+
 def sold(own: dict) -> dict | None:
     """What was sold since 2020 as traders count it."""
     if not own["won"] or own["won"] == own["scored"]:
         return None
     rate, payoff = own["won"] / own["scored"], own["avg_gain_pct"] / -own["avg_loss_pct"]
-    return {"trades": own["scored"], "win_pct": round(100 * rate), "payoff": num(payoff, 1), "tpi": num(rate * (1 + payoff), 1)}
+    return {"trades": own["scored"], "win_pct": round(100 * rate), "payoff": num(payoff, 2), "tpi": num(rate * (1 + payoff), 2)}
+
+
+def traded(s: spec.Spec, past: dict, now: dict) -> dict:
+    """What a reader needs to do as one that trades funds does: which funds, when it buys and sells or at what price, and what it holds, orders
+    and did last; and what the same rule made on other funds. A fund goes by its code."""
+    known = trade.limits(s.trade)
+    return {"funds": [{"market": s.trade.market, "ticker": code, "name": name} for code, name in s.funds()], "sells": "open" if s.trade.sell == "open" else "close", "late": s.trade.late,
+            **known, "keep": known["keep"] and num(100 * known["keep"], 2), "average": known["average"] and {"name": s.watch[1], "days": known["average"], "gap": num(now["gap"], 1)},
+            **{name: now[name] for name in ("held", "orders", "trades")}, "also": [{name: own[name] for name in ("name", "cagr", "mdd", "held_cagr", "held_mdd")} for own in past["also"]], "until": past["dates"][-1]}
 
 
 def build_strategies(board: dict, lines: dict, pasts: dict[str, dict], nav: dict, names: dict[tuple[str, str], str]) -> tuple[dict, dict]:
@@ -100,41 +120,44 @@ def build_strategies(board: dict, lines: dict, pasts: dict[str, dict], nav: dict
     told = pd.DataFrame({**nav["strategies"], **nav["benchmarks"]}, pd.to_datetime(nav["dates"]), dtype=float)
     told = told.reindex(told.index.union(days)).ffill().bfill().loc[days]  # its first evening is a day later than the board's
     told = 100 * told / told.iloc[0]
-    index = {market: months_of(own[MARKETS[market][0]]) for market, own in table.items()}
+    index = {market: months_of(own[MARKETS[market]]) for market, own in table.items()}
     states = {market: pd.Series(own["months"]["keys"], pd.period_range(own["months"]["from"], periods=len(own["months"]["keys"]), freq="M")) for market, own in board["states"].items()}
 
     def share(code: str) -> dict:
         market, ticker = code.split("_", 1)
         return {"market": market, "ticker": ticker, "name": names.get((market, ticker)) or board["names"].get(code) or ticker}
+    def home_of(s: spec.Spec) -> str:
+        """The country whose lines, state and index it stands among: Korea where it holds some of both."""
+        return next(iter(MARKETS)) if s.doc["universe"] == spec.BOTH else s.doc["universe"]
     def beside_of(s: spec.Spec) -> str | None:
         """The line of the ETF that can be bought instead, if there is one."""
         return line if s.fund and (line := f"fund:{s.fund[0]}") in table[s.doc["universe"]] else None
     out, months, titles = [], {market: {} for market in table}, {}
     followed = {one.file: one for one in FOLLOWED}
     for s in spec.shown():
-        titles[s.key] = STRATEGIES[followed[s.key].key] if s.key in followed else f"{COUNTRIES[s.doc['universe']]} {s.doc['name']}"
-    shown = sorted((s for s in spec.shown() if s.key in followed or s.key in table[s.doc["universe"]]),  # a new one comes with the next night
-                   key=lambda s: ("follow" not in s.doc, list(FAMILIES).index(s.show["family"])))
+        titles[s.key] = STRATEGIES[followed[s.key].key] if s.key in followed else " ".join(filter(None, (COUNTRIES.get(s.doc["universe"]), s.doc["name"])))
+    there = {s.key for s in spec.shown() if s.key in followed or s.key in table[home_of(s)] and (not s.trade or s.key in pasts)}  # a new one comes with the next night
+    shown = sorted((s for s in spec.shown() if s.key in there and (not s.mix or there.issuperset(s.mix["of"]))), key=lambda s: ("follow" not in s.doc, list(FAMILIES).index(s.show["family"])))
     for s in shown:
         one, market = followed.get(s.key), s.doc["universe"]
-        beside = one.markets[0] if one else market  # the market whose state and index it is told by
-        line = told[one.key] if one else table[market][s.key]
+        beside = one.markets[0] if one else home_of(s)
+        line = told[one.key] if one else table[beside][s.key]
         past, held, parts = pasts.get(s.key), board["strategies"].get(s.key), board["mixes"].get(s.key)
-        if past:
+        if past and "made" not in s.doc:  # a rule made after a look at these months was in front in them by choice
             months[market][s.key] = months_of(line, past)
         fund = {"code": s.fund[0], "name": s.fund[1], **measure(table[market][instead])} if (instead := beside_of(s)) else None
         out.append({
-            "key": one.key if one else s.key, "name": titles[s.key] if one else s.doc["name"], "title": titles[s.key], "kind": "followed" if one else "mix" if parts else "factor",
-            "market": beside if not one or len(one.markets) == 1 else "ALL", "beside": beside, "family": s.show["family"], "idea": s.doc["idea"], "source": s.doc["source"], "made": s.doc.get("made"),
+            "key": one.key if one else s.key, "name": titles[s.key] if one else s.doc["name"], "title": titles[s.key], "kind": kind_of(s, one),
+            "market": "ALL" if market == spec.BOTH or one and len(one.markets) > 1 else beside, "beside": beside, "family": s.show["family"], "idea": s.doc["idea"], "source": s.doc["source"], "made": s.doc.get("made"), "tried": s.doc.get("tried"),
             **measure(line), "states": by_state(months_of(line), index[beside], states[beside]), "fund": fund,
-            "rules": None if one else rules(s, titles), "turnover": past and past["turnover"], "sold": past and sold(past["sold"]),
+            "rules": None if one else rules(s, titles, past), "turnover": past and past["turnover"], "sold": past and sold(past["sold"]),
             "holding": held and {"decided": held["decided"], "next": held["next"], "held": [{**share(own["share"]), "since": own["since"]} for own in held["held"]],
                                  **{name: [share(code) for code in held[name]] for name in ("came", "left", "waiting")}},
-            "mix": parts,
+            "mix": parts, "trade": traded(s, past, board["trades"][s.key]) if s.trade else None,
         })
     markets = []
     for market, own in board["states"].items():
-        name = MARKETS[market][0]
+        name = MARKETS[market]
         markets.append({"key": market, "name": COUNTRIES[market], "as_of": board["as_of"][market], "index": {"key": name, "name": BENCHMARKS[name], **measure(table[market][name])},
                         "state": own["now"], "since": own["since"], "gap": own["gap"], "months": [int((states[market].reindex(index[market].index) == key).sum()) for key in MARKET_STATES]})
     page = {"as_of": max(board["as_of"].values()), "since": f"{days[0]:%Y-%m-%d}", "years": list(range(days[0].year + 1, days[-1].year + 1)), "markets": markets,
@@ -142,9 +165,9 @@ def build_strategies(board: dict, lines: dict, pasts: dict[str, dict], nav: dict
             "families": [{"key": key, "name": name, "note": note} for key, (name, note) in FAMILIES.items() if any(s["family"] == key for s in out)],
             "lasting": lasting(months, states), "strategies": out}
     drawn = [*({"key": one.key, "name": STRATEGIES[one.key], "kind": "followed", "values": told[one.key]} for one in FOLLOWED),
-             *({"key": s.key, "name": titles[s.key], "kind": "mix" if s.mix else "factor", "values": table[s.doc["universe"]][s.key]} for s in shown if s.key not in followed),
+             *({"key": s.key, "name": titles[s.key], "kind": kind_of(s), "values": table[home_of(s)][s.key]} for s in shown if s.key not in followed),
              *({"key": key, "name": BENCHMARKS[key], "kind": "index", "values": told[key]} for key in nav["benchmarks"]),
-             *({"key": f"{MARKETS[market][0]}:price", "name": f"{BENCHMARKS[MARKETS[market][0]]} (배당 제외)", "kind": "index", "values": own[MARKETS[market][0]]} for market, own in table.items()),
-             *({"key": instead, "name": s.fund[1], "kind": "fund", "values": table[s.doc["universe"]][instead]} for s in shown if (instead := beside_of(s)))]
+             *({"key": f"{MARKETS[market]}:price", "name": f"{BENCHMARKS[MARKETS[market]]} (배당 제외)", "kind": "index", "values": own[MARKETS[market]]} for market, own in table.items()),
+             *{instead: {"key": instead, "name": s.fund[1], "kind": "fund", "values": table[s.doc["universe"]][instead]} for s in shown if (instead := beside_of(s))}.values()]
     return page, {"as_of": page["as_of"], "dates": [f"{day:%Y-%m-%d}" for day in days],
                   "lines": [{**line, "values": [num(v) for v in line["values"].reindex(days).ffill()]} for line in drawn]}

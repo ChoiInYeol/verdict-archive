@@ -1,5 +1,6 @@
 import "server-only"
 
+import { fundOf } from "@/lib/board-data"
 import { ideasData } from "@/lib/ideas"
 import type { Close, Market } from "@/lib/schemas"
 import { shareOf } from "@/lib/universe"
@@ -16,7 +17,7 @@ const CLOSES: Record<string, readonly Close[]> = { KOSPI, KOSDAQ, SP500, NASDAQ1
 type Known = { key: string; symbol: string; market: Market }
 /** What a key is called at the source. Keys that are not on the site are left out. */
 export const knownOf = (keys: string[]): Known[] => keys.flatMap((key) => {
-  const { symbol, market } = isInstrument(key) ? INSTRUMENTS[key] : (shareOf(key) ?? { symbol: null, market: "KR" as const })
+  const { symbol, market } = isInstrument(key) ? INSTRUMENTS[key] : (shareOf(key) ?? fundOf(key) ?? { symbol: null, market: "KR" as const })
   return symbol ? [{ key, symbol, market }] : []
 })
 
