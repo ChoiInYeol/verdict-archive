@@ -16,7 +16,7 @@ from verdict import lake
 from verdict.backtest import allweather, costs
 from verdict.backtest.config import CASH_YIELD_DAILY
 from verdict.factory import study
-from verdict.factory.engine import engine
+from verdict.factory.engine import Exits, engine
 from verdict.factory.followed import Followed
 from verdict.factory.live import Quotes
 from verdict.factory.spec import Plan
@@ -46,8 +46,8 @@ def follow(one: Followed, records: list[dict], quotes: Quotes, new: bool = False
                 for rank, share in enumerate(part["shares"]):
                     if share in at:
                         chosen[t, at[share]] = -rank
-        runs.append(engine()(quotes.opened, quotes.won, chosen, zero.astype(bool), quotes.dead, zero, np.full(shape, np.nan), decides, np.ones(len(days)), idle,
-                             plan.hold, plan.size, plan.hold, True, False, 0.0, 0.0, 0, 0, costs.BASE.buy, costs.BASE.sell, 0.0 if plan.parked == "cash" else costs.BASE.park, first))
+        runs.append(engine()(quotes.opened, quotes.won, chosen, zero.astype(bool), quotes.dead, zero, zero, np.full(shape, np.nan), decides, np.ones(len(days)), idle,
+                             plan.hold, plan.size, plan.hold, True, False, Exits(), costs.BASE.buy, costs.BASE.sell, 0.0 if plan.parked == "cash" else costs.BASE.park, first))
     return pd.Series([1.0, *study.combined(runs, days[first:])[0]], index=days[first - 1:])
 
 

@@ -9,9 +9,10 @@ import pandas as pd
 import pytest
 
 from verdict.backtest import costs
-from verdict.factory import expr, graph, panel, spec, study, sweep, windows
-from verdict.factory.engine import engine
+from verdict.factory import exits, expr, graph, panel, spec, study, sweep, windows
+from verdict.factory.engine import Exits, engine
 from verdict.site.factory import factory_page, growth_page
+from verdict.site.strategy import build_exits
 
 RNG = np.random.default_rng(3)
 
@@ -50,31 +51,32 @@ def test_what_is_not_a_formula_is_refused(formulas, text):
 def trade(score, close, opened=None, days=None, **change):
     close = np.array(close, float)
     shape = close.shape
-    rule = {"hold": 1, "size": 1.0, "keep": 1, "reweight": False, "refill": False, "stop": 0.0, "trail": 0.0, "longest": 0, "cooldown": 0} | change
+    rule = {"hold": 1, "size": 1.0, "keep": 1, "reweight": False, "refill": False, "exits": Exits(), "risk": np.ones(shape), "cost": 1} | change
     return engine()(close if opened is None else np.array(opened, float), close, np.array(score, float), np.zeros(shape, bool), rule.get("dead", np.zeros(shape, bool)),
-                    np.full(shape, rule.get("atr", 1.0)), np.full(shape, np.nan), np.ones(shape[0], bool) if days is None else np.array(days),
+                    np.full(shape, rule.get("atr", 1.0)), rule["risk"], np.full(shape, np.nan), np.ones(shape[0], bool) if days is None else np.array(days),
                     np.array(rule.get("on", np.ones(shape[0])), float), np.zeros(shape[0]), rule["hold"], rule["size"], rule["keep"], rule["reweight"], rule["refill"],
-                    rule["stop"], rule["trail"], rule["longest"], rule["cooldown"], costs.BASE.buy, costs.BASE.sell, 0.0, 1)
+                    rule["exits"], rule["cost"] * costs.BASE.buy, rule["cost"] * costs.BASE.sell, 0.0, 1)
 
 
 def test_a_close_decides_and_the_next_open_trades():
-    values, count, _, _ = trade([[1, 0], [0, 1], [0, 1], [0, 1]], [[10, 10], [10, 10], [10, 20], [10, 20]], [[10, 10], [10, 10], [10, 10], [10, 20]])
+    values, count, _, _, trades = trade([[1, 0], [0, 1], [0, 1], [0, 1]], [[10, 10], [10, 10], [10, 20], [10, 20]], [[10, 10], [10, 10], [10, 10], [10, 20]])
     first = 1 / (1 + costs.BASE.buy)
     assert values[0] == pytest.approx(first)
     # The second share leads from day 1; it is bought at the open of day 2, before it doubles.
     assert values[1] == pytest.approx(first * (1 - costs.BASE.sell) / (1 + costs.BASE.buy) * 2, rel=1e-3)
     assert count.tolist() == [1, 1, 1]
+    assert trades == [(0, 1, 2, 1), (1, 2, -1, 2)]  # the share, bought, sold (the second is still held), and what one won in it became
 
 
 def test_a_purchase_waits_for_the_next_open_and_gives_up_after_a_while():
     """The day after a month end can be a holiday in one market only."""
     shut = float("nan")
     once = [True] + [False] * 7
-    _, count, _, _ = trade(np.ones((8, 1)), np.full((8, 1), 10.0), [[10], [shut], [shut]] + [[10]] * 5, once)
+    count = trade(np.ones((8, 1)), np.full((8, 1), 10.0), [[10], [shut], [shut]] + [[10]] * 5, once)[1]
     assert count.tolist() == [0, 0, 1, 1, 1, 1, 1]
-    _, count, _, _ = trade(np.ones((8, 1)), np.full((8, 1), 10.0), [[10]] + [[shut]] * 5 + [[10]] * 2, once)
+    count = trade(np.ones((8, 1)), np.full((8, 1), 10.0), [[10]] + [[shut]] * 5 + [[10]] * 2, once)[1]
     assert count.sum() == 0
-    _, count, _, _ = trade(np.ones((8, 1)), np.full((8, 1), 10.0), [[10], [shut], [shut]] + [[10]] * 5, once, on=[1, 0, 0, 0, 0, 0, 0, 0])
+    count = trade(np.ones((8, 1)), np.full((8, 1), 10.0), [[10], [shut], [shut]] + [[10]] * 5, once, on=[1, 0, 0, 0, 0, 0, 0, 0])[1]
     assert count.sum() == 0  # the market turned before it could be bought
 
 
@@ -92,21 +94,64 @@ def test_equal_parts_again_only_when_a_share_is_changed():
 
 def test_the_trailing_stop_only_rises():
     """Wider swings later must not lower it."""
-    days = 6
     close = [[10.0]] * 2 + [[20.0], [17.0], [17.0], [17.0]]
-    atr = np.array([[1.0]] * 3 + [[5.0]] * 3)
-    shape = (days, 1)
-    out = engine()(np.array(close), np.array(close), np.ones(shape), np.zeros(shape, bool), np.zeros(shape, bool), atr, np.full(shape, np.nan), np.array([True] + [False] * 5),
-                   np.ones(days), np.zeros(days), 1, 1.0, 1, False, False, 0.0, 2.0, 0, 0, 0.0, 0.0, 0.0, 1)
-    assert out[1].tolist() == [1, 1, 1, 0, 0]  # stop at 18 when it closed at 20; 17 sells at the next open
+    count = trade(np.ones((6, 1)), close, days=[True] + [False] * 5, atr=np.array([[1.0]] * 3 + [[5.0]] * 3), exits=Exits(trail=2.0))[1]
+    assert count.tolist() == [1, 1, 1, 0, 0]  # stop at 18 when it closed at 20; 17 sells at the next open
+
+
+def test_a_trailing_stop_in_percent_counts_from_the_highest_close():
+    """A quarter below 20 is 15: a close at it stays, one below it is sold at the next open."""
+    close = np.array([[10.0], [10.0], [20.0], [15.0], [16.0], [14.9], [30.0], [30.0]])
+    assert trade(np.ones((8, 1)), close, days=ONCE, cost=0, atr=close, exits=exits.below_high(0.25))[4] == [(0, 1, 6, 3.0)]
+
+
+def test_other_ways_of_selling_stand_beside_the_rule_in_points():
+    rule = {"key": "rule", "early": 41.9483, "late": 110.76, "mdd": -48.80, "scored": 354, "won": 193, "avg_gain_pct": 66.6, "avg_loss_pct": -13.6}
+    stop = {**rule, "key": "stop_8", "early": 41.93, "late": 97.22, "mdd": -51.2}
+    own = build_exits({"as_of": "2026-12-22", "since": "2020-01-01", "strategies": {"top3": [rule, stop]}})["strategies"]["top3"]
+    assert [[way[k] for k in ("name", "early", "late", "mdd", "won")] for way in own] == [["지금 규칙 그대로", 0, 0, 0, 193], ["8% 내리면 전부 손절", 0, -13.6, -2.4, 193]]
+    assert set(exits.SHOWN) <= set(exits.WAYS) and exits.SHOWN[0] == "rule"
+
+
+ONCE = [True] + [False] * 7
+
+
+def test_a_part_is_sold_at_a_gain_and_the_rest_leaves_at_the_price_paid():
+    """1R is a tenth of the price on the evening before the purchase, whatever it is later. Half goes at the open after a close 2R above it, once."""
+    close, risk = [[10.0], [10.0], [11.9], [12.0], [15.0], [30.0], [9.9], [9.0]], np.array([[0.1]] + [[0.5]] * 7)
+    values, count, invested, _, trades = trade(np.ones((8, 1)), close, days=ONCE, risk=risk, cost=0, exits=Exits(take=2.0, take_part=0.5))
+    assert values == pytest.approx([1, 1.19, 1.2, 1.5, 0.75 + 1.5, 0.75 + 0.495, 0.75 + 0.45]) and count.tolist() == [1] * 7  # sold at 15, the open after the close of 12
+    assert invested[[2, 3]] == pytest.approx([1, 0.5]) and trades == [(0, 1, -1, pytest.approx(0.75 + 0.45))]
+    values, count, _, _, trades = trade(np.ones((8, 1)), close, days=ONCE, risk=risk, cost=0, exits=Exits(take=2.0, take_part=0.5, even=True))
+    assert count.tolist() == [1, 1, 1, 1, 1, 1, 0] and trades == [(0, 1, 7, pytest.approx(0.75 + 0.45))]  # below 10 only after a part was sold
+    count, trades = (trade(np.ones((8, 1)), close, days=ONCE, risk=risk, cost=0, exits=Exits(take=2.0))[k] for k in (1, 4))
+    assert count.tolist() == [1, 1, 1, 0, 0, 0, 0] and trades == [(0, 1, 4, 1.5)]
+
+
+def test_a_part_is_sold_at_a_loss_once():
+    close = [[10.0], [10.0], [8.4], [8.0], [7.0], [6.0], [12.0], [12.0]]
+    values, count, _, _, trades = trade(np.ones((8, 1)), close, days=ONCE, cost=0, exits=Exits(stop=0.15, stop_part=0.5))
+    assert values == pytest.approx([1, 0.84, 0.8, 0.4 + 0.35, 0.4 + 0.3, 0.4 + 0.6, 0.4 + 0.6]) and count.tolist() == [1] * 7 and trades == [(0, 1, -1, pytest.approx(1.0))]
+    assert trade(np.ones((8, 1)), close, days=ONCE, cost=0, exits=Exits(stop=0.15))[4] == [(0, 1, 3, 0.8)]
+
+
+def test_a_share_of_which_a_part_was_sold_stays_smaller_when_sizes_are_set_again():
+    """Two shares with half of the money each. The first doubles, half of it is sold; on day 4 the third takes the place of the second. What was freed waits as cash."""
+    close = [[10, 10, 10], [10, 10, 10], [20, 10, 10], [20, 10, 10], [20, 10, 10], [20, 10, 10]]
+    score = [[3, 2, 1]] * 4 + [[3, 1, 2]] * 2
+    held = trade(score, close, hold=2, size=0.5, keep=2, reweight=2, cost=0, exits=Exits(take=1.0, take_part=0.5))
+    assert held[0].tolist() == [1, 1.5, 1.5, 1.5, 1.5] and held[2].tolist() == [1, 1, pytest.approx(2 / 3), pytest.approx(2 / 3), 0.75]  # a quarter and a half of 1.5
+    # Both on one close: the part is not bought back at the open that sells it.
+    both = trade([[3, 2, 1]] * 2 + [[3, 1, 2]] * 4, close, hold=2, size=0.5, keep=2, reweight=2, cost=0, exits=Exits(take=1.0, take_part=0.5))
+    assert both[2].tolist() == [1, 1, 0.75, 0.75, 0.75]
 
 
 def test_shares_are_left_when_the_market_turns_and_a_dead_one_is_sold():
-    _, count, _, _ = trade(np.ones((5, 1)), np.full((5, 1), 10.0), on=[1, 1, 0, 0, 1])
+    count = trade(np.ones((5, 1)), np.full((5, 1), 10.0), on=[1, 1, 0, 0, 1])[1]
     assert count.tolist() == [1, 1, 0, 0]
     dead = np.zeros((5, 1), bool)
     dead[2:] = True
-    _, count, _, _ = trade(np.ones((5, 1)), np.full((5, 1), 10.0), dead=dead)
+    count = trade(np.ones((5, 1)), np.full((5, 1), 10.0), dead=dead)[1]
     assert count.tolist() == [1, 1, 0, 0]
 
 
@@ -233,10 +278,13 @@ some = ["fast", "slow"]
         sweep.kept(s)
 
 
-def test_a_sweep_knows_every_choice_but_one_and_refuses_that(tmp_path):
-    known = {"universe", "score", "filters", "rebalance", "market", "check", "hold", "size", "keep", "weight", "parked", "reweight", "stop", "trail", "atr", "when", "longest", "refill", "cooldown"}
-    assert {f.name for f in fields(spec.Plan)} - known == {"after"}  # a new choice is written into verdict/factory/sweep.py, or refused there
-    for text in ('after = [0, 5]\n[signal]\nscore = "close"', '[signal]\nscore = "close"\n[portfolio]\nreweight = "changes"'):
+def test_a_sweep_refuses_the_choices_it_does_not_know(tmp_path):
+    known = {"universe", "score", "filters", "rebalance", "market", "check", "hold", "size", "keep", "weight", "parked", "reweight", "exits", "atr", "when", "refill"}
+    assert {f.name for f in fields(spec.Plan)} - known == {"after", "risk"}  # a new choice is written into verdict/factory/sweep.py, or refused there
+    assert set(Exits._fields) - {"stop", "trail", "longest", "cooldown"} == {"stop_part", "take", "take_part", "even"}
+    assert spec.load(write(tmp_path, '[signal]\nscore = "close"\n[exit]\nstop = 0.08\ntrail = 5.0\ndays = 9\ncooldown = 3')).plan().exits == Exits(stop=0.08, trail=5.0, longest=9, cooldown=3)
+    for text in ('after = [0, 5]\n[signal]\nscore = "close"', '[signal]\nscore = "close"\n[portfolio]\nreweight = "changes"',
+                 *(f'[signal]\nscore = "close"\n[exit]\n{own}' for own in ("take = 1.0", "stop = 0.1\nstop_part = 0.5", "stop = 1.0\nrisk = 0.08", 'stop = 1.0\nrisk = "atr(20) / close"'))):
         with pytest.raises(spec.SpecError):
             sweep.run(spec.load(write(tmp_path, text + '\n[search]\n"portfolio.hold" = [20, 30]')))
 
@@ -280,9 +328,10 @@ def test_the_sweep_trades_as_the_engine_does_to_the_last_bit(seed):
         on = pick(np.ones(days), np.repeat(rng.random(days // 20) < 0.7, 20).astype(float), np.repeat(rng.choice([0, 0.5, 1.0], days // 5), 5))
         rule = (pick(np.ones(days, bool), rebalance), on, parked, hold, pick(1 / hold, 0.5 / hold), pick(hold, 2 * hold), pick(True, False), pick(True, False),
                 pick(0.0, 0.05), pick(0.0, 2.0), pick(0, 15), pick(0, 10), costs.BASE.buy, costs.BASE.sell, pick(0.0, costs.BASE.park), first)
+        stop, trail, longest, cooldown = rule[8:12]
         weight = pick(raw, np.full(close.shape, np.nan))
         allowed = np.where(np.all([tests[q] for q in filters if q >= 0] or [np.ones(close.shape, bool)], axis=0), score, np.nan)
-        wanted = engine()(opened, close, allowed, leave, dead, atr, weight, *rule)
+        wanted = engine()(opened, close, allowed, leave, dead, atr, np.ones(close.shape), weight, *rule[:8], Exits(stop=stop, trail=trail, longest=longest, cooldown=cooldown), *rule[12:])[:4]
         found = simulate(opened, close, order, ranked, tests, filters, leave, dead, atr, weight, *rule)
         assert wanted[1].max() > 0
         for a, b in zip(wanted, found):

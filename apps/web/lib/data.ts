@@ -1,6 +1,7 @@
 import "server-only"
 
 import clubsJson from "@/data/clubs.json"
+import exitsJson from "@/data/exits.json"
 import factoryJson from "@/data/factory.json"
 import growthJson from "@/data/growth.json"
 import labJson from "@/data/lab.json"
@@ -36,6 +37,7 @@ export const sectorsData = CONTRACT.sectors.parse(sectorsJson)
 export const rsHistoryData = CONTRACT["rs-history"].parse(rsHistoryJson)
 export const labData = CONTRACT.lab.parse(labJson)
 export const overfitData = CONTRACT.overfit.parse(overfitJson)
+export const exitsData = CONTRACT.exits.parse(exitsJson)
 export const factoryData = CONTRACT.factory.parse(factoryJson)
 export const growthData = CONTRACT.growth.parse(growthJson)
 export const rankData = CONTRACT.rank.parse(rankJson)

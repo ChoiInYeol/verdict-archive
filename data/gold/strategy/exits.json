@@ -1,0 +1,150 @@
+{
+ "as_of": "2026-12-22",
+ "since": "2020-01-01",
+ "strategies": {
+  "top3": [
+   {
+    "key": "rule",
+    "early": 41.9483,
+    "late": 110.7671,
+    "mdd": -48.8002,
+    "scored": 354,
+    "won": 193,
+    "avg_gain_pct": 66.6,
+    "avg_loss_pct": -13.6
+   },
+   {
+    "key": "stop_8",
+    "early": 31.7208,
+    "late": 97.2243,
+    "mdd": -51.1982,
+    "scored": 534,
+    "won": 209,
+    "avg_gain_pct": 62.61,
+    "avg_loss_pct": -10.38
+   },
+   {
+    "key": "half_stop_15",
+    "early": 34.2846,
+    "late": 98.0555,
+    "mdd": -46.6147,
+    "scored": 354,
+    "won": 189,
+    "avg_gain_pct": 60.15,
+    "avg_loss_pct": -12.47
+   },
+   {
+    "key": "trail_25",
+    "early": 41.6791,
+    "late": 97.8991,
+    "mdd": -53.0417,
+    "scored": 512,
+    "won": 251,
+    "avg_gain_pct": 49.01,
+    "avg_loss_pct": -13.6
+   },
+   {
+    "key": "r3_8",
+    "early": 29.9013,
+    "late": 76.0138,
+    "mdd": -50.794,
+    "scored": 1362,
+    "won": 582,
+    "avg_gain_pct": 23.58,
+    "avg_loss_pct": -10.68
+   },
+   {
+    "key": "half_30",
+    "early": 30.0738,
+    "late": 73.6218,
+    "mdd": -37.1474,
+    "scored": 354,
+    "won": 194,
+    "avg_gain_pct": 45.22,
+    "avg_loss_pct": -13.24
+   },
+   {
+    "key": "half_100",
+    "early": 41.8684,
+    "late": 98.9588,
+    "mdd": -39.192,
+    "scored": 354,
+    "won": 193,
+    "avg_gain_pct": 55.55,
+    "avg_loss_pct": -13.6
+   }
+  ],
+  "dual": [
+   {
+    "key": "rule",
+    "early": 9.6602,
+    "late": 40.4814,
+    "mdd": -42.2323,
+    "scored": 3004,
+    "won": 1267,
+    "avg_gain_pct": 29.69,
+    "avg_loss_pct": -12.24
+   },
+   {
+    "key": "stop_8",
+    "early": 7.6315,
+    "late": 31.8654,
+    "mdd": -37.1618,
+    "scored": 3382,
+    "won": 1136,
+    "avg_gain_pct": 30.51,
+    "avg_loss_pct": -9.51
+   },
+   {
+    "key": "half_stop_15",
+    "early": 9.5593,
+    "late": 37.7435,
+    "mdd": -40.3513,
+    "scored": 3010,
+    "won": 1242,
+    "avg_gain_pct": 29.12,
+    "avg_loss_pct": -11.65
+   },
+   {
+    "key": "trail_25",
+    "early": 10.5069,
+    "late": 38.0715,
+    "mdd": -41.3266,
+    "scored": 3026,
+    "won": 1256,
+    "avg_gain_pct": 29.2,
+    "avg_loss_pct": -11.73
+   },
+   {
+    "key": "r3_8",
+    "early": 4.8588,
+    "late": 18.6854,
+    "mdd": -31.2116,
+    "scored": 4167,
+    "won": 1503,
+    "avg_gain_pct": 21.46,
+    "avg_loss_pct": -9.73
+   },
+   {
+    "key": "half_30",
+    "early": 8.0591,
+    "late": 35.995,
+    "mdd": -38.9026,
+    "scored": 3010,
+    "won": 1312,
+    "avg_gain_pct": 25.54,
+    "avg_loss_pct": -12.27
+   },
+   {
+    "key": "half_100",
+    "early": 9.7643,
+    "late": 39.9527,
+    "mdd": -40.7089,
+    "scored": 3004,
+    "won": 1264,
+    "avg_gain_pct": 29.24,
+    "avg_loss_pct": -12.26
+   }
+  ]
+ }
+}

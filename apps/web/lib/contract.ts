@@ -1,5 +1,5 @@
 import {
-  CalendarSchema, ClubsSchema, FactorySchema, GrowthSchema, IdeasSchema, LabSchema, MarketSchema, NavSchema, OverfitSchema, RankSchema, ReportsSchema, RsHistorySchema, SectorsSchema, StatsSchema,
+  CalendarSchema, ClubsSchema, ExitsSchema, FactorySchema, GrowthSchema, IdeasSchema, LabSchema, MarketSchema, NavSchema, OverfitSchema, RankSchema, ReportsSchema, RsHistorySchema, SectorsSchema, StatsSchema,
   StocksSchema, TradesSchema, TrendSchema, UniverseSchema,
 } from "./schemas.ts"
 
@@ -10,6 +10,7 @@ import {
 export const CONTRACT = {
   calendar: CalendarSchema, // read by the browser's own clock (lib/prices/session.ts), not through lib/data.ts
   clubs: ClubsSchema,
+  exits: ExitsSchema,
   factory: FactorySchema,
   growth: GrowthSchema,
   ideas: IdeasSchema,

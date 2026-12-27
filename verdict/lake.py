@@ -51,6 +51,7 @@ GOLD_STRATEGY = GOLD / "strategy"
 GOLD_NAV = GOLD_STRATEGY / "nav.json"                          # portfolio/ideas.py: daily value of each strategy and index
 GOLD_BACKTEST = GOLD_STRATEGY / "backtest.json"                # factory/history.py, once per rule: its daily value until it was published; of dual momentum, factory/followed.py names the others
 GOLD_TRADES = GOLD_STRATEGY / "trades.json"                    # portfolio/ledger.py: what each strategy bought and sold within a year, and what that added
+GOLD_EXITS = GOLD_STRATEGY / "exits.json"                      # factory/exits.py, by hand on the PC with the private prices: each strategy with stops and profit targets added
 GOLD_BENCHMARKS = GOLD_STRATEGY / "benchmarks.csv"             # prices/benchmarks.py: indices and top-10 baskets to compare with
 GOLD_IDEAS = GOLD / "portfolio" / "ideas.json"                 # what each strategy holds and decided (portfolio/ideas.py)
 GOLD_IDEAS_LOG = GOLD / "portfolio" / "ideas"                  # {as_of}.json append-only: each day's decisions and shares; of dual momentum, factory/followed.py names the others

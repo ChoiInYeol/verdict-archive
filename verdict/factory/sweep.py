@@ -16,7 +16,7 @@ import pandas as pd
 
 from verdict.backtest import costs
 from verdict.factory import panel as panels, study
-from verdict.factory.engine import VERSION, WAIT
+from verdict.factory.engine import VERSION, WAIT, Exits
 from verdict.factory.spec import Spec, SpecError
 from verdict.prices.calendars import month_ended
 
@@ -223,13 +223,13 @@ def _rows(spec: Spec, settings: list[tuple[int, ...]]) -> tuple:
         return tables[table].setdefault(key, len(tables[table]))
     use, filters, numbers, switches = [], [], [], []
     for setting in settings:
-        plan = spec.plan(setting)
-        if plan.reweight == 2:
-            raise SpecError(f'{spec.key}: reweight = "changes" is known to factory/engine.py alone')
+        plan, exits = spec.plan(setting), spec.plan(setting).exits
+        if plan.reweight == 2 or plan.risk != 1 or exits != Exits(stop=exits.stop, trail=exits.trail, longest=exits.longest, cooldown=exits.cooldown):
+            raise SpecError(f'{spec.key}: reweight = "changes", risk, take and sales in parts are known to factory/engine.py alone')
         use.append((at("score", plan.score), at("leave", plan.when), at("end", plan.rebalance), at("market", (plan.market, plan.check, plan.rebalance)), at("parked", plan.parked),
-                    at("swing", plan.distance if plan.trail else None), at("raw", plan.weight)))
+                    at("swing", plan.distance if exits.trail else None), at("raw", plan.weight)))
         filters.append([at("test", t) for t in plan.filters])
-        numbers.append((plan.hold, plan.size, plan.stays, plan.stop, plan.longest, plan.cooldown, plan.trail))
+        numbers.append((plan.hold, plan.size, plan.stays, exits.stop, exits.longest, exits.cooldown, exits.trail))
         switches.append((plan.reweight, plan.refill))
     widest = max(map(len, filters))
     return tables, np.array(use, np.int64), np.array([row + [-1] * (widest - len(row)) for row in filters], np.int64).reshape(len(filters), widest), np.array(numbers, np.float64), np.array(switches, bool)

@@ -69,7 +69,9 @@ def test_a_share_counts_from_its_own_purchase_without_a_break(market):
     # What it gave up: the last first, each at what it was sold for. The third is still held until the next open.
     assert [(p["name"], p["entry_date"], p["exit_date"], p["last"], p["return_pct"]) for p in out["sold"]["picks"]] == [
         ("B2", "2026-11-30", "2026-12-07", 100, pytest.approx(100 * (BUY * SELL - 1), abs=0.01)), ("B", "2026-11-09", "2026-11-30", 200, pytest.approx(100 * (2 * BUY * SELL - 1), abs=0.01))]
-    assert {k: v for k, v in out["sold"].items() if k != "picks"} == {"day": "2026-11-06", "scored": 2, "won": 1, "avg_return_pct": pytest.approx(100 * (1.5 * BUY * SELL - 1), abs=0.01), "avg_index_pct": 5}
+    assert {k: v for k, v in out["sold"].items() if k != "picks"} == {
+        "day": "2026-11-06", "scored": 2, "won": 1, "avg_return_pct": pytest.approx(100 * (1.5 * BUY * SELL - 1), abs=0.01), "avg_index_pct": 5,
+        "avg_gain_pct": pytest.approx(100 * (2 * BUY * SELL - 1), abs=0.01), "avg_loss_pct": pytest.approx(100 * (BUY * SELL - 1), abs=0.01)}
     assert [(p["name"], p["status"], p["entry_date"], p["last"], p["return_pct"]) for p in out["leaving"]] == [("C", "held", "2026-11-09", 50, pytest.approx(100 * (0.5 * BUY - 1), abs=0.01))]
     # The whole began with the oldest of what is held, in equal parts, and made every trade since.
     three = (1.5 + 2 + 0.5) / 3
@@ -108,7 +110,7 @@ def test_the_funds_count_from_the_first_part_of_the_money_that_went_into_them(ma
     assert [item["signal"]["entry_date"] for item in again["items"]] == ["2026-12-01", "2026-11-09", "2026-11-09"] and again["signal"]["entry_date"] == "2026-11-09"
     # Funds that were left altogether are not told among the shares sold.
     gone = of(DUAL, {"KR_A": 5.0}, [*before[:3], decision("2026-11-04", after=10), decision("2026-11-06", "KR_A", *full, after=10)])
-    assert gone["sold"] == {"day": None, "scored": 0, "avg_return_pct": None, "avg_index_pct": None, "won": 0, "picks": []}
+    assert gone["sold"] == {"day": None, "scored": 0, "avg_return_pct": None, "avg_index_pct": None, "won": 0, "avg_gain_pct": None, "avg_loss_pct": None, "picks": []}
 
 
 def test_what_cannot_be_counted_is_left_out(market, capsys):

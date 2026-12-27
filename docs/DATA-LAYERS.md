@@ -37,6 +37,7 @@ data/silver/
 data/gold/
   reports/performance.csv, .json       리포트마다 한 행의 성적. stats.json은 발간 시점의 특징과 1년 뒤 성과
   strategy/nav.json, benchmarks.csv    두 전략과 지수의 일별 값
+  strategy/exits.json                  두 전략에 손절과 익절을 더하면 어땠을지. PC에서 `va factory exits`로 만든다 (ALPHA-FACTORY.md)
   strategy/backtest.json, backtest-top3.json  2020년부터의 백테스트와 마지막 1년의 판단. 전략을 더할 때 한 번만 만든다 (STRATEGY.md)
   signals/{날짜}.json                  2026-12-24까지 공개한 예전 전략의 신호. 다시 쓰지 않는다
   portfolio/ideas.json                 두 전략이 지금 보유할 것과 사고팔 것, 편입하고 편출한 종목의 수익률
@@ -55,7 +56,7 @@ apps/web/data/
   market, sectors                      RS와 단계가 있는 업종 116개와 업종 ETF 순위, 업종의 3년 이력
   calendar                             두 거래소의 휴장일과 특별 거래 시간. 브라우저의 시계가 읽는다
   reports, clubs, stats                리포트, 학회, 특징
-  ideas, nav                           두 전략의 보유와 판단, 일별 값
+  ideas, nav, exits                    두 전략의 보유와 판단, 일별 값, 손절과 익절을 더했을 때
   trend                                지수 추세
   lab, overfit, factory, growth        실험 화면
 apps/web/public/data/ *                브라우저가 한 번에 받는 목록. 빌드 직전에 scripts/publish-data.ts가 만든다

@@ -198,9 +198,11 @@ export type IdeaItem = z.infer<typeof IdeaItem>
 /** What following a strategy has made since the first of what it holds now was bought, up to the last close, and the ETFs of its indexes meanwhile. */
 const Earned = z.object({ day, entry_date: day, return_pct: num, indexes: z.array(z.object({ key: fund, return_pct: maybe })).length(2) })
 export type Earned = z.infer<typeof Earned>
-/** The shares sold within a year, each from its own purchase: how many, how many of them with a gain, the averages, and the last ones, the newest first. `day`: the first close that asked for one of them. */
-const Sold = z.object({ day: day.nullable(), scored: z.number().int(), won: z.number().int(), avg_return_pct: maybe, avg_index_pct: maybe, picks: z.array(Purchase) })
-export type Sold = z.infer<typeof Sold>
+/** What a number of purchases came to: how many, how many of them with a gain, and the averages of the gains and of the losses. */
+const outcome = { scored: z.number().int(), won: z.number().int(), avg_gain_pct: maybe, avg_loss_pct: maybe }
+/** The shares sold within a year, each from its own purchase: what they came to, and the last ones, the newest first. `day`: the first close that asked for one of them. */
+const Sold = z.object({ day: day.nullable(), ...outcome, avg_return_pct: maybe, avg_index_pct: maybe, picks: z.array(Purchase) })
+export type Outcome = Pick<z.infer<typeof Sold>, keyof typeof outcome>
 
 const Close = z.object({ day, close: num.positive() })
 export type Close = z.infer<typeof Close>
@@ -258,6 +260,12 @@ const TradeRow = z.object({
 export type TradeRow = z.infer<typeof TradeRow>
 const Traded = z.object({ since: day, picks: z.array(TradeRow) }) // the newest sale first, and what is still held before that
 export const TradesSchema = z.object({ ...envelope, strategies: z.object({ top3: Traded, dual: Traded }) })
+
+/** A followed strategy with another way of selling, since 2020: how much more a year it has grown in both stretches and how much less deep its deepest fall was than those of the rule itself, in %p. */
+const ExitWay = z.object({ key: z.string(), name: z.string(), early: num, late: num, mdd: num, ...outcome })
+export type ExitWay = z.infer<typeof ExitWay>
+const ExitWays = z.array(ExitWay).min(2) // the rule itself first
+export const ExitsSchema = z.object({ ...envelope, since: day, strategies: z.object({ top3: ExitWays, dual: ExitWays }) })
 export type Trades = z.infer<typeof TradesSchema>
 
 /** What all shares of a market are worth, in trillions of its money, at each month end. `counted`: the day that was summed; the months after it, and all of the S&P 500's others, are moved with the index. */

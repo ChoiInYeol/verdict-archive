@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { IdeasSchema, type Earned, type IdeaItem } from "../lib/schemas.ts"
-import { dayBy, earlyText, elsewhere, entryOf, entryText, sinceText, upToNow, winsOf } from "../lib/signals.ts"
+import { dayBy, earlyText, elsewhere, entryOf, entryText, rewardOf, sinceText, upToNow, winsOf } from "../lib/signals.ts"
 
 const ideas = IdeasSchema.parse(JSON.parse(readFileSync(new URL("../data/ideas.json", import.meta.url), "utf8")))
 const quote = (price: number) => ({ price, previous: null, at: 0, day: [] })
@@ -39,8 +39,13 @@ test("the backtest is named as long as one of the days told is before the first 
 })
 
 test("the shares sold with a gain are told as a part of all that were sold", () => {
-  const sold = { day: "2026-03-27", avg_return_pct: 0, avg_index_pct: 0, picks: [] }
-  assert.deepEqual([winsOf({ ...sold, scored: 6, won: 4 }), winsOf({ ...sold, scored: 1222, won: 1 })], [{ rate: "67%", of: "6종목 중 4종목", count: "6" }, { rate: "0%", of: "1,222종목 중 1종목", count: "1,222" }])
+  assert.deepEqual([winsOf({ scored: 6, won: 4 }), winsOf({ scored: 1222, won: 1 })], [{ rate: "67%", of: "6종목 중 4종목", count: "6" }, { rate: "0%", of: "1,222종목 중 1종목", count: "1,222" }])
+})
+
+test("a third of the purchases must gain twice what the others lose for nothing to be lost, and three times earns a third more", () => {
+  const third = (avg_gain_pct: number | null, avg_loss_pct: number | null) => rewardOf({ scored: 3, won: 1, avg_gain_pct, avg_loss_pct })
+  assert.deepEqual([third(20, -10), third(30, -10)], [{ payoff: "2.0", tpi: "1.0", even: "33%" }, { payoff: "3.0", tpi: "1.3", even: "25%" }])
+  assert.deepEqual([third(null, -10), third(20, null)], [null, null], "without a gain or a loss there is nothing to compare")
 })
 
 const earned = (return_pct: number, kospi: number | null = 11.01): Earned => ({ day: "2026-11-20", entry_date: "2026-11-23", return_pct, indexes: [{ key: "KOSPI", return_pct: kospi }, { key: "SP500", return_pct: 2.64 }] })

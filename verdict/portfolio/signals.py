@@ -4,8 +4,8 @@
                          what the money has made from there, as idea_record.py counts it. The all-weather funds count like a share
     signal of the whole  a follower who began with the oldest of what is held now and has made every trade since (factory/track.py)
     leaving              what is still held, but sold at the next open
-    sold                 what was sold within a year, each from its own purchase on: the last ones, what all have brought on average, and
-                         the first close (`day`) that asked for one of them
+    sold                 what was sold within a year, each from its own purchase on: the last ones, what all have brought on average, those with
+                         a gain and those with a loss also apart, and the first close (`day`) that asked for one of them
     traded               every purchase that was held within a year, with what it has added to the account (portfolio/ledger.py)
 
 Before a strategy was published nobody was told. What it bought then is what the same rule picks on the prices known at the time: the
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from verdict.factory import track
+from verdict.factory import study, track
 from verdict.factory.followed import Followed
 from verdict.factory.live import Quotes
 from verdict.portfolio import ledger
@@ -41,7 +41,7 @@ def of(one: Followed, items: list[dict], records: list[dict], names: dict[str, d
     return {"items": [{**item, "signal": pick and {k: pick[k] for k in TOLD}} for item, pick in zip(items, own)],
             "signal": whole(one, stands, [p for p in (*own, *leaving) if p and p["entry_date"]], quotes), "leaving": leaving,
             "traded": ledger.year(one, records, quotes, [*(p for p in own if p and p["entry_date"] and (p["market"], p["ticker"]) not in funds), *leaving, *sold]),
-            "sold": {"day": min((p["day"] for p in sold), default=None), **averages(sold), "won": sum(p["return_pct"] > 0 for p in sold if p["index_pct"] is not None), "picks": sold[:LISTED]}}
+            "sold": {"day": min((p["day"] for p in sold), default=None), **averages(sold), **study.outcome([p["return_pct"] for p in sold if p["index_pct"] is not None]), "picks": sold[:LISTED]}}
 
 
 def whole(one: Followed, records: list[dict], held: list[dict], quotes: Quotes) -> dict | None:

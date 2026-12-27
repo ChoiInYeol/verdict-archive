@@ -323,6 +323,8 @@
     "avg_return_pct": 34.47,
     "avg_index_pct": 2.98,
     "won": 4,
+    "avg_gain_pct": 65.09,
+    "avg_loss_pct": -26.77,
     "picks": [
      {
       "market": "US",
@@ -921,6 +923,8 @@
     "avg_return_pct": 9.05,
     "avg_index_pct": 11.9,
     "won": 100,
+    "avg_gain_pct": 42.73,
+    "avg_loss_pct": -18.55,
     "picks": [
      {
       "market": "US",

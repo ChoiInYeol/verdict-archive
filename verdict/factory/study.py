@@ -5,6 +5,7 @@ factory/sweep.py does the same for every setting of a file at once; what the num
 from __future__ import annotations
 
 import functools
+from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
@@ -71,21 +72,31 @@ def run(plan: Plan) -> dict:
     p, f, score = panels.load(plan.universe), formulas(plan.universe), scored(plan)
     shape = score.shape
     leave = np.broadcast_to(f.test(plan.when), shape) if plan.when else np.zeros(shape, bool)
-    atr = in_won(p, f(plan.distance)) if plan.trail else np.zeros(shape)
+    atr = in_won(p, f(plan.distance)) if plan.exits.trail else np.zeros(shape)
+    risk = np.broadcast_to(f(plan.risk) if isinstance(plan.risk, str) else plan.risk, shape)
     raw = np.broadcast_to(f(plan.weight), shape) if plan.weight else np.full(shape, np.nan)
-    values, count, invested, turnover = combined([engine()(
-        np.asarray(p.trade_open), np.asarray(p.trade_close), score, np.ascontiguousarray(leave), np.asarray(p.dead), np.ascontiguousarray(atr),
+    runs = [engine()(
+        np.asarray(p.trade_open), np.asarray(p.trade_close), score, np.ascontiguousarray(leave), np.asarray(p.dead), np.ascontiguousarray(atr), np.ascontiguousarray(risk).astype(np.float64),
         np.ascontiguousarray(raw).astype(np.float64), ends(plan.universe, plan.rebalance, after), market_on(plan, shape[0], after), np.asarray(p.parked[plan.parked]),
-        plan.hold, plan.size, plan.stays, plan.reweight, plan.refill, plan.stop, plan.trail, plan.longest, plan.cooldown,
-        costs.BASE.buy, costs.BASE.sell, 0.0 if plan.parked == "cash" else costs.BASE.park, p.first) for after in plan.after], p.days[p.first:])
-    held = count[count > 0]
-    return {"values": values, "count": float(held.mean()) if len(held) else 0.0, "invested": 100 * float(invested.mean()), "turnover": 100 * turnover, "exposure": invested}
+        plan.hold, plan.size, plan.stays, plan.reweight, plan.refill, plan.exits,
+        costs.BASE.buy, costs.BASE.sell, 0.0 if plan.parked == "cash" else costs.BASE.park, p.first) for after in plan.after]
+    values, count, invested, turnover = combined(runs, p.days[p.first:])
+    held, trades = count[count > 0], pd.DataFrame([trade for run in runs for trade in run[4]], columns=["share", "bought", "sold", "made"])
+    trades["made"] = 100 * (trades["made"] * np.where(trades["sold"] < 0, 1, 1 - costs.BASE.sell) * (1 - costs.BASE.buy) - 1)  # as portfolio/idea_record.py counts it
+    return {"values": values, "count": float(held.mean()) if len(held) else 0.0, "invested": 100 * float(invested.mean()), "turnover": 100 * turnover, "exposure": invested, "trades": trades}
+
+
+def outcome(made: Sequence[float]) -> dict:
+    """What some purchases came to, by the % each has made: how many, how many of them at a gain, and the mean of the gains and of the losses.
+    With these a reader has 손익비 and TPI too (apps/web/lib/signals.ts)."""
+    gains, losses = [m for m in made if m > 0], [m for m in made if m <= 0]
+    return {"scored": len(made), "won": len(gains), **{name: round(float(np.mean(own)), 2) if own else None for name, own in (("avg_gain_pct", gains), ("avg_loss_pct", losses))}}
 
 
 def combined(runs: list[tuple], days: pd.DatetimeIndex) -> tuple:
     """Equal parts of the money that run side by side and are made equal again each new year."""
     if len(runs) == 1:
-        return runs[0]
+        return runs[0][:4]
     values, counts, invested = (np.array([r[k] for r in runs]) for k in range(3))
     moves = values / np.concatenate([np.ones((len(runs), 1)), values[:, :-1]], axis=1)
     part, total, exposure = np.full(len(runs), 1 / len(runs)), np.empty(len(days)), np.empty(len(days))

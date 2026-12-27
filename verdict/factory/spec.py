@@ -33,7 +33,13 @@
     reweight = true                           # equal parts again at every rebalance; "changes": only when it buys or sells a share
 
     [exit]                                    # between rebalances; leave out what is not used
-    stop = 0.08
+    risk = "5 * atr(20) / close"              # 1R: the part of the price that a purchase puts at risk, a formula or a number. 1 unless given:
+                                              # then stop and take are parts of the price paid, 0.08 for 8%
+    stop = 1.0                                # sold 1R under the price paid
+    stop_part = 0.5                           # only this part of it; the rest stays until the ranks or another exit sell it
+    take = 4.0                                # sold 4R above the price paid
+    take_part = 0.5
+    even = true                               # what is left after that is sold once it closes under the price paid
     trail = 5.0                               # ATRs under the highest close since bought
     atr = 42                                  # or the distance as a formula: trail = 0.4 of atr = "max(close, 750)"
     when = "close < mean(close, 50)"
@@ -58,11 +64,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from verdict import lake
+from verdict.factory.engine import Exits
 
 FOLDER = lake.ROOT / "strategies"
 KNOWN = {"": {"name", "source", "idea", "note", "made", "universe", "rebalance", "after", "params", "words", "signal", "filters", "market", "portfolio", "exit", "search", "limits"},
          "signal": {"score"}, "market": {"on", "check"}, "portfolio": {"hold", "size", "keep", "weight", "parked", "reweight"},
-         "exit": {"stop", "trail", "atr", "when", "days", "refill", "cooldown"}, "limits": {"some"}}
+         "exit": {"risk", "stop", "stop_part", "take", "take_part", "even", "trail", "atr", "when", "days", "refill", "cooldown"}, "limits": {"some"}}
 ALWAYS = 1e6  # times `hold`: more places than any list has, so that even a share without a rank stays
 REBALANCE = ("daily", "weekly", "monthly", "quarterly")
 PARKED = ("cash", "allweather", "four", "index")
@@ -88,13 +95,11 @@ class Plan:
     weight: str | None
     parked: str
     reweight: int
-    stop: float
-    trail: float
+    exits: Exits
+    risk: float | str  # what the exits count in: a part of the price, or the formula for it
     atr: int | str
     when: str | None
-    longest: int
     refill: bool
-    cooldown: int
     after: tuple[int, ...] = (0,)  # equal parts of the money, each decided this many sessions after the period's end
 
     @property
@@ -200,14 +205,18 @@ def _plan(key: str, doc: dict) -> Plan:
     slow = rebalance in ("monthly", "quarterly", "weekly")
     if (again := book.get("reweight", slow)) not in REWEIGHT:
         raise SpecError(f"{key}: reweight is true, false or \"changes\"")
+    exits = Exits(**{name: float(leave.get(name, usual)) for name, usual in Exits()._asdict().items() if name in ("stop", "stop_part", "take", "take_part", "trail")},
+                  even=bool(leave.get("even")), longest=int(leave.get("days", 0)), cooldown=int(leave.get("cooldown", 0)))
+    if not (0 < exits.stop_part <= 1 and 0 < exits.take_part <= 1) or exits.even and not (exits.take and exits.take_part < 1):
+        raise SpecError(f"{key}: stop_part and take_part are above 0 and up to 1, and even needs a take that leaves a part")
     return Plan(
         universe=doc["universe"], score=_fill(signal["score"], params),
         filters=tuple(_fill(text, params) for text in doc.get("filters", {}).values()), rebalance=rebalance,
         market=_fill(market["on"], params) if market.get("on") else None, check=market.get("check", "rebalance"),
         hold=int(book.get("hold", 20)), size=float(book.get("size", 1 / int(book.get("hold", 20)))), keep=ALWAYS if book.get("keep") == "always" else float(book.get("keep", 1.0)), weight=None if weight == "equal" else _fill(weight, params), parked=parked,
-        reweight=REWEIGHT[again], stop=float(leave.get("stop", 0)), trail=float(leave.get("trail", 0)), atr=_fill(leave["atr"], params) if isinstance(leave.get("atr"), str) else int(leave.get("atr", 42)),
-        when=_fill(leave["when"], params) if leave.get("when") else None, longest=int(leave.get("days", 0)),
-        refill=bool(leave.get("refill", rebalance == "daily")), cooldown=int(leave.get("cooldown", 0)), after=after)
+        reweight=REWEIGHT[again], exits=exits, risk=_fill(leave["risk"], params) if isinstance(leave.get("risk"), str) else float(leave.get("risk", 1)),
+        atr=_fill(leave["atr"], params) if isinstance(leave.get("atr"), str) else int(leave.get("atr", 42)),
+        when=_fill(leave["when"], params) if leave.get("when") else None, refill=bool(leave.get("refill", rebalance == "daily")), after=after)
 
 
 def load(key: str) -> Spec:

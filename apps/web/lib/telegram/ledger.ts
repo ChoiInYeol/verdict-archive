@@ -2,13 +2,13 @@ import type { FollowedStrategy } from "@/lib/data"
 import type { Nav, Trades } from "@/lib/schemas"
 
 import { lookOf } from "../../components/strategy/lines.ts"
-import { num, pct } from "../format.ts"
+import { pct } from "../format.ts"
 import { monthDay } from "../moments.ts"
 import { measure } from "../ranges.ts"
 import type { Quotes } from "../book.ts"
-import { entryOf, upToNow, winsOf, type Levels } from "../signals.ts"
+import { entryOf, rewardOf, upToNow, winsOf, type Levels } from "../signals.ts"
 import { pagesOf } from "./book.ts"
-import { beside, change, type Block, type Card, type Chart, type Side } from "./card.ts"
+import { change, type Block, type Card, type Chart, type Side } from "./card.ts"
 import { BACKTEST, indexName, nameOf, priceText, shortDay, TAG, won, wonChange } from "./words.ts"
 
 type Traded = Trades["strategies"]["top3"]
@@ -26,12 +26,12 @@ export function upToDate(p: Traded["picks"][number], s: Pick<FollowedStrategy, "
 
 /** Every purchase that was held within a year: bought when and at what, sold when and at what. */
 export function tradesCard(s: FollowedStrategy, traded: Traded, page: number, quotes: Quotes, levels: Levels): Card {
-  const pages = tradePages(traded), at = Math.min(page, pages), rows = traded.picks.slice((at - 1) * 24, at * 24).map((p) => upToDate(p, s, quotes, levels)), { sold } = s, title = `${TAG[s.key]} TRADES`
+  const reward = rewardOf(s.sold), pages = tradePages(traded), at = Math.min(page, pages), rows = traded.picks.slice((at - 1) * 24, at * 24).map((p) => upToDate(p, s, quotes, levels)), { sold } = s, title = `${TAG[s.key]} TRADES`
   return {
     title: `${s.short} 매매 내역`, color: lookOf(s).color, stamp: ["최근 1년", early(s, traded.since), pages > 1 && `${at}/${pages}`].filter(Boolean).join(", "),
-    caption: [`${title}, 1Y`, ...(sold.scored ? [`WIN ${winsOf(sold).rate}, AVG ${pct(sold.avg_return_pct)}`] : [])],
+    caption: [`${title}, 1Y`, ...(sold.scored ? [`WIN ${winsOf(sold).rate}, ${reward ? `PAYOFF ${reward.payoff}, TPI ${reward.tpi}` : `AVG ${pct(sold.avg_return_pct)}`}`] : [])],
     blocks: [
-      ...(sold.scored ? [{ kind: "facts" as const, facts: [{ label: "편출", text: `${num(sold.scored)}종목` }, { label: "승률", text: winsOf(sold).rate }, { label: "평균 수익률", ...change(sold.avg_return_pct) }, { label: `${indexName(s.index)} 평균`, ...beside(sold.avg_index_pct) }] }] : []),
+      ...(sold.scored ? [{ kind: "facts" as const, facts: [{ label: "승률", text: winsOf(sold).rate }, { label: "평균 이익", ...change(sold.avg_gain_pct) }, { label: "평균 손실", ...change(sold.avg_loss_pct) }, ...(reward ? [{ label: "손익비", text: reward.payoff }, { label: "TPI", text: reward.tpi }] : [])] }] : []),
       { kind: "sheet", heads: ["", "편입일", "편입가", "편출일", "편출/현재가", "원화 수익률"], rows: rows.map((p) => ({ cells: [{ text: nameOf(p) }, { text: p.entry_date ? shortDay(p.entry_date) : "–" }, { text: priceText(p.price, p.market) }, { text: p.exit_date ? shortDay(p.exit_date) : "보유 중" }, { text: priceText(p.last, p.market) }, change(p.return_pct)] })) },
     ],
   }

@@ -5,13 +5,14 @@ import { PageHeader } from "@/components/page-header"
 import { Section } from "@/components/section"
 import { SectionNav } from "@/components/section-nav"
 import { Signed } from "@/components/signed"
-import { candidateOf, ideasData, navData, placeOf, strategyOf } from "@/lib/data"
+import { candidateOf, exitsData, ideasData, navData, placeOf, strategyOf } from "@/lib/data"
 import { date, num, pct } from "@/lib/format"
 import { pastOf } from "@/lib/performance"
 import { INSTRUMENTS } from "@/lib/prices/instruments"
 import type { Purchase } from "@/lib/schemas"
 import { strategyPath, type StrategyKey } from "@/lib/strategies"
 
+import { Exits } from "./exits"
 import { LiveRecord } from "./live-record"
 import { Now } from "./now"
 import { Terms } from "./terms"
@@ -43,6 +44,13 @@ export function StrategyPage({ of }: { of: StrategyKey }) {
           { label: "가장 크게 떨어진 폭(MDD)", value: pct(own.mdd), detail: `${beside} ${pct(index.mdd)}. 지금은 최고점보다 ${pct(Math.abs(own.now), 1, false)} 낮음` },
           { label: "하루에 10% 넘게 떨어진 날", value: `${num(own.crashes)}일`, detail: `${beside} ${num(index.crashes)}일` },
         ]} />
+      </Section>
+
+      <Section
+        id="exits" title="손절이나 익절을 더하면"
+        description={`이 전략은 손절도 익절도 하지 않고 리밸런싱일에만 팝니다. 더했다면 ${exitsData.since.slice(0, 4)}년부터 수익률과 낙폭이 얼마나 달라졌을지 계산했습니다. TPI는 승률 × (1 + 손익비)이고, 1보다 크면 이익입니다.`}
+      >
+        <Exits ways={exitsData.strategies[of]} weekly={market === "US"} asOf={exitsData.as_of} />
       </Section>
 
       <Section id="record" title="공개 후 수익률" description={`${record.since ? `${date(record.since)} 종가부터 ` : ""}리밸런싱할 때마다 다음 거래일 시가에 사고팔았다고 보고, 비용을 빼고 원화로 계산합니다.`}>

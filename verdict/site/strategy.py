@@ -1,8 +1,8 @@
-"""nav.json: the daily line of each strategy beside the indices, and the costs they pay."""
+"""nav.json: the daily line of each strategy beside the indices, and the costs they pay. exits.json: the strategies with other ways of selling."""
 from __future__ import annotations
 
 from verdict.backtest import costs
-from verdict.site.catalog import BENCHMARKS, STRATEGIES
+from verdict.site.catalog import BENCHMARKS, EXITS, STRATEGIES
 from verdict.site.page import num
 
 
@@ -15,3 +15,12 @@ def build_nav(nav: dict) -> dict:
             "lines": [{"key": key, "name": names[key], "kind": kind, "values": values}
                       for kind, names, group in (("strategy", STRATEGIES, nav["strategies"]), ("index", BENCHMARKS, nav["benchmarks"])) for key, values in group.items()],
             "costs": {"sell_tax_pct": num(100 * costs.SELL_TAX), "friction_pct": num(100 * costs.BASE.buy)}}
+
+
+def build_exits(found: dict) -> dict:
+    """Beside the rule as it is, how much more each way of selling has grown a year and how much deeper it has fallen, in %p: the differences of
+    the figures as they are printed. `rule` itself comes first."""
+    def beside(way: dict, rule: dict) -> dict:
+        return {name: num(num(way[name], 1) - num(rule[name], 1), 1) + 0.0 for name in ("early", "late", "mdd")}  # no minus zero
+    return {"as_of": found["as_of"], "since": found["since"],
+            "strategies": {key: [{**way, "name": EXITS[way["key"]], **beside(way, ways[0])} for way in ways] for key, ways in found["strategies"].items()}}

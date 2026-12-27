@@ -43,6 +43,12 @@ BENCHMARKS: dict[str, str] = {"KOSPI": "코스피", "KOSPI200": "코스피 200",
 
 STRATEGIES: dict[str, str] = {"top3": "미국 상승률 상위 3종목", "dual": "듀얼 모멘텀"}
 
+# Other ways of selling, beside the strategies' own (verdict/factory/exits.py SHOWN).
+EXITS: dict[str, str] = {
+    "rule": "지금 규칙 그대로", "stop_8": "8% 내리면 전부 손절", "half_stop_15": "15% 내리면 절반 손절", "trail_25": "최고가에서 25% 내리면 전부 매도(추적 손절)",
+    "r3_8": "8% 내리면 손절(1R), 24% 오르면 익절(3R)", "half_30": "30% 오르면 절반 익절", "half_100": "2배가 되면 절반 익절",
+}
+
 # Monthly relative-strength portfolios (verdict/market/backtest.py RULES): name, what it holds
 RS_RULES: dict[str, tuple[str, str]] = {
     "rs": ("RS 상위 20종목", "최근 1년 동안 가장 많이 오른 20종목을 보유합니다."),

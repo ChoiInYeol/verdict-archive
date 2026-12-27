@@ -8,7 +8,7 @@ import { useCapital } from "@/lib/capital"
 import { date, num } from "@/lib/format"
 import { monthDay } from "@/lib/moments"
 import type { Earned } from "@/lib/schemas"
-import { earlyText, elsewhere, entryOf, ETFS, fundOf, grown, winsOf } from "@/lib/signals"
+import { earlyText, elsewhere, entryOf, ETFS, fundOf, grown, rewardOf, winsOf } from "@/lib/signals"
 import { amountText } from "@/lib/sizing"
 
 import type { NowProps } from "./now"
@@ -19,7 +19,7 @@ export function Returns({ strategy }: { strategy: NowProps }) {
   const { key, as_of, items, signal, leaving, sold, published, indices, usdkrw } = strategy, [capital] = useCapital(key), levels = { indices, usdkrw }
   const held: PurchaseRow[] = [...items.flatMap((i) => entryOf(i) ?? []), ...leaving.map((p) => ({ ...p, leaving: true }))]
   if (!held.some((p) => p.entry_date)) return null // all of it is bought at the next open
-  const wins = winsOf(sold), funds = [...new Set([...held, ...sold.picks].map((p) => p.index).concat(signal?.indexes.map((i) => i.key) ?? []))]
+  const wins = winsOf(sold), reward = rewardOf(sold), funds = [...new Set([...held, ...sold.picks].map((p) => p.index).concat(signal?.indexes.map((i) => i.key) ?? []))]
   return (
     <Section
       id="returns" title="편입 종목 수익률" className="mt-7" action={<LiveStamps shares={held} asOf={monthDay(as_of)} />}
@@ -29,7 +29,16 @@ export function Returns({ strategy }: { strategy: NowProps }) {
         {signal && <Whole signal={signal} capital={capital} asOf={as_of} />}
         <Titled title="보유 종목"><Purchases rows={held} asOf={as_of} levels={levels} /></Titled>
         {sold.picks.length > 0 && (
-          <Titled title="최근 1년 편출 종목" note={sold.scored > 0 && <>승률 {wins.rate}({wins.of}), 평균 실현 수익률 <Signed value={sold.avg_return_pct} />, 벤치마크 평균 <Signed value={sold.avg_index_pct} />{sold.scored > sold.picks.length && `. 최근 ${num(sold.picks.length)}종목만 표시합니다.`}</>}>
+          <Titled title="최근 1년 편출 종목" note={sold.scored > 0 && <>평균 실현 수익률 <Signed value={sold.avg_return_pct} />, 벤치마크 평균 <Signed value={sold.avg_index_pct} />{sold.scored > sold.picks.length && `. 표에는 최근 ${num(sold.picks.length)}종목만 있습니다.`}</>}>
+            {sold.scored > 0 && (
+              <KpiList className="lg:grid-cols-5" items={[
+                { label: "승률", value: wins.rate, detail: wins.of },
+                { label: "평균 이익", value: <Signed value={sold.avg_gain_pct} />, detail: "이익이 난 종목의 평균" },
+                { label: "평균 손실", value: <Signed value={sold.avg_loss_pct} />, detail: "손실이 난 종목의 평균" },
+                { label: "손익비", value: reward?.payoff ?? "–", detail: reward ? `승률이 ${reward.even}를 넘으면 이익` : "평균 이익 ÷ 평균 손실" },
+                { label: "TPI", value: reward?.tpi ?? "–", detail: "승률 × (1 + 손익비). 1보다 크면 이익" },
+              ]} />
+            )}
             <Purchases sold rows={sold.picks} asOf={as_of} levels={levels} />
           </Titled>
         )}

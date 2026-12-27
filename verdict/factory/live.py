@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from verdict.factory import panel
+from verdict.factory.engine import Exits
 from verdict.factory.expr import Formulas
 from verdict.factory.spec import Plan, SpecError
 from verdict.market import members
@@ -96,7 +97,7 @@ def chosen(plan: Plan, ranked: list[str], held: set[str]) -> list[str]:
 
 
 def decide(plan: Plan, quotes: Quotes, held: set[str] = frozenset()) -> Decision:
-    if plan.rebalance not in ("monthly", "weekly") or plan.parked not in ("allweather", "cash") or plan.market or plan.refill or plan.when or plan.weight or plan.stop or plan.trail or plan.longest or plan.cooldown:
+    if plan.rebalance not in ("monthly", "weekly") or plan.parked not in ("allweather", "cash") or plan.market or plan.refill or plan.when or plan.weight or plan.exits != Exits():
         raise SpecError("a plan with one index for all shares, or one that trades between two decisions, cannot be followed from its last one")
     n, f = average(plan), Formulas(quotes.fields, quotes.member, sessions=quotes.sessions)
     score = np.broadcast_to(f(plan.score), quotes.member.shape)[-1]

@@ -1,4 +1,4 @@
-import type { Earned, Followed, IdeaItem, Ideas, Purchase, Sold } from "@/lib/schemas"
+import type { Earned, Followed, IdeaItem, Ideas, Outcome, Purchase } from "@/lib/schemas"
 
 import { moveOf, type Quotes } from "./book.ts"
 import { date, num, pct, price } from "./format.ts"
@@ -49,8 +49,17 @@ export const earlyText = (days: (string | null | undefined)[], since: string) =>
 
 /** From when on the whole is counted, and that a part of it is the backtest when that was before the strategy was published. */
 export const sinceText = ({ day, entry_date }: Earned, asOf: string, published: string) => `${dayBy(entry_date, asOf)} 편입 이후${day < published ? ", 백테스트 포함" : ""}`
-/** What the shares sold within a year have brought. */
-export const winsOf = ({ scored, won }: Sold) => ({ rate: `${num((100 * won) / scored)}%`, of: `${num(scored)}종목 중 ${num(won)}종목`, count: num(scored) })
+/** How many of some purchases brought a gain. */
+export const winsOf = ({ scored, won }: Pick<Outcome, "scored" | "won">) => ({ rate: `${num((100 * won) / scored)}%`, of: `${num(scored)}종목 중 ${num(won)}종목`, count: num(scored) })
+/**
+ * 손익비 is the average gain over the average loss, and TPI the win rate times one more than that: above 1 the purchases have earned.
+ * `even`: the win rate at which a 손익비 like this earns nothing. Null while there was no gain or no loss.
+ */
+export function rewardOf({ scored, won, avg_gain_pct, avg_loss_pct }: Outcome): { payoff: string; tpi: string; even: string } | null {
+  if (avg_gain_pct === null || !avg_loss_pct) return null
+  const payoff = avg_gain_pct / -avg_loss_pct
+  return { payoff: num(payoff, 1), tpi: num((won / scored) * (1 + payoff), 1), even: `${num(100 / (1 + payoff))}%` }
+}
 
 /** What a sum has become, in won. */
 export const grown = (won: number, made: number) => won * (1 + made / 100)
