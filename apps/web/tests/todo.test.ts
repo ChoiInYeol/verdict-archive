@@ -5,8 +5,8 @@ import type { IdeaItem, Trade, Trend } from "../lib/schemas.ts"
 import { countsText, dueOf, marketText, phaseOf, slippedText, standingOf, standingText, stateOf, todoOf, turnsOf, waitingText, warningOf, whenText } from "../lib/todo.ts"
 
 const seoul = (text: string) => new Date(`${text}:00+09:00`)
-const bought: Trade = { market: "US", day: "2026-12-28", lines: ["새로 살 종목: 모더나"], sell: [], buy: ["MRNA"] }
-const sold: Trade = { market: "KR", day: "2026-12-29", lines: ["팔 종목: 삼성전자"], sell: ["005930"], buy: [] }
+const bought: Trade = { market: "US", day: "2026-12-28", lines: ["새로 살 종목: 모더나"], sell: [], less: [], buy: ["MRNA"], more: [], keep: [], funds: null }
+const sold: Trade = { market: "KR", day: "2026-12-29", lines: ["팔 종목: 삼성전자"], sell: ["005930"], less: [], buy: [], more: [], keep: [], funds: null }
 /** The three strongest as told on Monday the 28th, decided on Thursday's close, and dual momentum as told on the same evening. */
 const top3 = { market: "US" as const, as_of: "2026-12-24", next: "2026-12-31", trades: [bought] }
 const dual = { market: "KR" as const, as_of: "2026-12-28", next: "2026-12-30", trades: [bought, sold] }

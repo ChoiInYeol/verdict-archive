@@ -18,7 +18,7 @@ import pandas as pd
 
 from verdict import lake
 from verdict.files import replace_atomic
-from verdict.market import history, index_trend, naver
+from verdict.market import caps, history, index_trend, naver
 
 RS_FIELDS = ("market", "ticker", "name", "industry", "rs", "rs_month_ago", "rs_12m", "rs_6m", "rs_3m", "rs_1m",
              "return_1m", "return_3m", "return_12m", "from_high", "size", "earnings", "book", "roe", "growth", "foreign", "dividend")
@@ -48,6 +48,28 @@ def standings() -> pd.DataFrame:
                 "foreign": column("foreign_ratio"), "dividend": column("dividend_yield")}.items()},
         }))
     return pd.concat(out)
+
+
+BUSIEST, LARGEST = 60, 40
+
+
+def busiest() -> dict[str, list[str]]:
+    """The shares of each market that most money changed hands in at the last load, the first first: the order alone, the sums are Naver's."""
+    korea = naver.read("SELECT code, value FROM market_ranking_latest WHERE exchange = 'KRX'")
+    america = naver.read("SELECT symbol AS code, value FROM us_list_latest")
+    return {market: listed.assign(ticker=listed["code"].map(naver.ticker)).drop_duplicates("ticker").nlargest(BUSIEST, "value")["ticker"].tolist()
+            for market, listed in (("KR", korea), ("US", america))}
+
+
+def listed_shares() -> dict[str, int]:
+    """How many shares the largest Korean companies have, from the last day of the marcap archive, so that a price tells what a company is
+    worth. One whose count no longer fits what it is worth now (a split, new shares) is left out: Naver's figure checks, it is not published."""
+    path = max(lake.MARCAP_CACHE.glob("marcap-*.parquet"), default=None)
+    if path is None:
+        return _published(lake.GOLD_MARKET_RS).get("listed", {})
+    counts = pd.read_parquet(path, columns=["Code", "Stocks", "Date"]).sort_values("Date").groupby("Code")["Stocks"].last()
+    now = naver.read("SELECT code, price, market_cap FROM market_ranking_latest WHERE exchange = 'KRX'").drop_duplicates("code").nlargest(LARGEST, "market_cap")
+    return {row.code: int(counts[row.code]) for row in now.itertuples() if row.code in counts and abs(counts[row.code] * row.price / row.market_cap - 1) < 0.02}
 
 
 def _percentile(values: pd.Series) -> pd.Series:
@@ -91,7 +113,7 @@ def ranks(backfill: bool = False) -> dict[Path, dict]:
     rows = {name: json.loads(frame[list(fields)].to_json(orient="records", force_ascii=False))
             for name, frame, fields in (("stocks", ranked, RS_FIELDS), ("industries", groups, INDUSTRY_FIELDS))}
     return {
-        lake.GOLD_MARKET_RS: {"as_of": ranked.groupby("market")["date"].max().to_dict(), "db": naver.version(naver.DB), **rows, "unranked": unranked()},
+        lake.GOLD_MARKET_RS: {"as_of": ranked.groupby("market")["date"].max().to_dict(), "db": naver.version(naver.DB), **rows, "unranked": unranked(), "busiest": busiest(), "listed": listed_shares()},
         lake.GOLD_MARKET_STRENGTHS: strengths(),
         lake.GOLD_MARKET_HISTORY: weeks(backfill),
     }
@@ -107,8 +129,8 @@ def strengths() -> dict:
 def changes(backfill: bool = False, backtests: bool = False) -> dict[Path, dict]:
     """What the copies in cache/naver change, by file: all of it worked out before any of it is written.
 
-    Ranks follow the release they were made from. The index lists also move with the evening's price batch, so they are
-    made every time; an older copy never replaces the lists of a later close. The lab's tests are a finished record.
+    Ranks follow the release they were made from. The index lists and what the markets are worth also move with the evening's
+    price batch, so they are made every time; an older copy never replaces the lists of a later close. The lab's tests are a finished record.
     """
     out: dict[Path, dict] = {}
     if backfill or naver.version(naver.DB) != _published(lake.GOLD_MARKET_RS).get("db", ""):  # "": nothing published yet
@@ -117,6 +139,8 @@ def changes(backfill: bool = False, backtests: bool = False) -> dict[Path, dict]
         trend, before = index_trend.now(), _published(lake.GOLD_INDEX_TREND)
         if _closes(trend) >= _closes(before):
             out[lake.GOLD_INDEX_TREND] = trend
+    if lake.GOLD_MARKET_CAPS.exists():
+        out[lake.GOLD_MARKET_CAPS] = caps.now(_published(lake.GOLD_MARKET_CAPS))
     if backtests:
         from verdict.market import backtest
         naver.pull(naver.HISTORY)

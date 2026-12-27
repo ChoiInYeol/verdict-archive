@@ -44,9 +44,12 @@ def test_the_rule_of_dual_momentum():
     assert plan.parked == "allweather" and ", ".join(f"{ticker} {100 * weight:g}%" for ticker, weight in funds.items()) in text
 
 
-def test_the_evening_message_and_the_bot_share_their_sentences():
-    said = "".join((WEB / name).read_text(encoding="utf-8") for name in ("todo.ts", "signals.ts", "telegram/book.ts"))
-    assert all(text in said for text in (orders.TRADED, orders.WAITED, orders.UNRANKED, orders.RETURN, orders.COMING, orders.BASIS, orders.EARLY))
+def test_the_evening_message_and_the_bot_share_their_words():
+    said = "".join((WEB / "telegram" / name).read_text(encoding="utf-8") for name in ("words.ts", "today.ts"))
+    names = dict(re.findall(r'(\w+): "([^"]+)"', said[said.index("TAG:"):said.index("BACKTEST")]))
+    assert orders.TAG | orders.INDEX == names
+    assert re.findall(r'\["(\w+)", "([A-Z]+)"\]', said[said.index("const SIDES"):].split("\n")[0]) == [*orders.SIDES]
+    assert all(text in said for text in (orders.BACKTEST, orders.NO_TRADE, orders.POSTPONED, orders.WAITED, orders.FUNDS, *orders.HEADS))
 
 
 def test_the_evening_pictures_have_the_colours_of_the_bots_and_of_the_site():
@@ -58,4 +61,4 @@ def test_the_evening_pictures_have_the_colours_of_the_bots_and_of_the_site():
 def test_the_index_funds_are_those_the_returns_were_counted_on():
     said = (WEB / "signals.ts").read_text(encoding="utf-8")
     assert {index: name for index, name in re.findall(r'(\w+): "([^"]+)"', said[said.index("ETFS"):].split("}")[0])} == {"KOSPI": "KODEX 코스피TR", "SP500": INDEX_FUNDS["SP500"][0], "NASDAQ100": INDEX_FUNDS["NASDAQ100"][0]}
-    assert KOSPI_TR_ETF == "359210.KS" and set(orders.FUND) == set(INDEX_FUNDS)  # KODEX 코스피TR
+    assert KOSPI_TR_ETF == "359210.KS"  # KODEX 코스피TR

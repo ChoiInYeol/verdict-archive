@@ -1,4 +1,4 @@
-"""market.json, stocks.json, universe.json, sectors.json and rs-history.json: relative strength by share and industry."""
+"""market.json, stocks.json, universe.json, sectors.json, rs-history.json and rank.json: relative strength by share and industry."""
 from __future__ import annotations
 
 from verdict.backtest.allweather import SMALLER
@@ -93,3 +93,10 @@ def build_rs_history(history: dict) -> dict:
     """Two digits a week per share, "00" for a week without a rank."""
     return {"as_of": max(h["dates"][-1] for h in history.values()),
             "weeks": {m: h["shares"]["dates"] for m, h in history.items()}, "shares": {t: line for h in history.values() for t, line in h["shares"]["rs"].items()}}
+
+
+def build_rank(rs: dict, caps: dict, shares: list[dict]) -> dict:
+    """What the bot ranks the shares by and measures the markets with. A share without a page has no price here either."""
+    known = {s["ticker"] for s in shares if s["symbol"]}
+    return {"as_of": max(rs["as_of"].values()), "busiest": {market: [t for t in tickers if t in known] for market, tickers in rs["busiest"].items()},
+            "listed": {t: count for t, count in rs["listed"].items() if t in known}, "markets": caps["markets"]}

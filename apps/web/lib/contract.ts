@@ -1,6 +1,6 @@
 import {
-  CalendarSchema, ClubsSchema, FactorySchema, GrowthSchema, IdeasSchema, LabSchema, MarketSchema, NavSchema, OverfitSchema, ReportsSchema, RsHistorySchema, SectorsSchema, StatsSchema,
-  StocksSchema, TrendSchema, UniverseSchema,
+  CalendarSchema, ClubsSchema, FactorySchema, GrowthSchema, IdeasSchema, LabSchema, MarketSchema, NavSchema, OverfitSchema, RankSchema, ReportsSchema, RsHistorySchema, SectorsSchema, StatsSchema,
+  StocksSchema, TradesSchema, TrendSchema, UniverseSchema,
 } from "./schemas.ts"
 
 /**
@@ -17,11 +17,13 @@ export const CONTRACT = {
   market: MarketSchema,
   nav: NavSchema,
   overfit: OverfitSchema,
+  rank: RankSchema,
   reports: ReportsSchema,
   "rs-history": RsHistorySchema,
   sectors: SectorsSchema,
   stats: StatsSchema,
   stocks: StocksSchema,
+  trades: TradesSchema,
   trend: TrendSchema,
   universe: UniverseSchema,
 } as const

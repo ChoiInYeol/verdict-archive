@@ -1,12 +1,11 @@
 import { lookOf } from "../../components/strategy/lines.ts"
-import { krw } from "../format.ts"
 import { chanceText, LONGEST, oddsOf, USUAL, type MonthLine, type Plan } from "../odds.ts"
-import { amountText, parseAmount } from "../sizing.ts"
-import { STRATEGIES, type StrategyKey } from "../strategies.ts"
+import { parseAmount } from "../sizing.ts"
+import type { StrategyKey } from "../strategies.ts"
 import type { Bar, Card } from "./card.ts"
+import { INDEX, TAG, won } from "./words.ts"
 
-const ASKED = "예: /odds 3000만 월 200만 10억 10년\n순서대로 지금 가진 돈, 매월 넣을 돈, 목표 금액, 기간입니다."
-const UNREAD = `금액이나 기간을 읽지 못했습니다. 금액은 1,000억원까지, 기간은 1년에서 ${LONGEST}년까지 계산합니다.`
+const ASKED = "/odds 3000만 월 200만 10억 10년"
 
 type Slot = "start" | "monthly" | "goal"
 const NAMED: [Slot, RegExp][] = [["monthly", /^(매월|매달|월)$/], ["goal", /^목표(금액|액)?[은는]?$/], ["start", /^(처음|시작|지금|현재)$/]]
@@ -55,26 +54,31 @@ export function readPlan(text: string): Plan | null {
   return plan.goal >= LEAST_GOAL ? plan : null
 }
 
+export const MONTHLY = [0, 1_000_000, 2_000_000, 4_000_000], YEARS = [5, 10, 15, 20]
+const MAN = 10_000
+/** A plan as words that `readPlan` reads back, short enough for a button. */
+export const planWords = ({ start, monthly, goal, years }: Plan) => `${start / MAN}만 월 ${monthly / MAN}만 목표 ${goal / MAN}만 ${years}년`
+
+const MILLION = 1_000_000
+const rounded = (value: number) => won(Math.round(value / MILLION) * MILLION)
+
 /** The chance to reach a sum with each strategy and each index; words alone when it cannot be counted. */
-export function oddsAnswer(query: string, lines: MonthLine[]): { card: Card } | { text: string } {
+export function oddsAnswer(query: string, lines: MonthLine[]): { card: Card; plan: Plan } | { text: string } {
   const plan = readPlan(query)
-  if (!plan) return { text: `${UNREAD}\n\n${ASKED}` }
-  const { start, monthly, goal, years } = plan, given = `처음 ${amountText(start)}, 매월 ${amountText(monthly)}`
-  if (start >= goal) return { text: `${given}, 목표 ${amountText(goal)}, ${years}년\n처음에 넣는 돈이 이미 목표 금액만큼 됩니다. 목표를 더 크게 적어 주세요.\n\n${ASKED}` }
-  const odds = oddsOf(lines, plan), title = `${years}년 안에 ${amountText(goal)}에 닿을 확률`
-  const bars = lines.map(({ key, name: short }): Bar => {
-    const [same, half, none] = odds[key]!, usual = half ?? same!
+  if (!plan) return { text: `? ~${LONGEST}년\n${ASKED}` }
+  const { start, monthly, goal, years } = plan
+  if (start >= goal) return { text: `${won(start)} ≥ ${won(goal)}\n${ASKED}` }
+  const odds = oddsOf(lines, plan), title = `${won(goal)} IN ${years}Y`
+  const bars = lines.map(({ key }): Bar => {
+    const [same, half, none] = odds[key]!, usual = half ?? same!, own = TAG[key as StrategyKey]
     return {
-      name: key in STRATEGIES ? STRATEGIES[key as StrategyKey].name : short, color: lookOf({ key }).color, value: chanceText(usual.reached), at: usual.reached, ...(half ? { most: same!.reached } : {}),
-      ...(none ? { range: `${chanceText(none.reached)}~${chanceText(same!.reached)}`.replace(/^(\d+)%~(?=\d+%$)/, "$1~") } : {}), note: `보통 ${krw(usual.mid)}, 운이 나쁘면 ${krw(usual.low)}`,
+      name: own ?? INDEX[key as "KOSPI"], color: lookOf({ key }).color, value: chance(usual.reached), at: usual.reached, ...(half ? { most: same!.reached } : {}),
+      ...(none ? { range: `${chance(none.reached)} – ${chance(same!.reached)}` } : {}), note: `MEDIAN ${rounded(usual.mid)}, WORST 10% ${rounded(usual.low)}`,
     }
   })
-  return { card: {
-    title, sub: `${given}, 넣는 돈은 모두 ${amountText(start + 12 * years * monthly)}`, blocks: [{ kind: "bars", bars }], caption: [title, ...bars.map((b) => `${b.name} ${b.value}`)],
-    notes: [
-      "두 전략의 큰 숫자는 지수보다 더 번 폭이 앞으로 절반으로 줄 때이고, 옆의 작은 숫자는 그 폭이 없어질 때부터 그대로일 때까지입니다.",
-      `금액은 ${years}년 뒤에 모인 돈입니다. 2020년부터의 월별 수익률을 무작위로 이어 붙이고 세금을 뺀 계산입니다.`,
-      ...(query ? [] : ["다른 금액은 /odds 3000만 월 200만 10억 10년처럼 지금 가진 돈, 매월 넣을 돈, 목표 금액, 기간을 적어 주세요."]),
-    ],
+  return { plan, card: {
+    title, stamp: "SIMULATION", caption: [title, ...bars.map((b) => `${b.name} ${b.value}`)],
+    blocks: [{ kind: "facts", facts: [{ label: "START", text: won(start) }, { label: "MONTHLY", text: won(monthly) }, { label: "PAID IN", text: won(start + 12 * years * monthly) }] }, { kind: "bars", bars }],
   } }
 }
+const chance = (value: number) => chanceText(value).replace("1% 미만", "< 1%").replace("99% 이상", "> 99%")

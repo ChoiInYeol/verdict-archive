@@ -219,7 +219,11 @@ const Trend = z.object({
 export type Trend = z.infer<typeof Trend>
 
 /** What was decided for one market, told until the session is over that it is meant for. */
-const Trade = z.object({ market, day, lines: z.array(z.string()).min(1), sell: z.array(z.string()), buy: z.array(z.string()) }) // traded at the open of `day`; the shares that leave and join
+const Trade = z.object({
+  market, day, lines: z.array(z.string()).min(1), // traded at the open of `day`
+  sell: z.array(z.string()), less: z.array(z.string()), buy: z.array(z.string()), more: z.array(z.string()), keep: z.array(z.string()), // the shares that leave, shrink, join, grow and stay as they are
+  funds: z.tuple([num, num]).nullable(), // the part of the money in the all-weather funds before and after, where it changes
+})
 export type Trade = z.infer<typeof Trade>
 
 /** A followed strategy: what it holds, when it decides again, and what it has made. Its names and rules are in lib/strategies.ts. */
@@ -246,6 +250,24 @@ export const IdeasSchema = z.object({
   strategies: z.object({ top3: Followed, dual: Followed }),
 })
 export type Ideas = z.infer<typeof IdeasSchema>
+
+/** A purchase that a strategy held within the last year. `made_pct`: what it has added to the account since `since`, in % of what the account was worth then. */
+const TradeRow = z.object({
+  market, ticker: z.string(), name: z.string(), entry_date: day.nullable(), price: num.positive().nullable(), exit_date: day.nullable(), last: num.positive().nullable(), return_pct: maybe, made_pct: maybe,
+})
+export type TradeRow = z.infer<typeof TradeRow>
+const Traded = z.object({ since: day, picks: z.array(TradeRow) }) // the newest sale first, and what is still held before that
+export const TradesSchema = z.object({ ...envelope, strategies: z.object({ top3: Traded, dual: Traded }) })
+export type Trades = z.infer<typeof TradesSchema>
+
+/** What all shares of a market are worth, in trillions of its money, at each month end. `counted`: the day that was summed; the months after it, and all of the S&P 500's others, are moved with the index. */
+const Worth = z.object({ counted: z.tuple([day, num.positive()]), days: z.array(day).min(2), values: z.array(num.positive()) }).refine((w) => w.days.length === w.values.length, "one value per day")
+export const RankSchema = z.object({
+  ...envelope, busiest: z.object({ KR: z.array(z.string()), US: z.array(z.string()) }), // by the money that changed hands at the last load
+  listed: z.record(z.string(), z.number().int().positive()), // shares in issue of the largest Korean companies
+  markets: z.object({ KOSPI: Worth, KOSDAQ: Worth, SP500: Worth }),
+})
+export type Rank = z.infer<typeof RankSchema>
 
 const result = { cagr_pct: num, mdd_pct: num }
 const RuleTest = z.object({

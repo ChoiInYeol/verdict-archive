@@ -6,6 +6,7 @@
     leaving              what is still held, but sold at the next open
     sold                 what was sold within a year, each from its own purchase on: the last ones, what all have brought on average, and
                          the first close (`day`) that asked for one of them
+    traded               every purchase that was held within a year, with what it has added to the account (portfolio/ledger.py)
 
 Before a strategy was published nobody was told. What it bought then is what the same rule picks on the prices known at the time: the
 last decisions of its backtest (factory/history.py).
@@ -17,6 +18,7 @@ import pandas as pd
 from verdict.factory import track
 from verdict.factory.followed import Followed
 from verdict.factory.live import Quotes
+from verdict.portfolio import ledger
 from verdict.portfolio.idea_record import averages, in_won, instant, picks, standing, trade
 from verdict.prices.indices import INDEX_FUNDS, index_fund
 from verdict.prices.yahoo import market_of
@@ -38,6 +40,7 @@ def of(one: Followed, items: list[dict], records: list[dict], names: dict[str, d
     sold = sorted((p for p in bought if p["status"] == "sold" and p["exit_date"] > year and (p["market"], p["ticker"]) not in funds), key=lambda p: p["exit_date"], reverse=True)
     return {"items": [{**item, "signal": pick and {k: pick[k] for k in TOLD}} for item, pick in zip(items, own)],
             "signal": whole(one, stands, [p for p in (*own, *leaving) if p and p["entry_date"]], quotes), "leaving": leaving,
+            "traded": ledger.year(one, records, quotes, [*(p for p in own if p and p["entry_date"] and (p["market"], p["ticker"]) not in funds), *leaving, *sold]),
             "sold": {"day": min((p["day"] for p in sold), default=None), **averages(sold), "won": sum(p["return_pct"] > 0 for p in sold if p["index_pct"] is not None), "picks": sold[:LISTED]}}
 
 

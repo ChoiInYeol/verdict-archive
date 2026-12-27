@@ -21,16 +21,21 @@ from verdict import lake
 
 WEBHOOK_URL = "https://verdict-archive.vercel.app/api/telegram/webhook"
 PUBLIC_COMMANDS = [
-    {"command": "today", "description": "오늘 할 일: 두 전략이 지금 사고파는 종목"},
-    {"command": "portfolio", "description": "현재 포트폴리오: 두 전략이 보유한 종목과 비중, 수익률"},
-    {"command": "stock", "description": "종목 분석: 차트, 상대강도, 업종, 학회 리포트 (예: /stock 삼성전자)"},
-    {"command": "buy", "description": "두 전략의 종목과 수량 (예: /buy 3000만)"},
-    {"command": "top3", "description": "미국 상승률 상위 3종목의 종목과 수량 (예: /top3 3000만)"},
-    {"command": "dual", "description": "듀얼 모멘텀의 종목과 수량 (예: /dual 3000만)"},
-    {"command": "odds", "description": "목표 금액에 닿을 확률 (예: /odds 3000만 월 200만 10억 10년)"},
-    {"command": "help", "description": "쓸 수 있는 명령 보기"},
+    {"command": "today", "description": "오늘 매매 / Trades today"},
+    {"command": "portfolio", "description": "보유 종목, 수익률 / Holdings"},
+    {"command": "buy", "description": "매수 수량 / Share counts (예: /buy 3000만)"},
+    {"command": "trades", "description": "매매 내역 / Buys and sells"},
+    {"command": "asset", "description": "자산 변화 / Account value (예: /asset 3000만)"},
+    {"command": "return", "description": "수익률 비교 / Strategies vs indexes"},
+    {"command": "cap", "description": "시가총액 순위 / Market cap ranking"},
+    {"command": "volume", "description": "거래대금 순위 / Most traded"},
+    {"command": "gainers", "description": "상승률, 하락률 순위 / Gainers, losers"},
+    {"command": "market", "description": "시장 시가총액 변화 / Market cap over time"},
+    {"command": "stock", "description": "종목 분석 / Chart (예: /stock 삼성전자)"},
+    {"command": "odds", "description": "목표 확률 / Odds (예: /odds 3000만 월 200만 10억 10년)"},
+    {"command": "help", "description": "명령 보기 / Commands"},
 ]
-ADMIN_COMMANDS = PUBLIC_COMMANDS + [{"command": "refresh", "description": "시세와 리포트 새로 받기"}]
+ADMIN_COMMANDS = PUBLIC_COMMANDS + [{"command": "refresh", "description": "새로 받기 / Refresh"}]
 
 WEB_ROOT = "apps/web"
 BUILD = lake.ROOT / ".vercel" / "output"

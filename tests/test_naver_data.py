@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from verdict import cli, lake
-from verdict.market import index_trend, naver, publish
+from verdict.market import caps, index_trend, naver, publish
 from verdict.site import market as market_page
 
 
@@ -26,11 +26,11 @@ def database(tmp_path, monkeypatch):
                         ("2026-12-16", "KR", "000001", "반도체", 70, 80)])
         db.execute("CREATE TABLE industry_trends (date, market, industry, stage, rs, rs_month_ago, stocks, strong, return_1m, return_3m)")
         db.execute("INSERT INTO industry_trends VALUES ('2026-12-16', 'KR', '반도체', '둔화', 57, 60, 1, 0, 1, 3)")
-        db.execute("CREATE TABLE market_ranking_latest (exchange, code, market_cap, per, pbr, roe, operating_profit_growth, foreign_ratio, dividend_yield)")
-        db.executemany("INSERT INTO market_ranking_latest VALUES ('KRX',?,?,?,?,?,?,?,?)",
-                       [("000001", 777001, 8.88, 0.5, 20, 30, 40, 1), ("000002", 777002, -3.21, 1.5, -5, -9, 10, None), ("000003", 777003, 16.66, 1.0, 10, 5, 20, 2)])
-        db.execute("CREATE TABLE us_list_latest (symbol, market_cap, dividend_yield)")
-        db.executemany("INSERT INTO us_list_latest VALUES (?,?,?)", [("AAPL.O", 777009, 0.4), ("BRKb", 777008, None)])
+        db.execute("CREATE TABLE market_ranking_latest (exchange, code, market_cap, per, pbr, roe, operating_profit_growth, foreign_ratio, dividend_yield, price, value)")
+        db.executemany("INSERT INTO market_ranking_latest VALUES ('KRX',?,?,?,?,?,?,?,?,?,?)",
+                       [("000001", 777001, 8.88, 0.5, 20, 30, 40, 1, 7000, 66601), ("000002", 777002, -3.21, 1.5, -5, -9, 10, None, 7000, 66603), ("000003", 777003, 16.66, 1.0, 10, 5, 20, 2, 7000, 66602)])
+        db.execute("CREATE TABLE us_list_latest (symbol, market_cap, dividend_yield, value, loaded_on)")
+        db.executemany("INSERT INTO us_list_latest VALUES (?,?,?,?,'2026-12-16')", [("AAPL.O", 777009, 0.4, 66604), ("BRKb", 777008, None, 66605)])
         db.execute("CREATE TABLE market_groups_latest (kind, group_code, name)")
         db.execute('CREATE TABLE market_group_members_latest (kind, "group", code, name)')
         db.execute("INSERT INTO market_groups_latest VALUES ('industry', '1', '제약')")
@@ -55,8 +55,9 @@ def test_a_share_is_placed_in_its_market_by_rank_only():
 @pytest.fixture
 def gold(tmp_path, monkeypatch):
     """An empty data/gold/market, and one report each on a rated share, a small one and an unknown one."""
-    for name in ("GOLD_MARKET_HISTORY", "GOLD_MARKET_RS", "GOLD_MARKET_STRENGTHS", "GOLD_MARKET_TESTS", "GOLD_INDEX_TREND", "GOLD_REPORT_DATASET"):
+    for name in ("GOLD_MARKET_CAPS", "GOLD_MARKET_HISTORY", "GOLD_MARKET_RS", "GOLD_MARKET_STRENGTHS", "GOLD_MARKET_TESTS", "GOLD_INDEX_TREND", "GOLD_REPORT_DATASET"):
         monkeypatch.setattr(lake, name, tmp_path / f"{name}.json")
+    monkeypatch.setattr(lake, "MARCAP_CACHE", tmp_path)
     monkeypatch.setattr(lake, "rel", str)
     monkeypatch.setattr(naver, "recent_daily", lambda market: pd.DataFrame({"close": []}, index=pd.MultiIndex.from_arrays([pd.DatetimeIndex([]), []], names=["date", "ticker"])))
     lake.GOLD_REPORT_DATASET.write_text(json.dumps({"records": [{"market": "KR", "ticker": t} for t in ("000001", "000009", "999999")]}), encoding="utf-8")
@@ -68,16 +69,40 @@ def gold(tmp_path, monkeypatch):
 def test_published_files_hold_computed_fields_only(gold):
     assert publish.main() == 0
     text = lake.GOLD_MARKET_RS.read_text(encoding="utf-8")
-    for private in ("123.45", "close", "7770", "8.88", "16.66"):
+    for private in ("123.45", "close", "7770", "8.88", "16.66", "6660"):
         assert private not in text + lake.GOLD_MARKET_STRENGTHS.read_text(encoding="utf-8") + lake.GOLD_MARKET_HISTORY.read_text(encoding="utf-8")
     out = json.loads(text)
     assert out["as_of"] == {"KR": "2026-12-16", "US": "2026-12-15"}
     assert {s["ticker"]: s["name"] for s in out["stocks"]} == {"000001": "000001", "BRK-B": "BRK-B"}  # an empty name becomes the ticker
+    assert out["busiest"] == {"KR": ["000002", "000003", "000001"], "US": ["BRK-B", "AAPL"]} and out["listed"] == {}  # the order alone, and no archive here
     assert out["unranked"] == [{"market": "KR", "ticker": "000009", "name": "작은제약", "industry": "제약"}]  # written about, too small to be ranked
     market, stocks = market_page.build_market(out, {m: {"as_of": "2026-12-16", "funds": []} for m in ("KR", "US")}, {("KR", "000001"): "가", ("US", "BRK-B"): "버크셔"})
     assert market["industries"][0]["spread"] == [70] and [s["name"] for s in stocks["stocks"]] == ["가", "버크셔"]
     lake.GOLD_MARKET_RS.write_text(json.dumps({"stocks": [{"market": "KR"}] * 10}), encoding="utf-8")
     assert publish.ranks() == {}  # one Korean share where ten were rated: the load stopped halfway
+
+
+def test_the_number_of_shares_is_told_only_where_it_still_fits(gold, tmp_path, monkeypatch):
+    archive = pd.DataFrame({"Code": ["000001", "000001", "000002", "000003"], "Stocks": [1, 111, 222, 111], "Date": pd.to_datetime(["2026-12-10", "2026-12-11", "2026-12-11", "2026-12-11"])})
+    archive.to_parquet(tmp_path / "marcap-2026.parquet")
+    assert publish.listed_shares() == {"000001": 111, "000003": 111}  # of 000002 there are half as many now
+    (tmp_path / "marcap-2026.parquet").unlink()
+    lake.GOLD_MARKET_RS.write_text('{"listed": {"000001": 111}}', encoding="utf-8")
+    assert publish.listed_shares() == {"000001": 111}  # on GitHub, where the archive is not
+
+
+def test_the_markets_are_carried_on_from_the_last_day_that_was_summed(monkeypatch):
+    days = pd.bdate_range("2026-10-01", "2027-01-08")
+    level = pd.Series(100.0, index=days)
+    level["2026-12-15":], level["2027-01-04":] = 110.0, 120.0
+    monkeypatch.setattr(caps, "INDEX", dict.fromkeys(("KOSPI", "KOSDAQ", "SP500"), lambda: level))
+    monkeypatch.setattr(caps, "american", lambda: None)
+    own = {"counted": ["2026-12-11", 4000.0], "days": ["2026-10-30", "2026-11-30", "2026-12-11"], "values": [3000.0, 3500.0, 4000.0]}
+    published = {"markets": {"KOSPI": own, "KOSDAQ": own, "SP500": {"counted": [], "days": ["2026-12-11"], "values": [60.0]}}}
+    out = caps.now(published)
+    assert out["markets"]["KOSPI"] == {"counted": ["2026-12-11", 4000.0], "days": ["2026-10-30", "2026-11-30", "2026-12-31", "2027-01-08"], "values": [3000.0, 3500.0, 4400.0, 4800.0]}
+    assert out["markets"]["SP500"] == published["markets"]["SP500"] and out["as_of"] == "2027-01-08"  # too few members known: the last values stand
+    assert caps.now(out)["markets"] == out["markets"]  # and from its own result it goes on alike
 
 
 def test_only_the_market_step_and_the_price_batch_read_the_private_database():

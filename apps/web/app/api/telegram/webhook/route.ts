@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server"
 
 import { REPOSITORY, workflowUrl } from "@/lib/repository"
-import { KEYS } from "@/lib/strategies"
 import { answer, type Answer } from "@/lib/telegram/answer"
 import { help, messageOf, requestRefresh, roleFor, secretMatches, splitTelegram, TelegramUpdateSchema } from "@/lib/telegram/bot"
-import { captionOf, wordsOf } from "@/lib/telegram/card"
-import { keyboard, readMessage } from "@/lib/telegram/orders"
+import { captionOf, wordsOf, type Card } from "@/lib/telegram/card"
+import { KEYBOARD, readMessage } from "@/lib/telegram/read"
 
 export const maxDuration = 60
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } })
@@ -38,48 +37,49 @@ export async function POST(request: Request) {
     ...(parsed.data.callback_query ? [call("answerCallbackQuery", { callback_query_id: parsed.data.callback_query.id })] : []),
     ...(textOnly ? [] : [call("sendChatAction", { chat_id: chat, action: "upload_photo" })]),
   ])
-  let answers: Answer[]
+  let found: Answer
   try {
     if (discoveringRoom) {
-      answers = [{ text: `🔐 공유 방 연결 정보\n\n현재 방 ID\n${chat}\n\n관리자 사용자 ID\n${message.from?.id}\n\n이 방 ID를 TELEGRAM_ALLOWED_CHAT_IDS에 등록한 뒤 webhook setup을 다시 실행하세요.\n참여자는 조회만 할 수 있습니다.` }]
+      found = { text: `🔐 공유 방 연결 정보\n\n현재 방 ID\n${chat}\n\n관리자 사용자 ID\n${message.from?.id}\n\n이 방 ID를 TELEGRAM_ALLOWED_CHAT_IDS에 등록한 뒤 webhook setup을 다시 실행하세요.\n참여자는 조회만 할 수 있습니다.` }
     } else if (command === "/refresh") {
       const age = Date.now() / 1000 - message.date
-      answers = [{ text: role !== "admin" ? "관리자만 갱신할 수 있습니다." : age > 600 || age < -60 ? "오래된 갱신 요청입니다. /refresh를 다시 보내 주세요." : await requestRefresh(parsed.data, config) }]
-    } else answers = (await answer(intent, new Date())) ?? [{ text: help(role ?? "admin", personal) }]
+      found = { text: role !== "admin" ? "관리자만 갱신할 수 있습니다." : age > 600 || age < -60 ? "오래된 갱신 요청입니다. /refresh를 다시 보내 주세요." : await requestRefresh(parsed.data, config) }
+    } else found = (await answer(intent, new Date())) ?? { text: help(role ?? "admin", personal) }
   } catch (error) {
     console.error(`telegram ${command}:`, error)
     // A dispatch timeout is ambiguous: it may have reached GitHub. Do not automatically dispatch again.
-    answers = [{ text: command === "/refresh" ? `⚠️ 처리 여부를 확인하지 못했습니다. 실행 목록을 확인해 주세요.\n${workflowUrl("refresh-daily.yml")}` : "⚠️ 답을 만들지 못했습니다. 잠시 뒤에 다시 보내 주세요." }]
+    found = { text: command === "/refresh" ? `⚠️ 처리 여부를 확인하지 못했습니다. 실행 목록을 확인해 주세요.\n${workflowUrl("refresh-daily.yml")}` : "⚠️ 답을 만들지 못했습니다. 잠시 뒤에 다시 보내 주세요." }
   }
-  const pictures = await Promise.all(answers.map((a) => ("card" in a && !textOnly ? pictureOf(a) : null)))
-  // The buttons under the input box remember the last amount: only an answer that counts shares changes them, and the first one of a chat, /start, brings them.
-  const counts = ["/buy", ...KEYS.map((key) => `/${key}`)].includes(command) && intent.capital != null, buttons = personal && (counts || ["/start", "/help"].includes(command)) ? keyboard(intent.capital) : null
+  const png = "card" in found && !textOnly ? await pictureOf(found.card) : null
+  // The first answer of a chat of two, /start, brings the buttons under the input box.
+  const markup = found.press?.length ? { inline_keyboard: found.press } : personal && ["/start", "/help"].includes(command) ? KEYBOARD : null
   try {
     await courtesy
-    for (const [index, a] of answers.entries()) {
-      const markup = a.press?.length ? { inline_keyboard: a.press } : index === answers.length - 1 ? buttons : null, png = pictures[index]
-      if (png && "card" in a) {
-        // The bytes go up directly: no public image endpoint, secret-bearing URL, or permanent image file.
-        const form = new FormData(), { text, folded } = captionOf(a.card)
-        form.set("chat_id", chat)
-        form.set("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), "answer.png")
-        form.set("caption", text)
-        if (folded.length) form.set("caption_entities", JSON.stringify(folded))
-        if (markup) form.set("reply_markup", JSON.stringify(markup))
-        try { await call("sendPhoto", form); continue } catch (error) {
-          console.error(`telegram ${command}: ${error}`)
-          // Refused, perhaps for the folded notes: a picture must not be lost for their looks. After that the text says the same.
-          form.delete("caption_entities")
-          if (folded.length && String(error).includes("HTTP 400")) try { await call("sendPhoto", form); continue } catch (again) { console.error(`telegram ${command}: ${again}`) }
-        }
+    if (png && "card" in found) {
+      // The bytes go up directly: no public image endpoint, secret-bearing URL, or permanent image file.
+      const caption = captionOf(found.card), form = (photo: string) => {
+        const body = new FormData()
+        body.set("chat_id", chat)
+        body.set(photo, new Blob([new Uint8Array(png)], { type: "image/png" }), "answer.png")
+        if (markup) body.set("reply_markup", JSON.stringify(markup))
+        return body
       }
-      const parts = splitTelegram(("card" in a ? wordsOf(a.card) : a.text).replace(/[—·]/g, " "))
-      for (const [i, part] of parts.entries()) {
-        await call("sendMessage", {
-          chat_id: chat, text: parts.length > 1 ? `📄 ${i + 1}/${parts.length}\n\n${part.trim()}` : part, disable_web_page_preview: true,
-          ...(markup && i === parts.length - 1 ? { reply_markup: markup } : {}),
-        })
+      if (message.edits !== undefined) {
+        const body = form("answer")
+        body.set("message_id", String(message.edits))
+        body.set("media", JSON.stringify({ type: "photo", media: "attach://answer", caption }))
+        try { await call("editMessageMedia", body); return reply({ ok: true }) } catch (error) { console.error(`telegram ${command}: ${error}`) } // too old to be changed: a new one says it
       }
+      const body = form("photo")
+      body.set("caption", caption)
+      try { await call("sendPhoto", body); return reply({ ok: true }) } catch (error) { console.error(`telegram ${command}: ${error}`) }
+    }
+    const parts = splitTelegram(("card" in found ? wordsOf(found.card) : found.text).replace(/[—·]/g, " "))
+    for (const [i, part] of parts.entries()) {
+      await call("sendMessage", {
+        chat_id: chat, text: parts.length > 1 ? `📄 ${i + 1}/${parts.length}\n\n${part.trim()}` : part, disable_web_page_preview: true,
+        ...(markup && i === parts.length - 1 ? { reply_markup: markup } : {}),
+      })
     }
     return reply({ ok: true })
   } catch (error) {
@@ -89,10 +89,10 @@ export async function POST(request: Request) {
   }
 }
 
-async function pictureOf(a: Extract<Answer, { card: unknown }>): Promise<Uint8Array | null> {
+async function pictureOf(card: Card): Promise<Uint8Array | null> {
   try {
     const { drawCard } = await import("@/lib/telegram/image")
-    return await drawCard(a.card)
+    return await drawCard(card)
   } catch (error) {
     console.error("telegram picture:", error)
     return null

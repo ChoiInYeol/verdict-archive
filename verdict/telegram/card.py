@@ -2,7 +2,7 @@
 
 A card is a small HTML page rasterized by Playwright's Chromium (the collectors' browser) in Pretendard, the site's typeface, from
 node_modules. It looks as the bot's pictures do (apps/web/lib/telegram/image.tsx): no line, box or frame parts one thing from
-another, only room does, and sentences stand under the picture. The senders fall back to their text messages when a card cannot
+another, only room does, every other row of a sheet is shaded, and there are no sentences. The senders fall back to their text messages when a card cannot
 be drawn.
 """
 from __future__ import annotations
@@ -21,35 +21,34 @@ CSS = """
 *{box-sizing:border-box;margin:0;font-weight:inherit}
 body{background:#fff;color:#11171d;font:400 17px/1.45 Pretendard;word-break:keep-all;overflow-wrap:anywhere;width:%dpx}
 main{padding:38px}
-header,h2,h3,.two p{display:flex;justify-content:space-between}
-header,h2 span,h3,th,dt,small{font-size:14px;font-weight:400;color:#6b7178}
-section{margin-top:64px}
+header,h2,.pairs p{display:flex;justify-content:space-between}
+header,h2 span,dt,small{font-size:14px;font-weight:400;color:#6b7178}
+section{margin-top:52px}
 header+section{margin-top:30px}
 h2{align-items:center;font-size:19px;font-weight:700;line-height:1.3}
 h2 b::before{content:"";display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:5px;background:var(--own);vertical-align:.12em}
-.lead{margin-top:9px;font-size:32px;font-weight:700;line-height:1.26;letter-spacing:-.02em;white-space:nowrap}
+.lead{margin-top:9px;font-size:30px;font-weight:700;line-height:1.26;letter-spacing:-.02em;white-space:nowrap}
+*+.lead~.lead{margin-top:32px}
 mark{color:inherit;padding:0 5px;margin-left:-5px;background:linear-gradient(transparent 58%%,#ffe291 58%%,#ffe291 92%%,transparent 92%%)}
-.said,.pairs{margin-top:20px}
-.pairs{display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;align-items:baseline}
-.todo dd,p.todo{font-weight:700}
-.facts{display:grid;grid-template-columns:195px 130px 1fr;margin-top:30px}
+.said{margin-top:14px}
+.names{display:grid;grid-template-columns:max-content 1fr;gap:7px 14px;align-items:baseline;margin-top:20px}
+.names dd{font-weight:700}
+.facts{display:grid;grid-template-columns:195px 130px 1fr;margin-top:28px}
 .facts dd{margin:2px 0;font-size:20px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
 .facts small{font-size:13px}
-table{width:100%%;border-collapse:collapse;margin-top:30px}
-th,td{padding:0 0 11px 28px;text-align:right;white-space:nowrap}
-td{font-size:15.5px;font-weight:700;line-height:1.35}
-td,.two b{font-variant-numeric:tabular-nums}
-tr:last-child td{padding-bottom:0}
-th:first-child,td:first-child{width:100%%;max-width:0;padding-left:0;overflow:hidden;text-overflow:ellipsis;font-weight:400;text-align:left}
-h3{margin:40px 0 13px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
-.two p{gap:12px;font-size:15px;line-height:1.3;white-space:nowrap}
-.two p+p{margin-top:11px}
-.two span{overflow:hidden;text-overflow:ellipsis}
-.two b{font-weight:700}
-.two small{display:block;font-size:13px}
-.up,small.up{color:#cc2827}
-.down,small.down{color:#1d60bc}
+table{width:calc(100%% + 16px);margin:22px -8px 0;border-collapse:separate;border-spacing:0}
+th,td{height:29px;padding:0 0 0 20px;font-size:14.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{height:22px;font-size:12px;font-weight:400;color:#6b7178}
+th:first-child,td:first-child{width:100%%;max-width:0;padding-left:8px;overflow:hidden;text-overflow:ellipsis;font-weight:700;text-align:left;border-radius:4px 0 0 4px}
+th:last-child,td:last-child{padding-right:8px;border-radius:0 4px 4px 0}
+.group td{height:34px;padding-top:6px;font-size:12.5px}
+.odd td{background:#f4f5f6}
+td.up,td.down{font-weight:700}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:7px 32px;margin-top:24px}
+.pairs p{font-size:14px;color:#6b7178;white-space:nowrap}
+.pairs b{color:#11171d;font-weight:700}
+.up{color:#cc2827}
+.down{color:#1d60bc}
 .quiet{color:#6b7178}
 """ % WIDTH
 
@@ -58,7 +57,6 @@ h3{margin:40px 0 13px}
 class Photo:
     png: bytes
     caption: str
-    notes: str = ""  # under the caption, folded away until a reader opens them
 
 
 def e(value: object) -> str:
@@ -80,10 +78,19 @@ def lead(text: str, todo: bool) -> str:
     return f'<p class="lead"><mark>{e(text)}</mark></p>' if todo else f'<p class="lead quiet">{e(text)}</p>'
 
 
-def pairs(rows: list[tuple[str, str]], todo: bool = False) -> str:
-    """A label and what belongs to it. A sentence has no label."""
-    named, looks = "".join(f"<dt>{e(label)}</dt><dd>{e(text)}</dd>" for label, text in rows if label), " todo" if todo else ""
-    return "".join(f'<p class="said{looks}">{e(text)}</p>' for label, text in rows if not label) + (f'<dl class="pairs{looks}">{named}</dl>' if named else "")
+def said(lines: list[str]) -> str:
+    """What has to be understood, in both languages."""
+    return "".join(f'<p class="said">{e(line)}</p>' for line in lines)
+
+
+def names(rows: list[tuple[str, str]]) -> str:
+    """BUY and what is bought."""
+    return f'<dl class="names">{"".join(f"<dt>{e(label)}</dt><dd>{e(text)}</dd>" for label, text in rows)}</dl>'
+
+
+def pairs(rows: list[tuple[str, str]]) -> str:
+    """Two in a row: a label and its figure."""
+    return f'<div class="pairs">{"".join(f"<p><span>{e(label)}</span><b>{e(text)}</b></p>" for label, text in rows)}</div>' if rows else ""
 
 
 def facts(rows: list[tuple[str, str, str, str]]) -> str:
@@ -91,17 +98,16 @@ def facts(rows: list[tuple[str, str, str, str]]) -> str:
     return f'<dl class="facts">{"".join(f"<div><dt>{e(label)}</dt><dd class={look or "plain"}>{e(figure)}</dd><small>{e(note)}</small></div>" for label, figure, note, look in rows)}</dl>'
 
 
-def table(heads: list[str], rows: list[list[str]]) -> str:
-    """A name and its figures, under what stands over each column."""
-    return (f"<table><thead><tr>{''.join(f'<th>{e(head)}</th>' for head in heads)}</tr></thead><tbody>"
-            + "".join(f"<tr>{''.join(f'<td class={way(cell) or "plain"}>{e(cell)}</td>' for cell in row)}</tr>" for row in rows) + "</tbody></table>")
-
-
-def columns(left: str, right: str, rows: list[tuple[str, str, str]]) -> str:
-    """A long list in two columns: name, figure, and something small under the name."""
-    half = (len(rows) + 1) // 2
-    each = [f"<p><span>{e(name)}{f'<small class={way(small) or "plain"}>{e(small)}</small>' if small else ''}</span><b>{e(figure)}</b></p>" for name, figure, small in rows]
-    return f"<h3><span>{e(left)}</span><span>{e(right)}</span></h3><div class=\"two\"><div>{''.join(each[:half])}</div><div>{''.join(each[half:])}</div></div>"
+def sheet(heads: list[str], rows: list[list[str]]) -> str:
+    """Rows as in a spreadsheet, every other one shaded, under what stands over each column. A row of one cell is the head of a group."""
+    out, shaded = "", True
+    for row in rows:
+        if len(row) == 1:
+            out, shaded = f'{out}<tr class="group"><td colspan="{len(heads)}">{e(row[0])}</td></tr>', True
+            continue
+        out += f"<tr{' class=odd' if shaded else ''}>{''.join(f'<td class={way(cell) or "plain"}>{e(cell)}</td>' for cell in row)}</tr>"
+        shaded = not shaded
+    return f"<table><thead><tr>{''.join(f'<th>{e(head)}</th>' for head in heads)}</tr></thead><tbody>{out}</tbody></table>"
 
 
 def render(cards: list[str]) -> list[bytes]:

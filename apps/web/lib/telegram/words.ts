@@ -1,0 +1,40 @@
+import type { Market } from "@/lib/schemas"
+
+import { num, pct } from "../format.ts"
+import { dayOf, hourText, momentText, monthDay } from "../moments.ts"
+import { closing, isMoving, localTime } from "../prices/session.ts"
+import type { FundOf } from "../signals.ts"
+import type { StrategyKey } from "../strategies.ts"
+
+/**
+ * The few words of the bot and of its pictures. People who share no language read them in one room, so there are names, figures and
+ * the short words every trading screen has, and no sentences. Money is ₩ or $ in full digits, or in T (조) and B.
+ */
+export const TAG: Record<StrategyKey, string> = { top3: "TOP 3", dual: "DUAL" }
+export const INDEX: Record<FundOf | "KOSDAQ", string> = { KOSPI: "KOSPI", KOSDAQ: "KOSDAQ", SP500: "S&P 500", NASDAQ100: "NASDAQ 100" }
+export const BACKTEST = "BACKTEST"
+
+/** An American share goes by its ticker, a Korean one by its name: its code says nothing to anyone. */
+export const nameOf = ({ market, ticker, name }: { market: Market; ticker: string; name: string }) => (market === "US" ? ticker : name)
+
+export const won = (value: number) => `${Math.round(value) < 0 ? "-" : ""}₩${num(Math.abs(Math.round(value)))}`
+export const wonChange = (value: number) => `${Math.round(value) > 0 ? "+" : ""}${won(value)}`
+export const priceText = (value: number | null, market: Market) => (value === null ? "–" : market === "US" ? `$${num(value, 2)}` : `₩${num(value)}`)
+/** ₩1,287T, ₩0.42T, $5.02T, $38.4B. */
+export function bigText(value: number, market: Market): string {
+  const [sign, unit, size] = market === "KR" ? ["₩", "T", 1e12] : ["$", value >= 1e12 ? "T" : "B", value >= 1e12 ? 1e12 : 1e9], n = value / (size as number)
+  return `${sign}${num(n, n < 10 ? 2 : n < 1000 ? 1 : 0)}${unit}`
+}
+export const weightOf = (weight: number) => pct(weight, Number.isInteger(weight) ? 0 : 1, false)
+
+/** 25.11.10 */
+export const shortDay = (day: string) => day.slice(2).replaceAll("-", ".")
+/** 12.28 MON */
+export const dayName = (day: string) => `${monthDay(day)} ${["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][new Date(day).getUTCDay()]}`
+
+/** Of when a price is: "KR 12.24 CLOSE", "US 23:41 KST". Korean prices come 20 minutes late. */
+export function stampText(market: Market, seconds: number, now: Date): string {
+  const day = dayOf(market, seconds)
+  if (day === localTime(market, now).day && isMoving(market, now)) return `${market} ${hourText(seconds * 1000)} KST${market === "KR" ? ", 20 MIN DELAY" : ""}`
+  return seconds * 1000 >= closing(market, day) ? `${market} ${monthDay(day)} CLOSE` : `${market} ${momentText(seconds)} KST`
+}

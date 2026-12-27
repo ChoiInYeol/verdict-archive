@@ -31,7 +31,9 @@ flowchart LR
 | 전략, 학회, 업종의 표시 이름 | `verdict/site/catalog.py` | 이름이 없으면 export가 실패한다 |
 | 텔레그램 저녁 알림 | `verdict/telegram/` | `--dry-run`이 그림을 파일로 남긴다 |
 | 텔레그램 봇의 답 | `apps/web/lib/telegram/` | `npm test` |
-| 편입일, 현재 수익률, 실현 수익률, 기회비용 | 계산은 `verdict/portfolio/signals.py`, 말은 `apps/web/lib/signals.ts`(화면과 봇이 함께 쓴다)와 `verdict/telegram/orders.py` | `tests/test_signals.py`, `npm test` |
+| 편입일, 현재 수익률, 실현 수익률, 기회비용 | 계산은 `verdict/portfolio/signals.py`, 화면의 말은 `apps/web/lib/signals.ts` | `tests/test_signals.py`, `npm test` |
+| 최근 1년의 매매 내역과 종목마다 계좌에 더한 금액(봇의 `/trades`, `/asset`) | `verdict/portfolio/ledger.py` → `data/gold/strategy/trades.json` | `tests/test_ledger.py`가 엔진의 수익률과 대조한다 |
+| 시가총액, 거래대금 순위와 시장 시가총액(봇의 `/cap`, `/volume`, `/market`) | `verdict/market/publish.py`, `verdict/market/caps.py`, 지금 가격은 `apps/web/lib/prices/yahoo.ts` | `tests/test_naver_data.py`, `npm test` |
 | 할 일, 개장 시각, 늦은 갱신을 알리는 말 | `apps/web/lib/todo.ts`와 `lib/moments.ts`(화면과 봇이 함께 쓴다), 저녁 알림은 `verdict/telegram/orders.py` | `npm test`, `tests/test_strategy_words.py` |
 | 페이지를 더하거나 메뉴 이름을 바꾼다 | `apps/web/lib/nav.ts` 한 곳 | `npm test`. 메뉴에 없는 페이지가 있으면 실패한다 |
 | 색, 글자 크기 | `packages/ui/src/styles/globals.css` | 밝은 화면과 어두운 화면 둘 다 본다 |

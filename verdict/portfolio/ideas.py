@@ -1,5 +1,5 @@
 """The evening of the followed strategies (factory/followed.py): data/gold/portfolio/ideas.json says what each holds now,
-data/gold/strategy/nav.json what each was worth every day.
+data/gold/strategy/nav.json what each was worth every day, data/gold/strategy/trades.json what each bought and sold within a year.
 
 `top3`: the three American index members that rose most, looked at each week. `dual`: the strongest members of four indexes and
 shares with a report, each only while its own country's index is above its average, and the all-weather funds for the places
@@ -9,7 +9,8 @@ is the sum of four decisions. Of each:
     as_of      the close it stands on, New York's last for a rule of American shares alone
     next       the close that decides next; one that has passed is still to be decided
     told       the day in Korea on which what stands now was first told
-    trades     what to sell and buy in each market, from the evening it is told until the session has ended at whose open it is done
+    trades     what to sell and buy in each market, from the evening it is told until the session has ended at whose open it is done: in
+               words, and the shares to sell, make less of, buy, make more of and keep, with the part in the all-weather funds before and after
     news       what else to know on a strategy's first evenings
     items      what to hold from the next open, with a price to size it by; `signal`: when it was bought, and what it has made since
     signal     what the whole has made since the first of what is held now was bought (portfolio/signals.py)
@@ -143,7 +144,8 @@ def changes(plan: Plan, market: str, before: list[dict], now: list[dict], names:
     elif market == "US":
         was, will = (100 * (1 - plan.size * count.total() / len(now)) for count in (old, new))
         lines = ([f"올웨더를 {was:g}%에서 {will:g}%로 {'줄입니다' if will < was else '늘립니다'}."] if was != will else []) + lines
-    return {"lines": lines, "sell": [s[3:] for s in sell], "buy": [s[3:] for s in buy]}
+    shares = {"sell": sell, "less": less, "buy": buy, "more": more, "keep": [s for s in new if s.startswith(market) and old[s] == new[s]]}
+    return {"lines": lines, **{what: [s[3:] for s in which] for what, which in shares.items()}, "funds": [was, will] if plan.parked == "allweather" and market == "US" and was != will else None}
 
 
 def item(market: str, ticker: str, name: str, reason: str, weight: float, bars: pd.DataFrame, dollar: float, rs: int | None = None, rank: int | None = None, gain: float | None = None) -> dict:
@@ -231,7 +233,7 @@ def main() -> int:
     records = [record for one in FOLLOWED for record in idea_record.logs(one)]
     known = Known(described(today, records, ranks), ranks, {market: np.array(values) for market, values in _json(lake.GOLD_MARKET_STRENGTHS)["strengths"].items()}, dollar, pool, american_until(),
                   {f"{s['market']}_{s['ticker']}": (r["as_of"], s["price"]) for r in sorted(records, key=lambda r: r["as_of"]) for s in r["shares"]})
-    out, lines = {}, {}
+    out, lines, traded = {}, {}, {}
     for one in FOLLOWED:
         ideas, parts = build(one, idea_record.logs(one), quotes.only(one.markets), known, moment)
         idea_record.keep(one, ideas, parts, moment)
@@ -242,10 +244,12 @@ def main() -> int:
         out[one.key] |= {**signals.of(one, out[one.key]["items"], [*history.decisions(pasts[one.key]), *records], known.names, quotes),
                          "record": idea_record.score(one, records), "track": track.beside(track.follow(one, records, quotes), others, one.against) if records else None,
                          "evidence": history.evidence(line, others[one.against[0]], one.spec.doc["made"])}
+        traded[one.key] = out[one.key].pop("traded")
         print(f"{one.key} as of {out[one.key]['as_of']}: {len(out[one.key]['items'])} to hold; 100 on {line.index[0]:%Y-%m-%d} is {line.iloc[-1]:.2f} now ({one.against[0]} {others[one.against[0]].iloc[-1]:.2f})")
     # The last two closes: what the first page shows until a price arrives, and what it measures that price against.
     indices = {key: [{"day": f"{day:%Y-%m-%d}", "close": round(float(close), 2)} for day, close in load().tail(2).items()] for key, load in INDICES.items()}
     replace_atomic(lake.GOLD_IDEAS, lambda fh: json.dump({"as_of": today.isoformat(), "usdkrw": round(dollar, 2), "indices": indices, "strategies": out}, fh, ensure_ascii=False, indent=1, allow_nan=False))
+    replace_atomic(lake.GOLD_TRADES, lambda fh: json.dump({"as_of": today.isoformat(), "strategies": traded}, fh, ensure_ascii=False, indent=1, allow_nan=False))
     replace_atomic(lake.GOLD_NAV, lambda fh: json.dump(history.page(lines, others), fh, allow_nan=False))
     return 0
 

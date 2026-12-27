@@ -149,7 +149,7 @@ def test_the_list_is_the_sum_of_its_parts(evening):
     assert PLAN.size == 0.05 and (weights["1"], weights["2"]) == (2.5, 1.25) and sum(weights.values()) == pytest.approx(100, abs=0.05)
     assert "SPYM" in weights and "SPY" not in weights and "GLD" in weights  # the cheaper share where it has a price
     # The funds are sold in New York tonight. Seoul has closed for the year and opens again on Monday.
-    funds, shares = {"market": "US", "day": "2026-12-30", "lines": ["올웨더를 98.75%에서 96.25%로 줄입니다."], "sell": [], "buy": []}, {"market": "KR", "day": "2027-01-04", "lines": ["새로 살 종목: 나", "늘릴 종목: 가"], "sell": [], "buy": ["2"]}
+    funds, shares = {"market": "US", "day": "2026-12-30", "lines": ["올웨더를 98.75%에서 96.25%로 줄입니다."], "sell": [], "less": [], "buy": [], "more": [], "keep": [], "funds": [98.75, 96.25]}, {"market": "KR", "day": "2027-01-04", "lines": ["새로 살 종목: 나", "늘릴 종목: 가"], "sell": [], "less": [], "buy": ["2"], "more": ["1"], "keep": [], "funds": None}
     assert out["trades"] == [funds, shares] and out["told"] == "2026-12-30" and out["news"] is None
     assert [(m["index"], m["up"], m["gap"]) for m in out["trend"]["markets"]] == [("KOSPI", True, 9.0), ("SP500", False, -14.1)] and out["trend"]["average"] == 100
     assert out["next"] == "2027-01-08" and [p["stocks_pct"] for p in out["trend"]["parts"]] == [10, 5, 0, 0]
@@ -204,12 +204,12 @@ def test_the_three_shares_are_told_from_their_first_evening_on(evening, monkeypa
     assert out["as_of"] == "2026-12-24" and out["next"] == "2026-12-31" and out["trend"] is None and parts[0]["shares"] == ["US_8", "US_7", "US_6"]
     assert [(i["name"], i["rank"], i["weight_pct"]) for i in out["items"]] == [("회사8", 1, 33.33), ("회사7", 2, 33.33), ("회사6", 3, 33.33)]  # no funds beside them
     assert [i["rank"] for i in out["waiting"]] == [4, 5, 6, 7, 8, 9] and out["items"][0]["gain_pct"] > out["items"][1]["gain_pct"] > 0
-    assert out["trades"] == [{"market": "US", "day": "2026-12-28", "lines": ["새로 살 종목: 회사8, 회사7, 회사6"], "sell": [], "buy": ["8", "7", "6"]}] and out["news"] == ideas.BEGUN["top3"] and out["told"] == "2026-12-28"
+    assert out["trades"] == [{"market": "US", "day": "2026-12-28", "lines": ["새로 살 종목: 회사8, 회사7, 회사6"], "sell": [], "less": [], "buy": ["8", "7", "6"], "more": [], "keep": [], "funds": None}] and out["news"] == ideas.BEGUN["top3"] and out["told"] == "2026-12-28"
     # The sixth place is good enough for a share that is held, the seventh is not.
     before = logged("2026-12-18", {"after": 0, "day": "2026-12-18", "shares": ["US_8", "US_3", "US_2"]})
     out, parts = ideas.build(TOP3, [before], american, facts, monday)
     assert parts[0]["shares"] == ["US_8", "US_7", "US_3"] and out["news"] is None
-    assert out["trades"] == [{"market": "US", "day": "2026-12-28", "lines": ["팔 종목: 회사2", "새로 살 종목: 회사7", "계속 보유할 종목: 회사8, 회사3. 3종목의 금액이 다시 같아지게 사고팝니다."], "sell": ["2"], "buy": ["7"]}]
+    assert out["trades"] == [{"market": "US", "day": "2026-12-28", "lines": ["팔 종목: 회사2", "새로 살 종목: 회사7", "계속 보유할 종목: 회사8, 회사3. 3종목의 금액이 다시 같아지게 사고팝니다."], "sell": ["2"], "less": [], "buy": ["7"], "more": [], "keep": ["8", "3"], "funds": None}]
     quiet, _ = ideas.build(TOP3, [logged("2026-12-18", {"after": 0, "day": "2026-12-18", "shares": ["US_8", "US_7", "US_3"]})], american, facts, monday)
     assert quiet["trades"] == [] and quiet["told"] == "2026-12-28"  # the week was looked at, and nothing changes
     # Told once, it stays until New York has closed on it. Told after that night's open, it waits for the next one.

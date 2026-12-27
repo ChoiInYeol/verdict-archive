@@ -15,7 +15,7 @@ const maybe = z.number().nullable()
 const Meta = z.object({
   symbol: z.string(), longName: z.string().nullish(), currency: z.string().nullish(), gmtoffset: z.number(),
   regularMarketPrice: z.number().optional(), regularMarketTime: z.number().optional(),
-  chartPreviousClose: z.number().nullish(), previousClose: z.number().nullish(),
+  chartPreviousClose: z.number().nullish(), previousClose: z.number().nullish(), regularMarketVolume: z.number().nullish(),
 })
 const Series = z.object({
   meta: Meta,
@@ -115,7 +115,7 @@ export async function history(ticker: string, symbol: string, since: Date): Prom
 }
 
 const HOLD = 20_000 // ms
-const held = new Map<string, { quote: Quote | null; at: number }>()
+const held = new Map<string, { quote: Quote | null; volume: number | null; at: number }>()
 
 /**
  * The latest price of each symbol. A symbol Yahoo does not know, or has no trade for, is left out. An answer serves
@@ -127,10 +127,28 @@ export async function quotes(symbols: string[], now = Date.now()): Promise<Map<s
   const batches = Array.from({ length: Math.ceil(wanted.length / SPARK_LIMIT) }, (_, i) => wanted.slice(i * SPARK_LIMIT, (i + 1) * SPARK_LIMIT))
   await Promise.all(batches.map(async (batch) => {
     const answer = Spark.parse(await ask("/v7/finance/spark", { symbols: batch.join(","), range: "1d", interval: "15m" }))
-    const found = new Map(answer.spark.result.map(({ symbol, response }) => [symbol, quoteOf(response[0]!)]))
-    for (const symbol of batch) held.set(symbol, { quote: found.get(symbol) ?? null, at: now })
+    const found = new Map(answer.spark.result.map(({ symbol, response }) => [symbol, { quote: quoteOf(response[0]!), volume: response[0]!.meta.regularMarketVolume ?? null }]))
+    for (const symbol of batch) held.set(symbol, { quote: null, volume: null, ...found.get(symbol), at: now })
   }))
   return new Map(symbols.flatMap((symbol) => { const quote = held.get(symbol)?.quote; return quote ? [[symbol, quote]] : [] }))
+}
+
+/** How many shares changed hands in the latest session, of what was asked for last. */
+export const volumeOf = (symbol: string) => held.get(symbol)?.volume ?? null
+
+const Largest = z.object({ finance: z.object({ result: z.array(z.object({ quotes: z.array(z.object({
+  symbol: z.string(), marketCap: z.number().positive(), regularMarketPrice: z.number().positive(), regularMarketChangePercent: z.number(), regularMarketTime: z.number(), longName: z.string().nullish(),
+})) })).min(1) }) })
+export type Large = z.infer<typeof Largest>["finance"]["result"][number]["quotes"][number]
+let largest: { quotes: Large[]; at: number } | undefined
+/** The largest companies listed in New York and what each is worth. One with two classes of shares comes once, by the first. */
+export async function largestAmerican(now = Date.now()): Promise<Large[]> {
+  if (!largest || now - largest.at >= HOLD) {
+    const { quotes } = Largest.parse(await ask("/v1/finance/screener/predefined/saved", { formatted: "false", scrIds: "largest_market_cap", count: "40", lang: "en-US", region: "US" })).finance.result[0]!
+    const names = new Set<string>()
+    largest = { at: now, quotes: quotes.sort((a, b) => b.marketCap - a.marketCap).filter(({ longName, symbol }) => { const name = longName ?? symbol, first = !names.has(name); names.add(name); return first }) }
+  }
+  return largest.quotes
 }
 
 function quoteOf({ meta, indicators }: SparkSeries): Quote | null {

@@ -40,16 +40,17 @@ const load = globalThis.fetch // the drawing engine reads a part of itself this 
 function yahoo(url: URL): Response {
   const at = Math.floor(now / 1000) - 4 * 3600, series = (symbol: string, days: number) => {
     const timestamp = Array.from({ length: days }, (_, i) => at - (days - 1 - i) * DAY), close = timestamp.map((_, i) => 1000 - days + i)
-    return { meta: { symbol, longName: `${symbol} Inc.`, currency: "USD", gmtoffset: 0, regularMarketPrice: 999, regularMarketTime: at, previousClose: 900 }, timestamp, indicators: { quote: [{ open: close, high: close, low: close, close, volume: close }] } }
+    return { meta: { symbol, longName: `${symbol} Inc.`, currency: "USD", gmtoffset: 0, regularMarketPrice: 999, regularMarketTime: at, regularMarketVolume: 1000, previousClose: 900 }, timestamp, indicators: { quote: [{ open: close, high: close, low: close, close, volume: close }] } }
   }
+  if (url.pathname.endsWith("/saved")) return Response.json({ finance: { result: [{ quotes: ["AAPL", "NVDA"].map((symbol, i) => ({ symbol, longName: symbol, marketCap: 5e12 - i * 1e12, regularMarketPrice: 100, regularMarketChangePercent: 1, regularMarketTime: at })) }] } })
   if (url.pathname.endsWith("/spark")) return Response.json({ spark: { result: url.searchParams.get("symbols")!.split(",").map((symbol) => ({ symbol, response: [series(symbol, 1)] })) } })
   const symbol = decodeURIComponent(url.pathname.split("/").at(-1)!)
   return symbol.startsWith("999999") ? Response.json({}, { status: 404 }) : Response.json({ chart: { result: [series(symbol, url.searchParams.has("range") ? 5 : 600)] } })
 }
 
 type Button = { text: string; callback_data?: string; url?: string }
-type Sent = { method: string; text: string; /** What of it is folded away. */ folded: string; keys: string[] | null; buttons: Button[]; size: number[] | null }
-type Asked = { room?: boolean; /** What Telegram does not take: a method, or a field of it. */ refused?: string[]; /** Whether the source of prices answers. */ priced?: boolean; /** The words are behind a button that was pressed. */ pressed?: boolean }
+type Sent = { method: string; text: string; /** The picture whose place it takes. */ edits?: number; keys: string[] | null; buttons: Button[]; size: number[] | null }
+type Asked = { room?: boolean; /** What Telegram does not take: a method, or a field of it. */ refused?: string[]; /** Whether the source of prices answers. */ priced?: boolean; /** The words are behind a button that was pressed, under a picture. */ pressed?: boolean }
 /** What the bot sends back, and the small courtesies apart. */
 async function ask(text: string, { room = false, refused = [], priced = true, pressed = false }: Asked = {}): Promise<{ status: number; sent: Sent[]; also: string[] }> {
   const sent: Sent[] = [], also: string[] = []
@@ -60,26 +61,37 @@ async function ask(text: string, { room = false, refused = [], priced = true, pr
     if (url.host !== "api.telegram.org") return priced ? yahoo(url) : Response.json({}, { status: 500 })
     const method = url.pathname.split("/").at(-1)!, body = typeof init.body === "string" ? JSON.parse(init.body) : Object.fromEntries(init.body), markup = typeof body.reply_markup === "string" ? JSON.parse(body.reply_markup) : body.reply_markup
     if (refused.some((name) => name === method || name in body)) return Response.json({ ok: false, description: "no" }, { status: 400 })
-    if (!method.startsWith("send") || method === "sendChatAction") { also.push(method); return Response.json({ ok: true }) }
-    const png = body.photo && new DataView(await (body.photo as Blob).arrayBuffer()), [quote] = JSON.parse(body.caption_entities ?? "[]") as { type: string; offset: number; length: number }[]
-    assert.ok(!quote || quote.type === "expandable_blockquote")
-    sent.push({ method, text: body.caption ?? body.text, folded: quote ? body.caption.slice(quote.offset, quote.offset + quote.length) : "", keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? [png.getUint32(16), png.getUint32(20)] : null })
+    if (!/^(send|editMessageMedia)/.test(method) || method === "sendChatAction") { also.push(method); return Response.json({ ok: true }) }
+    const photo = body.photo ?? body.answer, png = photo && new DataView(await (photo as Blob).arrayBuffer()), media = body.media && JSON.parse(body.media)
+    assert.ok(!media || (media.type === "photo" && media.media === "attach://answer"))
+    sent.push({ method, text: media?.caption ?? body.caption ?? body.text, ...(body.message_id ? { edits: Number(body.message_id) } : {}), keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? [png.getUint32(16), png.getUint32(20)] : null })
     return Response.json({ ok: true })
   }) as unknown as typeof fetch
   const chat = room ? { id: -5, type: "supergroup" } : { id: 1, type: "private" }, from = { id: room ? 77 : 1, is_bot: false }, message = { message_id: 1, date: Math.floor(now / 1000), chat }
-  const update = pressed ? { update_id: 1, callback_query: { id: "q", from, data: text, message } } : { update_id: 1, message: { ...message, text, from } }
+  const update = pressed ? { update_id: 1, callback_query: { id: "q", from, data: text, message: { ...message, photo: [{}] } } } : { update_id: 1, message: { ...message, text, from } }
   const response = await POST(new Request("http://bot", { method: "POST", headers: { "x-telegram-bot-api-secret-token": "s" }, body: JSON.stringify(update) }))
   return { status: response.status, sent, also }
 }
 const names = (buttons: Button[]) => buttons.map((b) => b.text)
 const kinds = (sent: Sent[]) => sent.map((m) => m.method)
 
-test("every answer is a picture that fits a phone, drawn from the data of the day", async () => {
-  for (const [text, count] of [["/today", 1], ["/portfolio", null], ["/buy 3000만", 2], ["/odds", 1], ["/stock 삼성전자 5년", 1], ["/stock NVDA", 1], ["/stock 코스피", 1], ["/stock ZZZZ", 1]] as const) {
-    const { status, sent, also } = await ask(text)
-    assert.ok(status === 200 && sent.length >= (count ?? 2) && sent.length <= (count ?? 4) && also.includes("sendChatAction"), `${text}: ${sent.length}`)
+const PICTURES = ["/today", "/today 3000만", "/portfolio", "/portfolio dual", "/portfolio 3000만", "/buy", "/top3", "/dual 3000만", "/trades", "/trades dual p2", "/asset", "/asset 3000만 dual", "/return", "/return 5Y", "/cap", "/cap us", "/volume", "/gainers", "/gainers us 1m down",
+  "/market", "/market us all", "/odds", "/stock 삼성전자 5년", "/stock NVDA", "/stock 모더나 3000만", "/stock 코스피", "/stock ZZZZ"]
+
+test("every answer is one picture that fits a phone, and every button under it is answered by one", async () => {
+  const pressed = new Set<string>()
+  for (const text of PICTURES) {
+    const { status, sent, also } = await ask(text), [one] = sent
+    assert.ok(status === 200 && sent.length === 1 && also.includes("sendChatAction"), `${text}: ${sent.length}`)
     // Telegram makes a picture smaller until its longer side is 1,280: a higher one could not be read.
-    for (const { method, size, text: caption, folded } of sent) assert.ok(method === "sendPhoto" && size![0] === 1080 && size![1]! > 300 && size![1]! < 1900 && caption.length > 10 && caption.length <= 1000 && caption.endsWith(folded) && !/undefined|NaN|null/.test(caption), `${text}: ${method} ${size} ${caption}`)
+    assert.ok(one!.method === "sendPhoto" && one!.size![0] === 1080 && one!.size![1]! > 300 && one!.size![1]! < 1900 && one!.text.length > 3 && one!.text.length <= 1000 && !/undefined|NaN|null/.test(one!.text), `${text}: ${one!.method} ${one!.size} ${one!.text}`)
+    assert.ok(one!.buttons.length && one!.buttons.every((b) => b.url || Buffer.byteLength(b.callback_data!) <= 64), `${text}: ${JSON.stringify(one!.buttons)}`)
+    for (const b of one!.buttons) if (b.callback_data && !b.callback_data.startsWith("/stock ")) pressed.add(b.callback_data)
+  }
+  // The text of each, so that not all of them have to be drawn.
+  for (const data of pressed) {
+    const { sent } = await ask(`${data} 텍스트`, { pressed: true })
+    assert.ok(sent.length === 1 && sent[0]!.method === "sendMessage" && sent[0]!.text.length > 20 && !/\?|undefined|NaN/.test(sent[0]!.text), `${data}: ${sent[0]?.text}`)
   }
   assert.equal(errors.mock.callCount(), 0, JSON.stringify(errors.mock.calls.map((c) => String(c.arguments))))
 })
@@ -89,89 +101,79 @@ test("the menu that is registered with Telegram, the help and what the bot answe
   assert.deepEqual(menu.map(([, command]) => command), [...help.matchAll(/^\/(\w+)/gm)].map(([, command]) => command))
   for (const [, command, description] of menu) {
     const example = /예: ([^)]+)/.exec(description!)?.[1] ?? `/${command}`
-    if (command !== "refresh") assert.ok((await ask(`${example} 텍스트`)).sent.every(({ text }) => text !== help && !/읽지 못했습니다|찾지 못했습니다/.test(text)), example)
+    if (command !== "refresh") assert.ok((await ask(`${example} 텍스트`)).sent.every(({ text }) => text !== help && !text.includes("?")), example)
   }
 })
 
-test("an amount brings one picture for each strategy, and the buttons under the input box remember it", async () => {
-  const { sent } = await ask("3000만")
-  assert.deepEqual([kinds(sent), sent[0]!.keys, sent[1]!.keys], [["sendPhoto", "sendPhoto"], null, ["오늘 할 일", "현재 포트폴리오", "상위 3종목 3,000만원", "듀얼 모멘텀 3,000만원", "종목 분석", "목표 금액 확률"]])
-  assert.ok(sent[0]!.text.startsWith("미국 상승률 상위 3종목, 투자금 3,000만원") && sent[1]!.text.startsWith("듀얼 모멘텀, 투자금 3,000만원"))
+test("a choice changes the picture in its place, and a way on brings a new one", async () => {
+  const { buttons } = (await ask("/cap")).sent[0]!, us = buttons.find((b) => b.text === "US")!, on = buttons.find((b) => b.text === "MARKET")!
+  assert.equal(buttons[0]!.text, "✓ KR")
+  const { sent: [there], also } = await ask(us.callback_data!, { pressed: true })
+  assert.deepEqual([there!.method, there!.edits, there!.size![0], names(there!.buttons).slice(0, 2), also.sort()], ["editMessageMedia", 1, 1080, ["KR", "✓ US"], ["answerCallbackQuery", "sendChatAction"]])
+  assert.ok(there!.text.startsWith("US MARKET CAP\n1. AAPL $5.00T"), there!.text)
+  assert.equal((await ask(on.callback_data!, { pressed: true })).sent[0]!.method, "sendPhoto")
+  // Where Telegram no longer lets the old one be changed, a new one says it.
+  assert.deepEqual(kinds((await ask(us.callback_data!, { pressed: true, refused: ["editMessageMedia"] })).sent), ["sendPhoto"])
+  assert.deepEqual((await ask("~/refresh", { pressed: true })).sent, [], "a button can start nothing")
 })
 
-test("a command without an amount says how to name one, and leaves those buttons alone", async () => {
-  const { sent } = await ask("/top3")
-  assert.deepEqual([sent.length, sent[0]!.keys], [1, null])
-  assert.match(sent[0]!.text, /투자금 1억원\n[^]*\/top3 3000만처럼/)
-  assert.equal((await ask("/today")).sent[0]!.keys, null)
-  assert.deepEqual((await ask("/start")).sent[0]!.keys, ["오늘 할 일", "현재 포트폴리오", "상위 3종목", "듀얼 모멘텀", "종목 분석", "목표 금액 확률"])
+test("an amount asks for counts, and one that cannot be read is asked for again", async () => {
+  const words = (await ask("3000만 텍스트")).sent[0]!.text
+  assert.ok(words.includes("₩30,000,000") && words.includes("QTY"), words)
+  for (const text of ["/top3 5만", "/dual 2000억", "/buy 많이", "/asset 많이"]) {
+    const { sent } = await ask(text)
+    assert.ok(sent.length === 1 && sent[0]!.method === "sendMessage" && sent[0]!.text.startsWith("₩?") && sent[0]!.text.endsWith(`${text.split(" ")[0]} 3000만`), `${text}: ${sent[0]!.text}`)
+  }
 })
 
-test("the portfolio shows what each strategy holds at the latest price, with a button for each share", async () => {
-  const { sent } = await ask("현재 포트폴리오"), first = sent[0]!
-  assert.match(first.text, /^미국 상승률 상위 3종목 현재 포트폴리오\n/)
-  assert.deepEqual(first.buttons.slice(0, 3).map((b) => b.callback_data).sort(), strategies.top3!.items.map((i) => `/stock ${i.ticker}`).slice(0, 3).sort())
-  assert.equal(first.buttons.at(-1)!.url, "https://verdict-archive.vercel.app/strategy/top3")
-  const words = (await ask("/portfolio 텍스트")).sent.map((m) => m.text).join("\n")
-  assert.match(words, /^미국 상승률 상위 3종목, [^]*누적 수익률 \([^]* → \$999\.00, [^]*듀얼 모멘텀, [^]*최근 1년 수익률, [^]*최근 1년 편출 종목/)
-  // What is said of all of them stands under the last picture alone.
-  assert.deepEqual(sent.map(({ folded }) => folded.includes("수익률은 환율과 거래비용을 반영한 원화 기준입니다.")), sent.map((_, i) => i === sent.length - 1))
-  // Without prices it stands on the published closes, and says so.
-  const silent = await ask("/portfolio 텍스트", { priced: false })
-  assert.ok(silent.status === 200 && silent.sent[0]!.text.startsWith(`미국 상승률 상위 3종목, ${strategies.top3!.as_of.slice(5).replace("-", ".")} 종가\n`) && silent.sent.some(({ text }) => text.includes("지금 시세를 받지 못해")), silent.sent[0]!.text)
+test("the portfolio stands at the latest price, or at the published close where there is none", async () => {
+  const one = (await ask("현재 포트폴리오")).sent[0]!
+  assert.ok(strategies.top3!.items.every((i) => one.buttons.some((b) => b.callback_data === `/stock ${i.ticker}`)))
+  assert.ok((await ask("/portfolio 텍스트")).sent[0]!.text.includes("$999.00"))
+  const silent = (await ask("/portfolio 텍스트", { priced: false })).sent[0]!.text
+  assert.ok(silent.includes(`${strategies.top3!.as_of.slice(5).replace("-", ".")} CLOSE`) && !silent.includes("$999.00"), silent)
+})
+
+test("rankings stand without the source of prices too, by the published order", async () => {
+  for (const text of ["/cap", "/volume", "/cap us", "/gainers 1m"]) assert.ok((await ask(`${text} 텍스트`, { priced: false })).sent[0]!.text.length > 100, text)
+  assert.match((await ask("/gainers", { priced: false })).sent[0]!.text, /NO PRICE/)
 })
 
 test("a share is analysed, and its buttons bring other periods", async () => {
-  const { sent } = await ask("삼성전자 3000만"), [one] = sent
-  assert.match(one!.text, /^삼성전자 999원, \+99 \(\+11\.00%\)\n주가가 50일선과 200일선보다 높아/)
-  assert.ok(one!.folded.startsWith("주가가 50일선과") && one!.folded.includes("RS"), one!.folded)
-  assert.deepEqual([names(one!.buttons), one!.buttons[1]!.callback_data], [["6개월 차트", "5년 차트", "사이트에서 보기"], "/stock 005930 5년 3,000만원"])
-  const pressed = await ask(one!.buttons[1]!.callback_data!, { pressed: true })
-  assert.deepEqual([kinds(pressed.sent), pressed.also.sort(), names(pressed.sent[0]!.buttons)], [["sendPhoto"], ["answerCallbackQuery", "sendChatAction"], ["6개월 차트", "1년 차트", "사이트에서 보기"]])
-  assert.match((await ask("/stock 005930 텍스트", { priced: false })).sent[0]!.text, /지금은 시세를 받지 못해 차트를 그리지 못했습니다\.[^]*RS/)
+  const one = (await ask("삼성전자 3000만")).sent[0]!
+  assert.match(one.text, /^삼성전자 ₩999, \+99 \(\+11\.00%\)/)
+  const five = one.buttons.find((b) => b.text === "5Y")!
+  assert.equal(five.callback_data, "~/stock 005930 5Y 3000만")
+  assert.ok(names((await ask(five.callback_data!, { pressed: true })).sent[0]!.buttons).includes("✓ 5Y"))
+  assert.match((await ask("/stock 005930 텍스트", { priced: false })).sent[0]!.text, /RS/)
 })
 
-test("what is asked for unclearly comes back as buttons, and what nobody knows is said to be so", async () => {
+test("what is asked for unclearly comes back as buttons, and what nobody knows brings the menu", async () => {
   const which = (await ask("종목 분석")).sent[0]!, several = (await ask("삼성")).sent[0]!
-  assert.ok(which.text.startsWith("어느 종목을 볼까요?") && ["코스피", "S&P 500", "나스닥 100"].every((name) => names(which.buttons).includes(name)))
-  assert.ok(several.text.startsWith("어느 종목을 볼까요?") && names(several.buttons).includes("삼성전자"))
+  assert.ok(["KOSPI", "S&P 500", "NASDAQ 100"].every((name) => names(which.buttons).includes(name)) && names(several.buttons).includes("삼성전자"))
   for (const { text, callback_data } of [...which.buttons, ...several.buttons]) {
     const [found] = (await ask(`${callback_data} 텍스트`, { pressed: true })).sent
     assert.ok(Buffer.byteLength(callback_data!) <= 64 && found!.text.startsWith(text), `${callback_data}: ${found!.text.slice(0, 80)}`)
   }
-  assert.match((await ask("/stock ZZZZ")).sent[0]!.text, /^ZZZZ Inc\. \$999\.00[^]*시세만 보여 드립니다\.$/)
-  for (const text of ["/stock 999999", "없는회사이름"]) assert.match((await ask(text)).sent[0]!.text, /맞는 종목을 찾지 못했습니다/, text)
-  assert.match((await ask("/stock ZZZZ", { priced: false })).sent[0]!.text, /시세를 받지 못했습니다/)
-  assert.deepEqual((await ask("/refresh", { pressed: true })).sent, [], "a button can start nothing")
-})
-
-test("a picture that is not taken for its folded notes comes with plain ones", async () => {
-  const [usual] = (await ask("/dual 3000만")).sent, { status, sent: [plain] } = await ask("/dual 3000만", { refused: ["caption_entities"] })
-  assert.ok(status === 200 && usual!.folded && !plain!.folded)
-  assert.deepEqual([plain!.method, plain!.text, plain!.keys], ["sendPhoto", usual!.text, usual!.keys])
+  assert.match((await ask("/stock ZZZZ")).sent[0]!.text, /^ZZZZ \$999\.00/)
+  for (const text of ["/stock 999999", "없는회사이름"]) assert.ok(names((await ask(text)).sent[0]!.buttons).includes("TODAY"), text)
+  assert.match((await ask("/stock ZZZZ", { priced: false })).sent[0]!.text, /NO PRICE/)
 })
 
 test("a picture that is not taken comes as text, and only a text that is not taken asks Telegram to try again", async () => {
   const { status, sent } = await ask("/dual 3000만", { refused: ["sendPhoto", "sendChatAction"] })
-  assert.ok(status === 200 && sent.every((m) => m.method === "sendMessage") && sent[0]!.text.includes("매수 금액"), JSON.stringify(sent))
+  assert.ok(status === 200 && sent.every((m) => m.method === "sendMessage") && sent[0]!.text.includes("QTY"), JSON.stringify(sent))
   assert.equal((await ask("/dual 3000만", { refused: ["sendPhoto", "sendMessage"] })).status, 503)
   assert.deepEqual(kinds((await ask("/dual 3000만 text")).sent), ["sendMessage"])
   assert.ok(errors.mock.calls.length && !errors.mock.calls.some((c) => /botx|api\.telegram/.test(String(c.arguments))), "the log never holds the bot's address")
 })
 
-test("an amount that cannot be read is asked for again, not replaced by another", async () => {
-  for (const text of ["/top3 5만", "/dual 2000억", "/buy 많이"]) {
-    const { sent } = await ask(text)
-    assert.deepEqual([sent.length, sent[0]!.method, sent[0]!.keys], [1, "sendMessage", null], text)
-    assert.match(sent[0]!.text, /^금액을 읽지 못했습니다\. 10만원에서 1,000억원 사이로 적어 주세요\. 예: \/(top3|dual|buy) 3000만$/)
-  }
-})
-
-test("a room gets answers to commands only, without the buttons of the input box, and cannot start an update", async () => {
+test("a chat of two gets the buttons of the input box, a room answers to commands only, and none of its members can start an update", async () => {
+  assert.ok((await ask("/start")).sent[0]!.keys!.includes("오늘 매매") && (await ask("명령어")).sent[0]!.keys)
   assert.deepEqual((await ask("3000만", { room: true })).sent, [])
-  const { sent } = await ask("/buy 3000만", { room: true })
-  assert.deepEqual([sent.length, sent[1]!.keys], [2, null])
-  assert.equal((await ask("/stock NVDA 6개월", { room: true, pressed: true })).sent[0]!.method, "sendPhoto")
+  assert.equal((await ask("/buy 3000만", { room: true })).sent.length, 1)
+  assert.equal((await ask("~/stock NVDA 6M", { room: true, pressed: true })).sent[0]!.method, "editMessageMedia")
   assert.match((await ask("/refresh", { room: true })).sent[0]!.text, /관리자만/)
-  assert.doesNotMatch((await ask("/help", { room: true })).sent[0]!.text, /명령 없이|refresh/)
+  const help = (await ask("/help", { room: true })).sent[0]!
+  assert.ok(!help.keys && !/refresh/.test(help.text))
 })

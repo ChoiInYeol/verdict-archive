@@ -1,6 +1,6 @@
 name: evening-message
 
-# What the two followed strategies hold and have to trade, as one picture in Telegram. Runs after a successful refresh rather
+# What the two followed strategies hold and have to trade, as pictures in Telegram. Runs after a successful refresh rather
 # than at a fixed hour. It is sent on the evening of a new Korean close or of a new decision, and at any hour while there is
 # something to trade whose session is not over; a rerun sends nothing.
 on:

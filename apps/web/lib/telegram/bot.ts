@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { SITE } from "../links.ts";
-import { KEYS, STRATEGIES } from "../strategies.ts";
 
 const PersonSchema = z.object({ id: z.number().int(), is_bot: z.boolean() });
 const MessageSchema = z.object({
@@ -9,6 +8,7 @@ const MessageSchema = z.object({
   chat: z.object({ id: z.number().int(), type: z.string() }),
   from: PersonSchema.optional(),
   forward_origin: z.unknown().optional(),
+  photo: z.unknown().optional(),
 });
 /** A button under a message of the bot was pressed: `message` is the one it stands under. */
 const PressSchema = z.object({ id: z.string(), from: PersonSchema, message: MessageSchema.optional(), data: z.string().optional() });
@@ -24,10 +24,13 @@ export function secretMatches(actual: string, supplied: string | null): boolean 
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** What was asked. A pressed button asks as if its words had been typed by the one who pressed it, and only for a share: what comes with a press can be forged. */
-export function messageOf({ message, callback_query: press }: TelegramUpdate): TelegramMessage | undefined {
+/** What a button may ask: everything that only reads. What comes with a press can be forged. */
+const PRESSED = /^(~?)(\/(?:today|portfolio|trades|asset|return|cap|volume|gainers|market|stock|odds)(?: .*)?)$/;
+/** What was asked. A pressed button asks as if its words had been typed by the one who pressed it. `edits`: the picture above it whose place the answer takes. */
+export function messageOf({ message, callback_query: press }: TelegramUpdate): (TelegramMessage & { edits?: number }) | undefined {
   if (!press) return message;
-  return press.message && press.data?.startsWith("/stock ") ? { ...press.message, from: press.from, text: press.data } : undefined;
+  const [, same, text] = PRESSED.exec(press.data ?? "") ?? [];
+  return press.message && text ? { ...press.message, from: press.from, text, ...(same && press.message.photo ? { edits: press.message.message_id } : {}) } : undefined;
 }
 
 export function roleFor(m: TelegramMessage, config: BotConfig): "admin" | "member" | null {
@@ -39,20 +42,14 @@ export function roleFor(m: TelegramMessage, config: BotConfig): "admin" | "membe
   return ["group", "supergroup"].includes(m.chat.type) ? "member" : null;
 }
 
+const ASKS: [string, string][] = [
+  ["/today", "오늘 매매"], ["/portfolio", "보유 종목, 수익률"], ["/buy 3000만", "매수 수량"], ["/trades", "매매 내역"], ["/asset 3000만", "자산 변화"], ["/return", "수익률 비교"],
+  ["/cap", "시가총액 순위"], ["/volume", "거래대금 순위"], ["/gainers", "상승률, 하락률 순위"], ["/market", "시장 시가총액 변화"], ["/stock 삼성전자", "종목 차트, 분석"], ["/odds 3000만 월 200만 10억 10년", "목표 확률"],
+];
 /** `personal`: in a chat of two, where words without a command are read as well. */
 export function help(role: "admin" | "member", personal: boolean): string {
-  const asks: [string, string][] = [
-    ["/today", "오늘 할 일. 두 전략이 지금 사고파는 종목"],
-    ["/portfolio", "현재 포트폴리오. 두 전략이 보유한 종목과 비중, 수익률"],
-    ["/stock 삼성전자", "종목 분석. 차트, 상대강도, 업종, 학회 리포트. 끝에 6개월이나 5년을 붙이면 그 기간의 차트"],
-    ["/buy 3000만", "두 전략에 각각 그 금액을 넣을 때 살 종목과 수량"],
-    ...KEYS.map((key): [string, string] => [`/${key} 3000만`, `${STRATEGIES[key].name}만`]),
-    ["/odds 3000만 월 200만 10억 10년", "목표 금액에 닿을 확률"],
-    ...(role === "admin" ? [["/refresh", "시세와 리포트 새로 받기"] as [string, string]] : []),
-  ];
-  return [...asks.map(([ask, what]) => `${ask}\n${what}`),
-    [...(personal ? ["명령 없이 종목명만 보내면 그 종목을 분석하고, 금액만 보내면 두 전략의 종목과 수량을 알려 드립니다."] : []), "답은 그림으로 보냅니다. 끝에 텍스트를 붙이면 글로 보냅니다."].join("\n"),
-    `${SITE}/strategy`].join("\n\n");
+  return [...ASKS, ...(role === "admin" ? [["/refresh", "새로 받기"]] : [])].map(([ask, what]) => `${ask}\n   ${what}`).join("\n")
+    + `\n\n${personal ? "삼성전자 / NVDA / 3000만\n" : ""}${SITE}`;
 }
 
 export function splitTelegram(text: string): string[] {
