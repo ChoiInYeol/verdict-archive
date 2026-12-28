@@ -2,7 +2,7 @@ import type { Board, BoardStrategy, Figures, Market } from "@/lib/schemas"
 
 import { fitting, held, isYearly, ranked, rowsOf, spanOf, SPANS, type Row } from "../board.ts"
 import { pct } from "../format.ts"
-import { dayText, eveningOf, hourText, lateAt, monthDay, PLACE } from "../moments.ts"
+import { byNight, dayText, eveningOf, hourText, lateAt, monthDay, PLACE } from "../moments.ts"
 import { closing, localTime, opening } from "../prices/session.ts"
 import { STRATEGIES, type StrategyKey } from "../strategies.ts"
 import { conditionOf, madeOfAll, ordersOf, standing, usualText, type Order, type Pasts, type Standing } from "../trade.ts"
@@ -49,7 +49,7 @@ const marketIn = (board: Board, key: Market) => board.markets.find((m) => m.key 
 const inWon = (market: Market, what: string) => (market === "US" ? `원화 ${what}` : what)
 const indexTag = (key: string) => INDEX[key as keyof typeof INDEX]
 /** For figures: that the closes have stopped coming. */
-const lateness = (own: { market: Market; as_of: string }, now: Date): Block[] => (now.getTime() < lateAt(own) ? [] : [{ kind: "text", lines: [`${monthDay(own.as_of)} 이후 갱신이 늦어지고 있습니다.`] }])
+const lateness = (own: { market: Market; as_of: string }, now: Date): Block[] => (byNight(now).getTime() < lateAt(own) ? [] : [{ kind: "text", lines: [`${monthDay(own.as_of)} 이후 갱신이 늦어지고 있습니다.`] }])
 
 /** The stretches of time to rank by, as they are asked for. */
 export const LEAGUES = [["1M", "m1"], ["3M", "m3"], ["6M", "m6"], ["1Y", "y1"], ["2020", "cagr"]] as const
@@ -207,7 +207,7 @@ function ifText({ at, side, fund, part, only }: Order, trade: NonNullable<BoardS
 /** One strategy: its returns beside the index and the ETF that can be bought instead, what it holds, and what its last decision changed or what it orders next. */
 export function strategyCard(board: Board, s: BoardStrategy, now: Date, page = 1, pasts: Pasts = {}): Card {
   const { as_of, index } = marketIn(board, s.beside), { holding, mix, fund, trade } = s, pages = strategyPages(board, s), at = Math.min(page, pages), next = nextOf(board, s)
-  const asked = askedOf({ market: s.beside, as_of: trade?.as_of ?? as_of, next: next ?? NEVER, trades: [] }, now), { warning } = asked, traders = tradingOf(board, s), trading = traders.length && asked.phase !== "ended" ? tradingBlocks(traders, pasts, now) : null, apart = trading && pages > 1, most = warning ? FEW : NAMED, months = mix ? held(board, mix) : [], [latest] = months
+  const asked = askedOf({ market: s.beside, as_of: trade?.as_of ?? as_of, next: next ?? NEVER, trades: [] }, trade ? now : byNight(now)), { warning } = asked, traders = tradingOf(board, s), trading = traders.length && asked.phase !== "ended" ? tradingBlocks(traders, pasts, now) : null, apart = trading && pages > 1, most = warning ? FEW : NAMED, months = mix ? held(board, mix) : [], [latest] = months
   const others: { name: string; own: Figures }[] = [{ name: index.name, own: index }, ...(fund ? [{ name: s.market === "US" ? `${fund.code} ETF` : trade && fund.name.length > HEAD ? fund.name.replace(/^\w+ /, "") : fund.name, own: fund }] : [])]
   const shares = holding?.held.slice((at - 1) * HELD, at * HELD).map((own) => ({ text: nameOf(own), note: shortDay(own.since) })) ?? []
   const told: Pair[] = [

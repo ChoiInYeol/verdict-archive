@@ -5,8 +5,10 @@ the evening message tells (factory/followed.py): what it chooses at a month's en
 data/gold/strategies/decisions/{key}.jsonl, and its line goes on with what those shares did. Both come from the private nightly database,
 so this runs where that is loaded (`va market`, every night) and changes nothing elsewhere. The shares, the days and a line of twenty shares
 are published; their prices and accounts are not. One that trades funds (factory/trade.py) follows from public prices alone: nothing of it needs
-to be written down, and its trades are worked out anew each night behind a line that stays as it was shown. When a price of one is missing it
-stays as last published, with the day it stands on, and holds up no other.
+to be written down, and its trades are worked out anew behind a line that stays as it was shown. What it holds and orders is told up to the last
+finished close, in the evening already: the database has that close hours later, New York's only after the next open there. The lines all end on
+the database's day, so that they can be compared. When a price of one is missing it stays as last published, with the day it stands on, and holds
+up no other.
 
     lines.json  for each country its sessions since the evening before 2020 and the daily values, 100 on that evening, in won: of its index,
                 without dividends as the shares are, of every strategy, and of the ETFs that can be bought instead, distributions reinvested
@@ -112,7 +114,7 @@ def line(one: Shown, known: list[dict], quotes: live.Quotes, shown: pd.Series) -
 
 
 def traded(s: spec.Spec, until: pd.Timestamp, shown: pd.Series) -> tuple[pd.Series, dict]:
-    """Of one that trades funds: its line, and what it holds, orders next and did last, up to the close of `as_of`."""
+    """Of one that trades funds: its line, and what it holds, orders next and did last, up to the close of `until`."""
     plan, kept = s.trade, past.kept(s)
     own = trade.bars(plan, until)
     found, frozen = trade.run(plan, own, costs.FUND[plan.market][0]), pd.Series(kept["values"], pd.to_datetime(kept["dates"]))
@@ -150,8 +152,8 @@ def last_shown(shown: pd.DataFrame, s: spec.Spec, told: dict[str, dict]) -> pd.S
 
 def evening(market: str, moment: dt.datetime, shown: pd.DataFrame, told: dict[str, dict]) -> tuple[pd.DataFrame, dict, dict, dict, dict]:
     """The lines of a country, what its strategies hold, those that trade funds do and its mixes hold, and how it stands. `shown`, `told`: the lines,
-    and what those that trade funds do, as last published. A strategy that has no past yet, and an ETF that has no quotes any more, are left out
-    and hold up no other."""
+    and what those that trade funds do, as last published. The lines end with the private database, what those that trade funds do with the last
+    finished close. A strategy that has no past yet, and an ETF that has no quotes any more, are left out and hold up no other."""
     own = [s for s in spec.shown() if s.doc["universe"] == market and "follow" not in s.doc]
     if new := {s.key for s in own if not s.mix and past.kept(s) is None}:
         print(f"::warning::{', '.join(sorted(new))} not shown, without a past of the present rule; run on the PC: uv run va factory past {' '.join(sorted(new))}")
@@ -166,16 +168,17 @@ def evening(market: str, moment: dt.datetime, shown: pd.DataFrame, told: dict[st
     for one in trading:
         known = decide(one, quotes, moment)
         lines[one.spec.key], held[one.spec.key] = line(one, known, quotes, last_shown(shown, one.spec, told)), holding(one, known, quotes)
+    level = tonight.LEVEL[market]()
     for s in (s for s in own if s.trade):
         known, so_far = told.get(s.key), last_shown(shown, s, told)
         try:
-            lines[s.key], trades[s.key] = traded(s, quotes.days[-1], so_far)
+            lines[s.key], trades[s.key] = traded(s, level.index[-1], so_far)
         except RuntimeError as late:
             if known is None:
                 raise
             print(f"::warning::{s.key} stays as it was on {known['as_of']}: {late}")
             lines[s.key], trades[s.key] = so_far, known
-    close = tonight.LEVEL[market]()[:quotes.days[-1]]
+    close = level[:quotes.days[-1]]
     today = pd.DatetimeIndex([BEGIN, *close[pd.Timestamp(SIM_START):].index])
     table = pd.DataFrame({key: own.reindex(today).ffill() for key, own in lines.items()})
     months = {key: mix.monthly(table[key], before(past.kept(spec.load(key)))) for key in lines}
@@ -229,7 +232,8 @@ def main() -> int:
         if market in shown and shown[market].index[-1] > table.index[-1]:
             raise RuntimeError(f"{market}: the database ends on {table.index[-1]:%Y-%m-%d}, before what is published")
         tables[market], held, trades, mixes = table, held | own, trades | funds, mixes | chosen
-        print(f"{market}: {len(own) + len(funds)} strategies and {len(chosen)} mixes to the close of {table.index[-1]:%Y-%m-%d}, {states[market]['now']} since {states[market]['since']}")
+        print(f"{market}: {len(own) + len(funds)} strategies and {len(chosen)} mixes to the close of {table.index[-1]:%Y-%m-%d}, {states[market]['now']} since {states[market]['since']}; "
+              f"orders after the close of {', '.join(sorted({one['as_of'] for one in funds.values()})) or 'none'}")
     lines, chosen = across(tables, shown.get("KR", pd.DataFrame()), told)
     tables["KR"], mixes = tables["KR"].assign(**lines), mixes | chosen
     asked = {share for own in held.values() for share in (*(h["share"] for h in own["held"]), *own["left"], *own["waiting"])}

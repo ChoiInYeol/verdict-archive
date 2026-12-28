@@ -148,8 +148,9 @@ def test_a_board_that_fell_behind_is_reported():
     assert late == ["미국 재무 자료가 2026-11-05 제출분까지만 있음, refresh-market 로그의 'accounts' 확인"]
     late = health.warnings_for({"board_as_of": {"KR": "2026-12-24", "US": "2026-12-21"}, "accounts_filed": "2026-12-20"}, None, now=dt.datetime.fromisoformat("2026-12-24T09:40:00+00:00"))
     assert len(late) == 1 and late[0].startswith("미국 전략 순위 2거래일 지연 (마지막 2026-12-21)") and "strategies" in late[0]
-    late = health.warnings_for({"stopped": {"opening-kr": "2026-12-22", "overnight-kr": "2026-12-23"}}, None, now=dt.datetime.fromisoformat("2026-12-24T09:40:00+00:00"))
-    assert late == ["ETF 시세가 없어 멈춘 전략: opening-kr(2026-12-22까지), refresh-market 로그의 'stays as it was' 확인"]
+    # The orders of those that trade funds are due on the evening itself: after Seoul's close of the day and New York's of the night before.
+    orders = {"orders_after": {"opening-kr": "2026-12-23", "overnight-kr": "2026-12-24", "soxl-split-us": "2026-12-23"}}
+    assert health.warnings_for(orders, None, now=dt.datetime.fromisoformat("2026-12-24T09:40:00+00:00")) == ["다음 주문을 계산하지 못한 ETF 매매 전략 1개: opening-kr(2026-12-23까지), 갱신 로그의 strategies 단계 확인"]
     board = {"as_of": {"KR": "2026-12-30", "US": "2026-12-29"}, "strategies": {"value-kr": {"next": "2026-12-30"}, "value-us": {"next": "2026-12-31"}}}
     assert health.undecided_on_board(board) == ["전략 순위의 1개(value-kr 등)"] and health.undecided_on_board({**board, "as_of": {"KR": "2026-12-29", "US": "2026-12-29"}}) == []
 

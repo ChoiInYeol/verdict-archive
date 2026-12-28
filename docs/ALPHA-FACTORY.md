@@ -66,7 +66,7 @@ uv run va research yearend list    # 다가오는 연말에 살 종목 (12월에
 
 1. 종목을 고르는 전략은 `universe`가 `KR`이나 `US`, `rebalance`가 `monthly`나 `weekly`, 다섯 종목 이상, 남는 돈은 현금이어야 한다. 판단 사이에 사고파는 규칙(`[exit]`, `refill`), 종목마다 다른 비중, 돈을 나눠 다른 날 판단하기(`after`)는 쓸 수 없다. 맞지 않으면 2번에서 거절한다.
 2. `uv run va factory past KEY`로 과거를 만든다. 비공개 시세가 있는 PC에서만 된다.
-3. `uv run va refresh --from strategies --to export` 뒤에 새 파일(`data/gold/strategies/`)과 함께 커밋한다. 밤마다 `refresh-market`이 이어서 계산한다.
+3. `uv run va refresh --from strategies --to export` 뒤에 새 파일(`data/gold/strategies/`)과 함께 커밋한다. 저녁과 밤의 갱신이 이어서 계산한다.
 
 규칙을 고치면 과거를 다시 만들어야 하고, 그 전략의 일별 값은 새로 시작한다. 이미 보여 준 값은 바꾸지 않는다. 여러 전략을 묶는 전략은 `[signal]` 대신 `[mix]`를 적는다(`strategies/mix-state.toml`): `of`에 묶을 전략, `by`에 고르는 방법(`all`, `year`, `state`), `pick`에 고를 수. 두 나라의 전략을 함께 묶으면 `universe = "ALL"`이고 `of`에 나라까지 붙은 이름(`weak-close-us`)을 적는다(`strategies/mix-trade.toml`). 과거를 만들 필요가 없다.
 
@@ -95,7 +95,7 @@ uv run va research yearend list    # 다가오는 연말에 살 종목 (12월에
 
 조건에 쓰는 값은 그날의 `open`, `high`, `low`, `close`와 `gap`(전일 종가에서 시가까지의 상승률), `place`(저가를 0, 고가를 1로 볼 때 종가의 자리), `weekday`(월요일이 1), `left`(그달에 남은 거래일)다. 국내 ETF에는 `night`(전날 종가 뒤로 S&P 500이 움직인 비율)도 있다. 미국 ETF의 종목 코드는 그 종가다(`SPY > mean(SPY, 200)`). 자주 쓰는 함수는 `rsi(x, 10)`, `weekly_rsi(x, 14)`(주봉), `month(x)`(지난달 말부터의 수익률), `beyond(gap, night, 250)`(최근 250거래일의 관계에서 벗어난 폭을 표준편차로 센 값), `valuewhen(조건, x)`(조건이 맞았던 마지막 날의 값)다.
 
-요일, `gap`, `place`, `beyond(gap, night, …)`, `limit`으로 된 주문은 화면과 봇이 지금 가격으로 이어서 계산한다(`apps/web/lib/trade.ts`). 그 밖의 조건은 밤의 계산이 끝나야 안다.
+요일, `gap`, `place`, `beyond(gap, night, …)`, `limit`으로 된 주문은 화면과 봇이 지금 가격으로 이어서 계산한다(`apps/web/lib/trade.ts`). 그 밖의 조건은 저녁 갱신이 끝나야 안다.
 
 
 - **값을 여러 개 바꿔 보고 좋은 것을 남기지 않는다.** 논문의 값이나 흔히 쓰는 값 하나를 적는다. 바꿔 본 값이 있으면 몇 개를 봤는지 `note`에 적는다. 여러 규칙을 한꺼번에 시험해 고른 전략이면 그 시험에서 본 설정의 수를 `tried`에 적는다. 전략 페이지에 나온다.

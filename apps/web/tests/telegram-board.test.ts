@@ -4,7 +4,8 @@ import test from "node:test"
 
 import { fitting, held, ranked, rowsOf, spanOf } from "../lib/board.ts"
 import { pct } from "../lib/format.ts"
-import { dayText } from "../lib/moments.ts"
+import { dayText, eveningOf } from "../lib/moments.ts"
+import { sessionAfter } from "../lib/prices/session.ts"
 import { BoardSchema, UniverseSchema, type Board, type BoardStrategy } from "../lib/schemas.ts"
 import { findShares, indexOf } from "../lib/search.ts"
 import { leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "../lib/telegram/board.ts"
@@ -14,7 +15,8 @@ import { pricedBy, type Pasts } from "../lib/trade.ts"
 
 const file = (name: string) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), "utf8"))
 const board = BoardSchema.parse(file("strategies")), { shares } = UniverseSchema.parse(file("universe")), drawn = board.strategies.filter((s) => s.kind !== "followed") // the others have pictures of their own
-const evening = new Date(`${board.as_of}T19:10:00+09:00`), late = new Date(evening.getTime() + 60 * 86_400_000), MARKETS = ["KR", "US"] as const // the evening of the data, and long after the updates have ended
+const closed = [board.as_of, ...drawn.flatMap((s) => s.trade?.as_of ?? [])].sort().at(-1)! // those that trade funds are ahead of the others until the night
+const evening = new Date(`${closed}T19:10:00+09:00`), late = new Date(evening.getTime() + 60 * 86_400_000), MARKETS = ["KR", "US"] as const // the evening of the data, and long after the updates have ended
 const FLAWS = /[—·]|NaN|undefined|null|false|Infinity/, both = (card: Card) => `${wordsOf(card)}\n${captionOf(card)}`
 const barsOf = (card: Card) => card.blocks.flatMap((b) => (b.kind === "shares" ? b.rows : []))
 
@@ -88,6 +90,16 @@ test("a mix tells every month before this one once, those with the same strategi
   const linesOf = (months: [string, string[]][]) => wordsOf(strategyCard(board, { ...mix, mix: { ...mix.mix!, months: months.map(([month, held]) => ({ month, held })) } }, evening)).split("\n").filter((line) => /^\d\d\.\d\d[~:]/.test(line)).map((line) => line.split(":")[0])
   assert.deepEqual(linesOf([["2025-11", [one, two]], ["2025-12", [two, one]], ["2026-01", [two, one]], ["2026-02", [three, one]], ["2026-03", [one, two]], ["2026-04", [one, two]]]), ["26.03", "26.02", "25.11~26.01"])
   assert.deepEqual(linesOf([["2026-01", [one, two]], ["2026-02", [one, two]], ["2026-03", [two, one]]]), [], "it has held nothing else")
+})
+
+test("the ranking is late from the next morning on, and the orders of those that trade funds by the end of their evening", () => {
+  const dueOf = (market: "KR" | "US", as_of: string) => Date.parse(`${eveningOf(market, sessionAfter(market, as_of))}T00:00:00+09:00`), hour = 3_600_000, isLate = (card: Card) => /늦어지고 있습니다/.test(wordsOf(card))
+  for (const market of MARKETS) {
+    const share = drawn.find((s) => s.holding && s.beside === market)!, due = dueOf(market, board.markets.find((m) => m.key === market)!.as_of)
+    const cards = (now: Date) => [leagueCard(board, market, "1Y", now), regimeCard(board, market, now), strategyCard(board, share, now)].map(isLate)
+    assert.deepEqual([23, 30.9, 31].map((h) => cards(new Date(due + h * hour))), [[false, false, false], [false, false, false], [true, true, true]], "its closes come in the night")
+  }
+  for (const s of drawn.filter((own) => own.trade)) assert.deepEqual([21.4, 21.5].map((h) => isLate(strategyCard(board, s, new Date(dueOf(s.beside, s.trade!.as_of) + h * hour)))), [false, true], s.key)
 })
 
 test("figures whose updates have stopped say so, and nobody is told to trade on them", () => {

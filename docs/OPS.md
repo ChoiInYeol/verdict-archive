@@ -80,7 +80,7 @@ uv run va health --dry-run     # 보내지 않고 기준선도 바꾸지 않는 
 | "리밸런싱일이 지났는데 아직 리밸런싱하지 않음" | 알림이 전략의 이름과 리밸런싱일을 적는다. 갱신 로그의 `nothing is decided …`에 무엇이 모자란지 있다 | 토큰이 만료됐으면 새로 등록. naver-stock이 늦었거나 Yahoo가 막았으면 나중에 `refresh-daily`를 다시 실행. 두어도 다음 저녁에 다시 판단하고, 그때도 원래 리밸런싱일의 종가를 쓴다([STRATEGY.md](STRATEGY.md#자료가-모자란-날)) |
 | "RS와 업종 자료 N거래일 지연" | 갱신 로그의 `[market]` 줄, naver-stock의 `daily` 실행 | 토큰이 만료됐으면 새로 등록. 적재가 실패했으면 naver-stock에서 다시 실행 |
 | "전략 순위 N거래일 지연" | `refresh-market` 로그의 `strategies` 단계 | `has no past of its present rule`이면 PC에서 `uv run va factory past KEY`를 돌려 커밋한다. 자료가 모자라면 다음 밤에 원래 리밸런싱일의 종가로 판단한다 |
-| "ETF 시세가 없어 멈춘 전략" | `refresh-market` 로그의 `stays as it was on …: no prices of … on …` | Yahoo가 그 ETF의 하루를 아직 주지 않은 것이다. 그 전략만 멈추고, 시세가 오면 다음 갱신이 따라잡는다. 며칠 이어지면 상장폐지나 이름이 바뀌었는지 보고 `strategies/`의 `funds`를 고친다 |
+| "다음 주문을 계산하지 못한 ETF 매매 전략" | 갱신 로그의 `strategies` 단계. `stays as it was on …: no prices of … on …`이면 Yahoo가 그 ETF의 하루를 아직 주지 않은 것이다 | 그 전략만 멈추고, 시세가 오면 다음 갱신이 따라잡는다. 그날 주문이 필요하면 `refresh-daily`를 다시 실행한다. 며칠 이어지면 상장폐지나 이름이 바뀌었는지 보고 `strategies/`의 `funds`를 고친다. 열 가지가 모두 늦으면 `strategies` 단계가 실패했거나 비공개 자료가 없는 것이다 |
 | "미국 재무 자료가 … 제출분까지만 있음" | `refresh-market` 로그의 `accounts:` | SEC가 거절하거나 답하지 않은 것이면 PC에서 `uv run va factory accounts america`를 돌려 `data/silver/accounts/us.parquet`를 커밋한다 |
 | "업종 ETF 순위 N거래일 지연" | 시세 배치 로그의 `sector fund` 줄 | Yahoo 제한이면 다음 저녁에 풀린다. 이름이 바뀌거나 상장폐지된 ETF가 여럿이면 `catalog.py`의 `SECTOR_FUNDS`를 고친다 |
 | `marcap-…parquet is missing` | Actions 캐시가 지워짐 | 개발 PC에 백업을 복원하고 캐시를 다시 채운다 |

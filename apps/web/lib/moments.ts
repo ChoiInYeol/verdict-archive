@@ -54,6 +54,8 @@ export const midnight = (day: string) => Date.parse(`${day}T00:00:00+09:00`)
 export const outBy = (evening: string) => midnight(evening) + 21.5 * 3_600_000
 /** When the update with the market's next close has long been out. */
 export const lateAt = ({ market, as_of }: Closed) => outBy(eveningOf(market, sessionAfter(market, as_of)))
+/** The ranking comes hours after that evening, by seven in the morning (refresh-market.yml): whether it is late is asked on a clock that is this much behind. */
+export const byNight = (now: Date) => new Date(now.getTime() - 9.5 * 3_600_000)
 /** A week later the updates have ended, and what the page holds is a record, not advice. */
 export const endedAt = (list: Closed) => lateAt(list) + 7 * DAY
 

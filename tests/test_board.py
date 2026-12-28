@@ -203,34 +203,50 @@ def test_one_without_a_past_or_a_fund_without_quotes_holds_up_no_other(one, file
     assert "va factory past high-52w-kr" in said and "benchmark 111111 is stale" in said
 
 
-def test_one_that_trades_funds_without_a_price_stays_as_it_was_and_holds_up_no_other(one, files, monkeypatch, capsys):
+@pytest.fixture
+def nights(one, files, monkeypatch):
+    """Evenings with one that trades a fund and a mix that holds it: `on(day)` with the private database up to `day` and, unless that was later, the last finished close."""
     for path in files.glob("*.toml"):
         if path.stem not in ("newone", "us-top3", "dual-momentum", "overnight"):
             path.unlink()
     (files / "mixed.toml").write_text(MIXED.replace('["newone"]', '["newone", "overnight"]'), encoding="utf-8")
     days = pd.bdate_range("2019-06-03", "2026-12-24")
     level = pd.Series(2500 * np.exp(np.random.default_rng(1).normal(0, 0.01, len(days)).cumsum()), days)
-    own = pd.DataFrame({name: level for name in ("open", "high", "low", "close")})
-    monkeypatch.setattr(trade, "fund_bars", lambda ticker, name: own)
-    monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: level})
+    whole = pd.DataFrame({name: level for name in ("open", "high", "low", "close")})
     monkeypatch.setattr(board, "fetch_yahoo_index", lambda ticker, name: level)
+    monkeypatch.setattr(trade, "fund_bars", lambda ticker, name: whole)
     past.keep(spec.load("overnight-kr"))
 
-    def on(day: str, shown=pd.DataFrame(), told={}):  # noqa: B006
+    def on(day: str, shown=pd.DataFrame(), told={}, closed: str | None = None, prices: str | None = None):  # noqa: B006
+        monkeypatch.setattr(trade, "fund_bars", lambda ticker, name: whole[:prices])
         monkeypatch.setattr(tonight, "quotes", lambda market: evening().until(dt.date.fromisoformat(day)))
+        monkeypatch.setattr(tonight, "LEVEL", {"KR": lambda: level[:closed or day]})
         table, _, trades, *_ = board.evening("KR", NIGHT, shown, told)
         return table, trades
-    before, told = on("2026-12-21")
+    return on
+
+
+def test_the_orders_of_one_that_trades_funds_do_not_wait_for_the_private_database(nights):
+    before, _ = nights("2026-12-21")
+    table, trades = nights("2026-12-21", closed="2026-12-22")  # the evening's update: the database will have this close in the night
+    assert trades["overnight-kr"]["as_of"] == trades["overnight-kr"]["held"][0]["since"] == "2026-12-22"
+    pd.testing.assert_frame_equal(table, before)  # the lines end on one day, so that they can be compared
+    (ahead, _), (there, _) = nights("2026-12-23", table, trades), nights("2026-12-23", before, nights("2026-12-21")[1])
+    pd.testing.assert_frame_equal(ahead, there)
+
+
+def test_one_that_trades_funds_without_a_price_stays_as_it_was_and_holds_up_no_other(nights, capsys):
+    before, told = nights("2026-12-21")
     assert told["overnight-kr"]["as_of"] == "2026-12-21"
-    whole, own, table, trades = own, own[:"2026-12-21"], before, told
+    table, trades = before, told
     for day in ("2026-12-22", "2026-12-23"):  # no prices of these two
-        table, trades = on(day, table, trades)
+        table, trades = nights(day, table, trades, prices="2026-12-21")
         assert trades == told and table["overnight-kr"].iloc[-1] == before["overnight-kr"].iloc[-1] and table["newone-kr"].index[-1] == pd.Timestamp(day)
         assert f"overnight-kr stays as it was on 2026-12-21: no prices of 122630 on {day}" in capsys.readouterr().out
     with pytest.raises(RuntimeError, match="no prices of 122630"):
-        on("2026-12-23")  # nothing that could be shown in its place
-    own = whole  # everything is there again, and the days it missed count, also in what holds it
-    (late, trades), (there, _) = on("2026-12-24", table, trades), on("2026-12-24", before, told)
+        nights("2026-12-23", prices="2026-12-21")  # nothing that could be shown in its place
+    # Everything is there again, and the days it missed count, also in what holds it.
+    (late, trades), (there, _) = nights("2026-12-24", table, trades), nights("2026-12-24", before, told)
     assert trades["overnight-kr"]["as_of"] == "2026-12-24" and late.iloc[-5:].to_numpy() == pytest.approx(there.iloc[-5:].to_numpy(), abs=0.02)
 
 

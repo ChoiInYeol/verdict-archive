@@ -268,7 +268,7 @@ def collect_metrics() -> dict:
     try:
         board = json.loads(lake.GOLD_BOARD.read_text(encoding="utf-8"))
         metrics["board_as_of"], waiting = board["as_of"], undecided_on_board(board)
-        metrics["stopped"] = {key: own["as_of"] for key, own in board["trades"].items() if own["as_of"] < board["as_of"][_country(key)]}
+        metrics["orders_after"] = {key: own["as_of"] for key, own in board["trades"].items()}
         metrics["undecided"] = None if metrics["undecided"] is None else metrics["undecided"] + waiting
         metrics["not_on_board"] = [s.key for s in spec.shown() if "follow" not in s.doc and not any(s.key in board[held] for held in ("strategies", "trades", "mixes"))]
     except Exception:
@@ -368,8 +368,8 @@ def warnings_for(metrics: dict, prev: dict | None, *, now: dt.datetime | None = 
         for market, last in (metrics.get(key) or {}).items():
             if (behind := missed_sessions(last, (market,), instant)) >= MARKET_LATE:
                 notes.append(f"{'한국' if market == 'KR' else '미국'} {name} {behind}거래일 지연 (마지막 {last}), {look}")
-    if late := [f"{key}({last}까지)" for key, last in (metrics.get("stopped") or {}).items() if missed_sessions(last, (_country(key),), instant) >= MARKET_LATE]:
-        notes.append(f"ETF 시세가 없어 멈춘 전략: {', '.join(late)}, refresh-market 로그의 'stays as it was' 확인")
+    if late := [f"{key}({last}까지)" for key, last in (metrics.get("orders_after") or {}).items() if missed_sessions(last, (_country(key),), instant)]:  # tonight's orders are not there
+        notes.append(f"다음 주문을 계산하지 못한 ETF 매매 전략 {len(late)}개: {', '.join(late[:3])}{' 등' if late[3:] else ''}, 갱신 로그의 strategies 단계 확인")
     if (filed := metrics.get("accounts_filed")) and (instant.date() - dt.date.fromisoformat(filed)).days > ACCOUNTS_LATE:
         notes.append(f"미국 재무 자료가 {filed} 제출분까지만 있음, refresh-market 로그의 'accounts' 확인")
     if metrics.get("not_on_board"):
