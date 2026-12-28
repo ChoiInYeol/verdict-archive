@@ -1,11 +1,11 @@
-import type { Market } from "@/lib/schemas"
+import type { BoardStrategy, Market } from "@/lib/schemas"
 
 import { num, pct } from "../format.ts"
 import { dayOf, hourText, momentText, monthDay } from "../moments.ts"
 import { INSTRUMENTS } from "../prices/instruments.ts"
 import { closing, isMoving, localTime } from "../prices/session.ts"
 import type { FundOf } from "../signals.ts"
-import type { StrategyKey } from "../strategies.ts"
+import { STRATEGIES, type StrategyKey } from "../strategies.ts"
 
 /**
  * The words of the bot. Its pictures are in Korean, in the words that brokers use. What Telegram itself writes, the lines under a
@@ -13,6 +13,13 @@ import type { StrategyKey } from "../strategies.ts"
  * Neither has sentences.
  */
 export const TAG: Record<StrategyKey, string> = { top3: "TOP 3", dual: "DUAL" }
+/** What a strategy is called by its file, without the country: "momentum" of "momentum-kr". */
+export const stemOf = ({ key, market }: BoardStrategy) => key.replace(new RegExp(`-${market}$`, "i"), "")
+/** Under a picture and on a button: MOMENTUM KR, or MOMENTUM among those of its country. */
+export const tagOf = (s: BoardStrategy, among = false) => TAG[s.key as StrategyKey] ?? (among ? stemOf(s) : s.key).replaceAll("-", " ").toUpperCase()
+/** 모멘텀, 상위 3종목: in a picture of its country. */
+export const shortOf = (s: BoardStrategy) => STRATEGIES[s.key as StrategyKey]?.short ?? s.name
+
 export const INDEX: Record<FundOf | "KOSDAQ", string> = { KOSPI: "KOSPI", KOSDAQ: "KOSDAQ", SP500: "S&P 500", NASDAQ100: "NASDAQ 100" }
 export const BACKTEST = "백테스트"
 /** 코스피, 나스닥 100: an index in a picture. */

@@ -2,27 +2,20 @@ import type { Board, BoardStrategy, Figures, Market } from "@/lib/schemas"
 
 import { fitting, held, isYearly, ranked, rowsOf, spanOf, SPANS, type Row } from "../board.ts"
 import { pct } from "../format.ts"
-import { byNight, dayText, eveningOf, hourText, lateAt, monthDay, PLACE } from "../moments.ts"
-import { closing, localTime, opening } from "../prices/session.ts"
-import { STRATEGIES, type StrategyKey } from "../strategies.ts"
-import { conditionOf, madeOfAll, ordersOf, standing, usualText, type Order, type Pasts, type Standing } from "../trade.ts"
+import { byNight, dayText, lateAt, monthDay, PLACE } from "../moments.ts"
+import type { Pasts } from "../trade.ts"
 import { pagesOf } from "./book.ts"
-import { change, type Block, type Card, type Cells, type Fact, type Pair, type Part } from "./card.ts"
+import { change, type Block, type Card, type Pair, type Part } from "./card.ts"
+import { tradingBlocks } from "./orders.ts"
 import { marketOf } from "./read.ts"
 import { askedOf } from "./today.ts"
-import { BACKTEST, dayName, INDEX, nameOf, priceText, shortDay, TAG, weightOf } from "./words.ts"
+import { BACKTEST, dayName, INDEX, nameOf, shortDay, shortOf, stemOf, tagOf, weightOf } from "./words.ts"
 
 /**
  * The board of strategies in the bot: all of a country in one order, how its market stands, and one of them. A new file in strategies/
  * comes out here by itself, and nothing below names one.
  */
 
-/** What a strategy is called by its file, without the country: "momentum" of "momentum-kr". */
-const stemOf = ({ key, market }: BoardStrategy) => key.replace(new RegExp(`-${market}$`, "i"), "")
-/** Under a picture and on a button: MOMENTUM KR, or MOMENTUM among those of its country. */
-export const tagOf = (s: BoardStrategy, among = false) => TAG[s.key as StrategyKey] ?? (among ? stemOf(s) : s.key).replaceAll("-", " ").toUpperCase()
-/** 모멘텀, 상위 3종목: in a picture of its country. */
-const shortOf = (s: BoardStrategy) => STRATEGIES[s.key as StrategyKey]?.short ?? s.name
 /** The same strategy in the other country. */
 export const twinOf = (board: Board, s: BoardStrategy) => board.strategies.find((own) => own.market !== s.market && stemOf(own) === stemOf(s))
 
@@ -135,74 +128,6 @@ export const tradingOf = (board: Board, s: BoardStrategy) => (s.mix ? held(board
 const SOLD = 8, CROWDED = 4 // of its last trades; and of how many strategies the orders have room under what they hold
 /** How many pictures one takes: its shares may fill several, and the orders of many strategies have one of their own. */
 export const strategyPages = (board: Board, s: BoardStrategy) => Math.max(pagesOf(s.holding?.held.length ?? 0, HELD), tradingOf(board, s).length > CROWDED ? 2 : 1)
-
-type Told = { blocks: Block[]; caption: string[] }
-/** What those that trade funds hold, and what they order next, the first order first: in a picture, and under it. */
-function tradingBlocks(strategies: BoardStrategy[], pasts: Pasts, now: Date): { holds: Told; orders: Told } {
-  const several = strategies.length > 1, each = strategies.map((s) => {
-    const { beside: market, trade } = s, own = trade!, state = standing(own, market, pasts, now), { held } = state
-    const fundOf = (code: string | null) => (code === null ? "매수한 ETF" : nameOf(own.funds.find((f) => f.ticker === code)!)), orders = ordersOf(own, market, state, pasts, now)
-    return { s, market, own, state, fundOf, orders, holds: held.length ? fundOf(held[0]!.fund) + (own.parts ? ` ${held.length}/${own.parts.of}` : "") : null, made: madeOfAll(own, held, pasts) }
-  })
-  const all = each.flatMap(({ market, own, fundOf, orders }) => (several ? summed(orders) : orders.map((order) => ({ order, count: 0 }))).map(({ order: o, count }) => {
-    const time = (o.at === "open" ? opening : closing)(market, o.day), { day } = localTime("KR", new Date(time)), hour = hourText(time), said = count ? `${count}건` : o.part ? `${monthDay(o.part)} 매수분` : ""
-    return {
-      time, name: `${fundOf(o.fund)}${said && ` ${said}`}`, side: o.side, group: `${dayText(day)} ${hour} ${o.at === "open" ? "시가" : "종가"}`, session: `${dayName(day)} ${hour} KST ${o.at.toUpperCase()}`,
-      when: o.only === "bought" ? null : count && o.only ? "각 매도가 이상일 때" : conditionOf(o, own, (value) => priceText(value, market), true),
-      told: `${o.side.toUpperCase()} ${o.fund === null ? "ETF" : fundOf(o.fund)}${count ? ` x${count}` : o.part ? ` (${monthDay(o.part)})` : ""}${count && o.only ? " IF CLOSE ≥ TARGET" : ifText(o, own, market)}`,
-    }
-  })).sort((a, b) => a.time - b.time), sessions = [...new Set(all.map((o) => o.group))].map((group) => all.filter((o) => o.group === group))
-  const either = each.flatMap(({ own, orders }) => (orders.length < 2 ? [] : own.range ? ["저가권 마감이 둘이면 더 낮게 마감한 쪽만 매수"] : own.opens ? ["시가가 둘 다 해당하면 더 크게 벗어난 쪽만 매수"] : []))
-  const facts = each.flatMap(({ own: { average }, state, orders }): Fact[] => (average ? [{ label: `${average.name} ${average.days}일선 대비`, ...change(average.gap) }, ...(orders.length ? [] : [state.held.length ? { label: "매도 조건", text: `${average.days}일선 이탈` } : { label: "매수 조건", text: `${average.days}일선 상회` }])] : []))
-  const idle = each.flatMap(({ s, market, own, state, orders }) => { const [said, told] = (!orders.length && laterText(own, market, state, now)) || []; return said && told ? [{ s, said, told }] : [] }), later = [...new Set(idle.map((o) => o.said))]
-  const [one] = each, line = several ? undefined : one!.own.lines?.find((own) => own.now)
-  const pairs: Pair[] = [...(line ? [{ label: `${monthDay(one!.own.as_of)} 종가 조건`, text: line.say }] : []), ...later.map((said) => (several ? { label: said, text: namesOf(idle.filter((o) => o.said === said).map((o) => o.s)) } : { label: "다음 주문", text: said }))]
-  const holds: Told = {
-    blocks: [
-      !several && !one!.holds ? { kind: "lead", text: "현금 100%", strong: true }
-        : { kind: "sheet", heads: [...(several ? ["전략"] : []), "보유", "매수일", one!.own.parts && !several ? "평균 수익률" : "현재 수익률"], rows: each.map(({ s, own, state: { held }, holds, made }) => ({ cells: [...(several ? [{ text: s.title.split(" (")[0]! }] : []), { text: holds ?? "현금" }, { text: !held.length || (own.parts && held.length > 1 && several) ? "" : held.length > 1 ? `${shortDay(held[0]!.since)}부터` : shortDay(held[0]!.since) }, holds ? change(made) : { text: "" }] })) },
-    ],
-    caption: several ? ["HOLD", ...each.map(({ s, state: { held }, holds }) => `${tagOf(s)}: ${holds ? `${holds} (${monthDay(held[0]!.since)})` : "CASH"}`)] : [`HOLD ${one!.holds ? `${one!.holds} SINCE ${monthDay(one!.state.held[0]!.since)}` : "CASH"}`],
-  }
-  const next: Told = {
-    blocks: [
-      ...(facts.length ? [{ kind: "facts" as const, facts }] : []),
-      ...(all.length ? [{ kind: "sheet" as const, heads: ["다음 주문", "", ""], rows: sessions.flatMap((own): Cells[] => [
-        { group: own[0]!.group }, ...own.map(({ name, when, side }) => ({ cells: [{ text: name }, { text: when ?? "" }, side === "buy" ? { text: "매수", way: "up" as const } : { text: "매도", way: "down" as const }] })),
-      ]) }] : []),
-      ...(either.length ? [{ kind: "text" as const, lines: [...new Set(either)] }] : []), ...(pairs.length ? [{ kind: "pairs" as const, wide: true, pairs }] : []),
-    ],
-    caption: [
-      ...sessions.flatMap((own) => [own[0]!.session, ...own.map((o) => o.told)]), ...(several ? [] : idle.map((o) => o.told)),
-      ...(several || one!.orders.length < 2 ? [] : one!.own.range ? ["TWO LOW CLOSES: BUY THE LOWER ONE"] : one!.own.opens ? ["TWO HIGH OPENS: BUY THE HIGHER ONE"] : []),
-    ],
-  }
-  return { holds, orders: next }
-}
-/** The sales of many parts as one, those apart that are sold in any case; of the others each on its own. */
-function summed(orders: Order[]): { order: Order; count: number }[] {
-  const sales = orders.filter((o) => o.part), both = [sales.filter((o) => !o.only), sales.filter((o) => o.only)].filter((own) => own.length)
-  return [...orders.filter((o) => !o.part).map((order) => ({ order, count: 0 })), ...both.map((own) => ({ order: own[0]!, count: own.length }))]
-}
-/** Where there are no orders: that there are none to send, or on which evening the next ones come, in a picture and under it. Null where another line says it. */
-function laterText({ late, lines, parts }: NonNullable<BoardStrategy["trade"]>, market: Market, { day, last, missing }: Standing, now: Date): [said: string, told: string] | null {
-  if (missing === "close" && !late && !parts) return [`${monthDay(last)} 종가까지 반영`, `UP TO ${monthDay(last)} CLOSE`]
-  const time = (late === "open" ? opening : closing)(market, day), evening = eveningOf(market, day)
-  if (missing === "close" || now.getTime() >= time) return [`${dayText(evening)} 저녁 갱신`, `UPDATE ${dayName(evening)} EVENING`]
-  const { day: here } = localTime("KR", new Date(time))
-  return lines && [`${dayText(here)} ${hourText(time)} ${late === "open" ? "시가" : "종가"} 매매 없음`, `NO TRADE ${dayName(here)} ${hourText(time)} KST ${late!.toUpperCase()}`]
-}
-/** The same as `conditionOf` under a picture: " IF OPEN ≤ ₩4,385". */
-function ifText({ at, side, fund, part, only }: Order, trade: NonNullable<BoardStrategy["trade"]>, market: Market): string {
-  const { keep, range, opens, parts } = trade
-  if (!only) return part ? " AT ANY PRICE" : ""
-  if (typeof only === "string") return ` IF ${only.toUpperCase()} AT OPEN`
-  const { over, price, by } = only
-  if (opens) return price === null ? ` IF OPEN > ${usualText(trade, fund, "S&P 500")}` : ` IF OPEN ≥ ${priceText(price, market)}`
-  if (parts) return ` IF CLOSE ${over ? "≥" : "≤"} ${price === null ? `${pct(by)} VS ${side === "buy" ? "LAST CLOSE" : "COST"}` : priceText(price, market)}`
-  if (price === null) return at === "open" ? ` IF OPEN ≤ ${pct(keep, 0)}` : ` IF CLOSE IN ${over ? "TOP" : "LOW"} ${pct(100 * (over ? 1 - range![1] : range![0]), 0, false)} OF DAY RANGE`
-  return ` IF ${at.toUpperCase()} ${at === "open" ? "≤" : over ? ">" : "<"} ${priceText(price, market)}`
-}
 
 /** One strategy: its returns beside the index and the ETF that can be bought instead, what it holds, and what its last decision changed or what it orders next. */
 export function strategyCard(board: Board, s: BoardStrategy, now: Date, page = 1, pasts: Pasts = {}): Card {

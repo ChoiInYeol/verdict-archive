@@ -19,17 +19,18 @@ import { findShares, indexOf, type Index } from "../search.ts"
 import { amountText, DEFAULT_CAPITAL } from "../sizing.ts"
 import { KEYS, strategyPath, type StrategyKey } from "../strategies.ts"
 import { pastOf, pricedBy, type Pasts } from "../trade.ts"
-import { leadersOf, leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "./board.ts"
+import { leadersOf, leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tradingOf, twinOf } from "./board.ts"
 import { bookCard, bookPages } from "./book.ts"
 import type { Card } from "./card.ts"
 import { marketCard, MARKET_PERIODS, returnCard, RETURN_PERIODS } from "./compare.ts"
 import { assetCard, tradePages, tradesCard } from "./ledger.ts"
 import { MONTHLY, oddsAnswer, planWords, YEARS } from "./odds.ts"
+import { nextBell, ordersCard } from "./orders.ts"
 import { PERIODS, rankCard, type Period, type Ranked, type Ranking } from "./rank.ts"
 import { argsOf, unreadText, type Args, type Intent } from "./read.ts"
 import { priceCard, rangeOf, seek, shareCard, sinceOf } from "./share.ts"
 import { todayCard } from "./today.ts"
-import { INDEX, nameOf, TAG, won } from "./words.ts"
+import { INDEX, nameOf, TAG, tagOf, won } from "./words.ts"
 
 /** A button under a message, as Telegram wants it. What is behind one is read as if it had been typed; with a ~ before it the answer takes the place of the picture above. */
 type Button = { text: string; callback_data: string } | { text: string; url: string }
@@ -58,7 +59,7 @@ const opened = (list: BoardStrategy[], among = true, most = OFFERED) => choices(
 /** The main functions, for whoever does not know a command. */
 export const MENU: Button[][] = [
   [go("TODAY", "/today"), go("PORTFOLIO", "/portfolio"), go("TRADES", "/trades")], [go("ASSET", "/asset"), go("RETURN", "/return"), go("ODDS", "/odds")],
-  [go("RANK", "/rank"), go("REGIME", "/regime")], [go("CAP", "/cap"), go("VOLUME", "/volume"), go("GAINERS", "/gainers")], [go("MARKET", "/market"), go("KOSPI", "/stock 코스피"), go("S&P 500", "/stock S&P 500")],
+  [go("ORDERS", "/orders"), go("RANK", "/rank"), go("REGIME", "/regime")], [go("CAP", "/cap"), go("VOLUME", "/volume"), go("GAINERS", "/gainers")], [go("MARKET", "/market"), go("KOSPI", "/stock 코스피"), go("S&P 500", "/stock S&P 500")],
 ]
 const AMOUNTS = [10_000_000, 30_000_000, 100_000_000]
 const amounts = (ask: (won: string) => string, now: number | null) => AMOUNTS.map((sum) => turn(won(sum), ask(`${sum / 10_000}만`), sum === now))
@@ -101,6 +102,15 @@ async function book(strategies: FollowedStrategy[], capital: number | null, page
   }
 }
 
+/** What there is to order at the next open or close of a country, or of the one whose comes first. */
+async function orders({ market }: Args, now: Date): Promise<Answer> {
+  const place = market ?? (nextBell("KR", now).time < nextBell("US", now).time ? "KR" : "US"), where = place.toLowerCase(), trading = leadersOf(boardData, place, "1Y").filter((s) => s.trade)
+  return {
+    card: ordersCard(place, trading, strategiesData, await pastsOf(trading), now),
+    press: [byCountry((country) => `/orders ${country}`, place), [turn("REFRESH", `/orders ${where}`, false)], ...opened(trading), [go("TODAY", "/today"), go("RANK", `/rank ${where}`), onSite("/strategy")]],
+  }
+}
+
 /** All strategies of a country in one order, with the index and the ETFs among them. */
 function league({ market, period }: Args, now: Date): Answer {
   const place = market ?? "KR", where = place.toLowerCase(), by = LEAGUES.find(([name]) => name === period)?.[0] ?? "1Y"
@@ -126,7 +136,7 @@ async function strategy(found: BoardStrategy[], words: string, { page = 1, capit
     press: [
       ...paged(`/strategy ${s.key}`, Math.min(page, pages), pages), ...(twin ? [byCountry((country) => `/strategy ${(country === where ? s : twin).key}`, s.beside)] : []),
       ...(s.mix ? opened(held(boardData, s.mix)[0]?.strategies ?? [], s.market !== "ALL", s.mix.of.length) : picks([...(s.trade?.funds ?? []), ...(s.holding?.held ?? []), ...(s.holding?.waiting ?? [])])), ...(s.fund && !s.trade ? [[go(s.fund.name, `/stock ${s.fund.code}`)]] : []),
-      [go("RANK", `/rank ${where}`), go("REGIME", `/regime ${where}`), onSite(boardPath(s.key))],
+      [...(s.trade ? [go("ORDERS", `/orders ${where}`)] : []), go("RANK", `/rank ${where}`), go("REGIME", `/regime ${where}`), onSite(boardPath(s.key))],
     ],
   }
 }
@@ -239,7 +249,7 @@ export async function answer(intent: Intent, now: Date): Promise<Answer | null> 
   const own = KEYS.find((key) => command === `/${key}`) ?? args.key, one = strategies.find((s) => s.key === own)
   if (own && (command === `/${own}` || command === "/portfolio" || command === "/buy")) return book([one!], capital ?? (command === "/buy" ? DEFAULT_CAPITAL : null), args.page, now)
   switch (command) {
-    case "/today": return { card: todayCard(strategies, capital, ideasData.usdkrw, now), press: [amounts((sum) => `/today ${sum}`, capital), ...picks(strategies.flatMap((s) => s.trades.flatMap((t) => [...t.buy, ...t.sell].map((ticker) => known(t.market, ticker))))), [go("PORTFOLIO", "/portfolio"), go("TRADES", "/trades"), onSite("")]] }
+    case "/today": return { card: todayCard(strategies, capital, ideasData.usdkrw, now), press: [amounts((sum) => `/today ${sum}`, capital), ...picks(strategies.flatMap((s) => s.trades.flatMap((t) => [...t.buy, ...t.sell].map((ticker) => known(t.market, ticker))))), [go("ORDERS", "/orders"), go("PORTFOLIO", "/portfolio"), go("TRADES", "/trades"), onSite("")]] }
     case "/portfolio": return book(strategies, capital, 1, now)
     case "/buy": return book(strategies, capital ?? DEFAULT_CAPITAL, 1, now)
     case "/trades": {
@@ -258,6 +268,7 @@ export async function answer(intent: Intent, now: Date): Promise<Answer | null> 
       const market = args.market ?? "KR", range: RangeKey = MARKET_PERIODS.find((p) => p === args.period) ?? "10Y", where = market.toLowerCase()
       return { card: marketCard(rankData, market, range), press: [[turn("KR", `/market kr ${range}`, market === "KR"), turn("US", `/market us ${range}`, market === "US")], MARKET_PERIODS.map((p) => turn(p, `/market ${where} ${p}`, p === range)), [go("REGIME", `/regime ${where}`), go("CAP", `/cap ${where}`), go("VOLUME", `/volume ${where}`), go("GAINERS", `/gainers ${where}`)]] }
     }
+    case "/orders": return orders(args, now)
     case "/rank": return league(args, now)
     case "/regime": return regime(args, now)
     case "/strategy": {

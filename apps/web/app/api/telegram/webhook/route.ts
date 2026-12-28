@@ -2,9 +2,9 @@ import { NextResponse } from "next/server"
 
 import { REPOSITORY, workflowUrl } from "@/lib/repository"
 import { answer, type Answer } from "@/lib/telegram/answer"
-import { help, messageOf, requestRefresh, roleFor, secretMatches, splitTelegram, TelegramUpdateSchema } from "@/lib/telegram/bot"
-import { captionOf, wordsOf, type Card } from "@/lib/telegram/card"
+import { help, messageOf, requestRefresh, roleFor, secretMatches, TelegramUpdateSchema } from "@/lib/telegram/bot"
 import { KEYBOARD, readMessage } from "@/lib/telegram/read"
+import { call, send } from "@/lib/telegram/send"
 
 export const maxDuration = 60
 const reply = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } })
@@ -50,61 +50,14 @@ export async function POST(request: Request) {
     // A dispatch timeout is ambiguous: it may have reached GitHub. Do not automatically dispatch again.
     found = { text: command === "/refresh" ? `⚠️ 처리 여부를 확인하지 못했습니다. 실행 목록을 확인해 주세요.\n${workflowUrl("refresh-daily.yml")}` : "⚠️ 답을 만들지 못했습니다. 잠시 뒤에 다시 보내 주세요." }
   }
-  const png = "card" in found && !textOnly ? await pictureOf(found.card) : null
-  // The first answer of a chat of two, /start, brings the buttons under the input box.
-  const markup = found.press?.length ? { inline_keyboard: found.press } : personal && ["/start", "/help"].includes(command) ? KEYBOARD : null
   try {
     await courtesy
-    if (png && "card" in found) {
-      // The bytes go up directly: no public image endpoint, secret-bearing URL, or permanent image file.
-      const caption = captionOf(found.card), form = (photo: string) => {
-        const body = new FormData()
-        body.set("chat_id", chat)
-        body.set(photo, new Blob([new Uint8Array(png)], { type: "image/png" }), "answer.png")
-        if (markup) body.set("reply_markup", JSON.stringify(markup))
-        return body
-      }
-      if (message.edits !== undefined) {
-        const body = form("answer")
-        body.set("message_id", String(message.edits))
-        body.set("media", JSON.stringify({ type: "photo", media: "attach://answer", caption }))
-        try { await call("editMessageMedia", body); return reply({ ok: true }) } catch (error) { console.error(`telegram ${command}: ${error}`) } // too old to be changed: a new one says it
-      }
-      const body = form("photo")
-      body.set("caption", caption)
-      try { await call("sendPhoto", body); return reply({ ok: true }) } catch (error) { console.error(`telegram ${command}: ${error}`) }
-    }
-    const parts = splitTelegram(("card" in found ? wordsOf(found.card) : found.text).replace(/[—·]/g, " "))
-    for (const [i, part] of parts.entries()) {
-      await call("sendMessage", {
-        chat_id: chat, text: parts.length > 1 ? `📄 ${i + 1}/${parts.length}\n\n${part.trim()}` : part, disable_web_page_preview: true,
-        ...(markup && i === parts.length - 1 ? { reply_markup: markup } : {}),
-      })
-    }
+    // The first answer of a chat of two, /start, brings the buttons under the input box.
+    await send(chat, found, { textOnly, edits: message.edits, ...(!found.press?.length && personal && ["/start", "/help"].includes(command) ? { markup: KEYBOARD } : {}) })
     return reply({ ok: true })
   } catch (error) {
     console.error(`telegram ${command}: ${error}`)
     // Telegram can retry delivery; /refresh is deduped above.
     return reply({ error: "Reply unavailable" }, 503)
   }
-}
-
-async function pictureOf(card: Card): Promise<Uint8Array | null> {
-  try {
-    const { drawCard } = await import("@/lib/telegram/image")
-    return await drawCard(card)
-  } catch (error) {
-    console.error("telegram picture:", error)
-    return null
-  }
-}
-
-/** One call to Telegram. What it throws holds no address: that would hold the bot's token. */
-async function call(method: string, body: FormData | Record<string, unknown>): Promise<void> {
-  const form = body instanceof FormData
-  const response = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {
-    method: "POST", ...(form ? {} : { headers: { "Content-Type": "application/json" } }), signal: AbortSignal.timeout(15_000), body: form ? body : JSON.stringify(body),
-  }).catch(() => null)
-  const result = (await response?.json().catch(() => null)) as { ok?: unknown; description?: unknown } | null | undefined
-  if (!response?.ok || result?.ok !== true) throw new Error(`${method} was not taken (${response ? `HTTP ${response.status}` : "no answer"}${typeof result?.description === "string" ? `, ${result.description}` : ""})`)
 }

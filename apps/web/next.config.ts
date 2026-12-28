@@ -25,13 +25,11 @@ const nextConfig: NextConfig = {
   // The daily refresh commits data only, on code that tests.yml already type-checked when it was pushed;
   // its build sets SKIP_TYPECHECK=1 and keeps the zod parse of apps/web/data as the gate.
   typescript: { ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1" },
-  // The Telegram bot's picture reads these fonts from disk at request time.
-  outputFileTracingIncludes: {
-    "/api/telegram/webhook": [
-      "../../node_modules/pretendard/dist/public/static/Pretendard-Regular.otf",
-      "../../node_modules/pretendard/dist/public/static/Pretendard-Bold.otf",
-    ],
-  },
+  // The Telegram bot's pictures read these fonts from disk at request time.
+  outputFileTracingIncludes: Object.fromEntries(["/api/telegram/webhook", "/api/cron/*"].map((route) => [route, [
+    "../../node_modules/pretendard/dist/public/static/Pretendard-Regular.otf",
+    "../../node_modules/pretendard/dist/public/static/Pretendard-Bold.otf",
+  ]])),
 }
 
 export default nextConfig

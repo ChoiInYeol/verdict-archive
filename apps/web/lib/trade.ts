@@ -1,7 +1,7 @@
 import type { History } from "@/lib/prices/contract"
 import type { FundTrading, Market } from "@/lib/schemas"
 
-import { num } from "./format.ts"
+import { num, pct } from "./format.ts"
 import { closing, opening, sessionAfter, sessionBefore } from "./prices/session.ts"
 
 /**
@@ -29,8 +29,8 @@ export type Held = FundTrading["held"][number]
 export type Standing = { day: string; last: string; held: Held[]; missing: "open" | "close" | null }
 /**
  * `fund`: null for the one that was bought before. `part`: the day on which the part was bought that is sold.
- * `only`: if it was sold, kept or bought at the open before; or if the price is over a limit, or not. No price: the session that makes it has not
- * begun, or a price is missing. `by`: how many % the limit is over the price it goes by.
+ * `only`: if it was sold, kept or bought at the open before; or from a price on (`over`), or up to it. No price: the session that makes it has not
+ * begun, or one is missing. `by`: how many % it is over the price it goes by.
  */
 export type Order = { day: string; at: "open" | "close"; side: "buy" | "sell"; fund: string | null; part?: string; only?: "sold" | "kept" | "bought" | { over: boolean; price: number | null; by?: number } }
 
@@ -42,6 +42,8 @@ export const needsPrices = (t: FundTrading) => t.keep !== null || t.range !== nu
 const whole = (fund: string, since: string): Held => ({ fund, since, take: null, until: null })
 /** A limit in steps of the price, on the side that keeps to it. */
 const limitAt = (market: Market, value: number, over: boolean) => (over ? Math.ceil(value / STEP[market] - 1e-6) : Math.floor(value / STEP[market] + 1e-6)) * STEP[market]
+/** The same of a value that is itself not enough: the first step past it. */
+const pastAt = (market: Market, value: number, over: boolean) => (over ? Math.floor(value / STEP[market] + 1e-6) + 1 : Math.ceil(value / STEP[market] - 1e-6) - 1) * STEP[market]
 
 /** Whether the fund is held on after an open; undefined while that has not come. */
 function keeps({ keep }: FundTrading, past: Past | undefined, day: string, last: string): boolean | undefined {
@@ -120,7 +122,7 @@ export function ordersOf(t: FundTrading, market: Market, { day, last, held, miss
     const [weak, strong] = t.range
     const limit = (fund: string, over: boolean) => {
       const bar = before ? undefined : pasts[fund]?.bars.get(day)
-      return { over, price: bar ? limitAt(market, bar.low + (bar.high - bar.low) * (over ? strong : weak), over) : null }
+      return { over, price: bar ? pastAt(market, bar.low + (bar.high - bar.low) * (over ? strong : weak), over) : null }
     }
     return held.length ? held.map(({ fund }) => ({ day, at: "close", side: "sell", fund, only: limit(fund, true) })) : t.funds.map(({ ticker: fund }) => ({ day, at: "close", side: "buy", fund, only: limit(fund, false) }))
   }
@@ -148,7 +150,7 @@ export function ordersOf(t: FundTrading, market: Market, { day, last, held, miss
   for (let at = day, prior = last, holds = held.length > 0; out.length < 2; prior = at, at = sessionAfter(market, at)) {
     const ahead = now.getTime() < opening(market, at), kept = holds && keeps(t, ahead ? undefined : past, at, prior), buys = t.weekdays.includes(weekdayOf(at))
     if (holds && ahead) {
-      const close = now.getTime() >= closing(market, prior) ? past?.bars.get(prior)?.close : undefined
+      const close = past && past.at >= closing(market, prior) ? past.bars.get(prior)?.close : undefined // the last price of a session comes twenty minutes after it
       out.push({ day: at, at: "open", side: "sell", fund, ...(t.keep !== null && { only: { over: false, price: close === undefined ? null : limitAt(market, close * (1 + t.keep / 100), false) } }) })
     }
     if (buys ? kept !== true : kept !== false) out.push({ day: at, at: "close", side: buys ? "buy" : "sell", fund, ...(kept === undefined && { only: buys ? "sold" : "kept" }) })
@@ -163,15 +165,19 @@ export function usualText(t: FundTrading, fund: string | null, name: string, dig
   return `${name} × ${num(per, digits)} ${over < 0 ? "-" : "+"} ${num(Math.abs(over), digits)}%`
 }
 
-/** When an order is sent, if not in any case: in words where its price is not known yet, and in fewer of them for a picture. */
-export function conditionOf({ at, side, fund, part, only }: Order, t: FundTrading, priceOf: (value: number) => string, short = false): string | null {
+/** The price of an order: "4,385원 이하". Null where it has none, or none that is known. */
+export const limitText = ({ only }: Order, priceOf: (value: number) => string) => (typeof only === "object" && only.price !== null ? `${priceOf(only.price)} ${only.over ? "이상" : "이하"}` : null)
+/** When an order is sent, if not in any case: in words where its price is not known yet. `short`: in as few as a picture has room for. */
+export function conditionOf(order: Order, t: FundTrading, priceOf: (value: number) => string, short = false): string | null {
+  const { at, side, fund, part, only } = order, limit = limitText(order, priceOf)
   if (!only) return part ? (short ? "매도 기한" : "매도 기한이라 가격과 관계없이") : null
-  if (typeof only === "string") return { sold: "시가에 매도했을 때", kept: "시가에 매도하지 않았을 때", bought: "시가에 매수했을 때" }[only]
-  const { over, price, by } = only, limit = price === null ? "" : priceOf(price)
-  if (t.opens) return limit ? `시가가 ${limit} 이상일 때` : short ? `상승률 > ${usualText(t, fund, "S&P")}` : `시가 상승률이 밤사이 ${usualText(t, fund, "S&P 500 등락률")}보다 높을 때`
-  if (t.parts) return limit ? `종가가 ${limit} ${over ? "이상" : "이하"}일 때` : side === "buy" ? `종가가 전일보다 ${num(by!)}% 넘게 오르지 않았을 때` : `종가가 매수가보다 ${num(by!, 1)}% 이상 높을 때`
-  if (at === "open") return limit ? `시가가 ${limit} 이하일 때` : `시가 상승률이 ${num(t.keep)}% 이하일 때`
-  if (limit) return `종가가 ${limit} ${over ? "초과" : "미만"}일 때`
+  if (typeof only === "string") return (short ? { sold: "시가 매도 시", kept: "시가 미매도 시", bought: "시가 매수 시" } : { sold: "시가에 매도했을 때", kept: "시가에 매도하지 않았을 때", bought: "시가에 매수했을 때" })[only]
+  if (limit) return `${at === "open" ? "시가" : "종가"}가 ${limit}일 때`
+  const { over, by } = only
+  if (t.opens) return short ? `상승률 > ${usualText(t, fund, "S&P")}` : `시가 상승률이 밤사이 ${usualText(t, fund, "S&P 500 등락률")}보다 높을 때`
+  if (t.parts && short) return side === "buy" ? `전일 대비 ${pct(by)} 이하` : `매수가 대비 ${pct(by)} 이상`
+  if (t.parts) return side === "buy" ? `종가가 전일보다 ${num(by!)}% 넘게 오르지 않았을 때` : `종가가 매수가보다 ${num(by!, 1)}% 이상 높을 때`
+  if (at === "open") return short ? `상승률 ${num(t.keep)}% 이하` : `시가 상승률이 ${num(t.keep)}% 이하일 때`
   const end = `${over ? "상위" : "하위"} ${num(100 * (over ? 1 - t.range![1] : t.range![0]))}%`
   return short ? `${over ? "고가권" : "저가권"}(${end}) 마감 시` : `종가가 그날 저가와 고가 사이의 ${end}일 때`
 }

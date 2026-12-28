@@ -8,9 +8,9 @@ import { dayText, eveningOf } from "../lib/moments.ts"
 import { sessionAfter } from "../lib/prices/session.ts"
 import { BoardSchema, UniverseSchema, type Board, type BoardStrategy } from "../lib/schemas.ts"
 import { findShares, indexOf } from "../lib/search.ts"
-import { leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tagOf, tradingOf, twinOf } from "../lib/telegram/board.ts"
+import { leagueCard, LEAGUES, oneEach, regimeCard, strategiesNamed, strategyCard, strategyPages, tradingOf, twinOf } from "../lib/telegram/board.ts"
 import { captionOf, wordsOf, type Card } from "../lib/telegram/card.ts"
-import { nameOf } from "../lib/telegram/words.ts"
+import { nameOf, tagOf } from "../lib/telegram/words.ts"
 import { pricedBy, type Pasts } from "../lib/trade.ts"
 
 const file = (name: string) => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), "utf8"))

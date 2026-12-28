@@ -5,6 +5,7 @@ import { mock, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import ts from "typescript"
 
+import { sessionAfter } from "../lib/prices/session.ts"
 import type { Board, BoardStrategy, Share } from "../lib/schemas.ts"
 import { findShares, indexOf } from "../lib/search.ts"
 import { STRATEGIES, type StrategyKey } from "../lib/strategies.ts"
@@ -32,8 +33,8 @@ registerHooks({
     return { format: "module", shortCircuit: true, source: url.endsWith(".json") ? `export default ${text}` : ts.transpileModule(text, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext } }).outputText }
   },
 })
-Object.assign(process.env, { TELEGRAM_WEBHOOK_SECRET: "s", TELEGRAM_CHAT_ID: "1", TELEGRAM_ALLOWED_USER_ID: "1", TELEGRAM_BOT_TOKEN: "x", TELEGRAM_ALLOWED_CHAT_IDS: "-5" })
-const { POST } = await import("../app/api/telegram/webhook/route.ts"), { drawCard } = await import("../lib/telegram/image.tsx")
+Object.assign(process.env, { TELEGRAM_WEBHOOK_SECRET: "s", TELEGRAM_CHAT_ID: "1", TELEGRAM_ALLOWED_USER_ID: "1", TELEGRAM_BOT_TOKEN: "x", TELEGRAM_ALLOWED_CHAT_IDS: "-5", CRON_SECRET: "c" })
+const { POST } = await import("../app/api/telegram/webhook/route.ts"), { GET } = await import("../app/api/cron/[job]/route.ts"), { drawCard } = await import("../lib/telegram/image.tsx")
 
 // The evening of the data itself, whenever the test runs: a week later there would be no counts any more.
 const data = <T>(name: string) => JSON.parse(readFileSync(new URL(`data/${name}.json`, WEB), "utf8")) as T
@@ -58,12 +59,11 @@ function yahoo(url: URL): Response {
 const sizeOf = (png: ArrayBuffer) => { const view = new DataView(png); return [view.getUint32(16), view.getUint32(20)] }
 
 type Button = { text: string; callback_data?: string; url?: string }
-type Sent = { method: string; text: string; /** The picture whose place it takes. */ edits?: number; keys: string[] | null; buttons: Button[]; size: number[] | null }
+type Sent = { method: string; chat: string; text: string; /** The picture whose place it takes. */ edits?: number; keys: string[] | null; buttons: Button[]; size: number[] | null }
 type Asked = { room?: boolean; /** What Telegram does not take: a method, or a field of it. */ refused?: string[]; /** Whether the source of prices answers. */ priced?: boolean; /** The words are behind a button that was pressed, under a picture. */ pressed?: boolean }
-/** What the bot sends back, and the small courtesies apart. */
-async function ask(text: string, { room = false, refused = [], priced = true, pressed = false }: Asked = {}): Promise<{ status: number; sent: Sent[]; also: string[] }> {
+/** Stands in for Telegram and for the source of prices: what the bot sends, and the small courtesies apart. */
+function listen({ refused = [], priced = true }: Asked): { sent: Sent[]; also: string[] } {
   const sent: Sent[] = [], also: string[] = []
-  mock.timers.tick(30_000) // a price is held for some seconds: the next question asks for it again
   globalThis.fetch = (async (address: string, init: { body: string | FormData }) => {
     const url = new URL(address)
     if (url.protocol === "data:") return load(address)
@@ -73,9 +73,15 @@ async function ask(text: string, { room = false, refused = [], priced = true, pr
     if (!/^(send|editMessageMedia)/.test(method) || method === "sendChatAction") { also.push(method); return Response.json({ ok: true }) }
     const photo = body.photo ?? body.answer, png = photo && await (photo as Blob).arrayBuffer(), media = body.media && JSON.parse(body.media)
     assert.ok(!media || (media.type === "photo" && media.media === "attach://answer"))
-    sent.push({ method, text: media?.caption ?? body.caption ?? body.text, ...(body.message_id ? { edits: Number(body.message_id) } : {}), keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? sizeOf(png) : null })
+    sent.push({ method, chat: String(body.chat_id), text: media?.caption ?? body.caption ?? body.text, ...(body.message_id ? { edits: Number(body.message_id) } : {}), keys: markup?.keyboard?.flat().map((b: Button) => b.text) ?? null, buttons: markup?.inline_keyboard?.flat() ?? [], size: png ? sizeOf(png) : null })
     return Response.json({ ok: true })
   }) as unknown as typeof fetch
+  return { sent, also }
+}
+/** What the bot sends back. */
+async function ask(text: string, { room = false, pressed = false, ...rest }: Asked = {}): Promise<{ status: number; sent: Sent[]; also: string[] }> {
+  mock.timers.tick(30_000) // a price is held for some seconds: the next question asks for it again
+  const { sent, also } = listen(rest)
   const chat = room ? { id: -5, type: "supergroup" } : { id: 1, type: "private" }, from = { id: room ? 77 : 1, is_bot: false }, message = { message_id: 1, date: Math.floor(now / 1000), chat }
   const update = pressed ? { update_id: 1, callback_query: { id: "q", from, data: text, message: { ...message, photo: [{}] } } } : { update_id: 1, message: { ...message, text, from } }
   const response = await POST(new Request("http://bot", { method: "POST", headers: { "x-telegram-bot-api-secret-token": "s" }, body: JSON.stringify(update) }))
@@ -84,7 +90,7 @@ async function ask(text: string, { room = false, refused = [], priced = true, pr
 const names = (buttons: Button[]) => buttons.map((b) => b.text)
 const kinds = (sent: Sent[]) => sent.map((m) => m.method)
 
-const PICTURES = ["/today", "/today 3000만", "/portfolio", "/portfolio dual", "/portfolio 3000만", "/buy", "/top3", "/dual 3000만", "/trades", "/trades dual p2", "/asset", "/asset 3000만 dual", "/return", "/return 5Y", "/cap", "/cap us", "/volume", "/gainers", "/gainers us 1m down",
+const PICTURES = ["/today", "/today 3000만", "/orders", "/orders kr", "/orders us", "/portfolio", "/portfolio dual", "/portfolio 3000만", "/buy", "/top3", "/dual 3000만", "/trades", "/trades dual p2", "/asset", "/asset 3000만 dual", "/return", "/return 5Y", "/cap", "/cap us", "/volume", "/gainers", "/gainers us 1m down",
   "/rank", "/rank us 2020", "/regime", "/regime us", ...board.strategies.map((s) => `/strategy ${s.key}`), "/market", "/market us all", "/odds", "/stock 삼성전자 5년", "/stock NVDA", "/stock 모더나 3000만", "/stock 코스피", "/stock ZZZZ"]
 
 test("every answer is one picture that fits a phone, and every button under it is answered by one", async () => {
@@ -93,7 +99,7 @@ test("every answer is one picture that fits a phone, and every button under it i
     const { status, sent, also } = await ask(text), [one] = sent
     assert.ok(status === 200 && sent.length === 1 && also.includes("sendChatAction"), `${text}: ${sent.length}`)
     // Telegram makes a picture smaller until its longer side is 1,280: a higher one could not be read.
-    assert.ok(one!.method === "sendPhoto" && one!.size![0] === 1080 && one!.size![1]! > 300 && one!.size![1]! < 1900 && one!.text.length > 3 && one!.text.length <= 1000 && !/undefined|NaN|null/.test(one!.text), `${text}: ${one!.method} ${one!.size} ${one!.text}`)
+    assert.ok(one!.method === "sendPhoto" && one!.size![0] === 1080 && one!.size![1]! > 250 && one!.size![1]! < 1900 && one!.text.length > 3 && one!.text.length <= 1000 && !/undefined|NaN|null/.test(one!.text), `${text}: ${one!.method} ${one!.size} ${one!.text}`)
     assert.ok(one!.buttons.length && one!.buttons.every((b) => b.url || Buffer.byteLength(b.callback_data!) <= 64), `${text}: ${JSON.stringify(one!.buttons)}`)
     for (const b of one!.buttons) if (b.callback_data && !b.callback_data.startsWith("/stock ")) pressed.add(b.callback_data)
   }
@@ -214,4 +220,33 @@ test("a chat of two gets the buttons of the input box, a room answers to command
   assert.match((await ask("/refresh", { room: true })).sent[0]!.text, /관리자만/)
   const help = (await ask("/help", { room: true })).sent[0]!
   assert.ok(!help.keys && !/refresh/.test(help.text))
+})
+
+/** What a schedule brings to the room, at an hour of Seoul. */
+async function scheduled(moment: string, { secret = "c", job = "orders", ...rest }: Asked & { secret?: string; job?: string } = {}): Promise<{ status: number; result?: string; error?: string; sent: Sent[] }> {
+  mock.timers.setTime(Date.parse(`${moment}:00+09:00`))
+  const { sent } = listen(rest), response = await GET(new Request("http://bot", { headers: { authorization: `Bearer ${secret}` } }), { params: Promise.resolve({ job }) })
+  return { status: response.status, ...(await response.json()), sent }
+}
+test("before an open and before a close the room is told what to order, once, and on no other day", async () => {
+  const day = sessionAfter("KR", as_of), [, month, date] = day.split("-"), saturday = new Date(Date.parse(day) + ((6 - new Date(day).getUTCDay()) % 7) * DAY * 1000).toISOString().slice(0, 10)
+  const morning = await scheduled(`${day}T08:40`), [one] = morning.sent
+  assert.ok(morning.status === 200 && morning.result === "sent" && morning.sent.length === 1 && one!.method === "sendPhoto" && one!.chat === "1" && one!.size![0] === 1080, JSON.stringify(morning))
+  assert.ok(one!.text.startsWith(`KR OPEN ${month}.${date} `) && names(one!.buttons).includes("REFRESH"), one!.text)
+  assert.deepEqual([(await scheduled(`${day}T08:45`)).result, (await scheduled(`${saturday}T08:40`)).result, (await scheduled(`${saturday}T08:40`)).sent], ["told", "closed", []], "Vercel may deliver a run twice")
+  const afternoon = await scheduled(`${day}T15:05`)
+  assert.ok(afternoon.sent.length === 1 && afternoon.sent[0]!.text.startsWith(`KR CLOSE ${month}.${date} `), JSON.stringify(afternoon))
+  // Without prices the conditions are in words, and a picture that is not taken comes as text.
+  const silent = await scheduled(`${day}T15:20`, { priced: false }), plain = await scheduled(`${day}T15:29`)
+  assert.ok(silent.status === 200 && silent.sent.length === 1 && plain.result === "told", JSON.stringify(silent))
+  const text = await scheduled(`${day}T18:00`, { refused: ["sendPhoto"] })
+  assert.ok(text.status === 200 && text.sent[0]!.method === "sendMessage" && text.sent[0]!.text.includes("시가 주문"), JSON.stringify(text))
+})
+
+test("what the room could not be told is not passed over, and nobody else can start it", async () => {
+  const day = sessionAfter("KR", sessionAfter("KR", as_of)), failed = await scheduled(`${day}T08:40`, { refused: ["reply_markup"] })
+  assert.deepEqual([failed.status, failed.sent.map((m) => m.text)], [502, ["주문 알림을 보내지 못했습니다. /orders kr"]])
+  assert.deepEqual([(await scheduled(`${day}T15:05`, { secret: "x" })).status, (await scheduled(`${day}T15:05`, { job: "other" })).status], [401, 404])
+  delete process.env.CRON_SECRET
+  assert.equal((await scheduled(`${day}T15:05`, { secret: "" })).status, 503)
 })

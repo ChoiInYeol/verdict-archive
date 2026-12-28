@@ -50,6 +50,7 @@ flowchart LR
 | 전략, 학회, 업종의 표시 이름 | `verdict/site/catalog.py` | 이름이 없으면 export가 실패한다 |
 | 텔레그램 저녁 알림 | `verdict/telegram/` | `--dry-run`이 그림을 파일로 남긴다 |
 | 텔레그램 봇의 답 | `apps/web/lib/telegram/` | `npm test` |
+| 다음 시가나 종가의 주문(봇의 `/orders`, 아침과 오후의 주문 알림) | 계산은 `apps/web/lib/trade.ts`, 그림은 `lib/telegram/orders.ts`, 보내는 것은 `app/api/cron/[job]/route.ts`. `[trade]`가 있는 전략 파일은 저절로 나온다 | `npm test`의 `trade`, `orders`, `webhook` |
 | 편입일, 현재 수익률, 실현 수익률, 기회비용 | 계산은 `verdict/portfolio/signals.py`, 화면의 말은 `apps/web/lib/signals.ts` | `tests/test_signals.py`, `npm test` |
 | 승률, 손익비, TPI | 이긴 수와 평균 이익, 평균 손실은 `verdict/factory/study.py`의 `outcome`, 거기서 나오는 손익비와 TPI는 `apps/web/lib/signals.ts`의 `rewardOf` | `tests/test_signals.py`, `npm test` |
 | 손절과 익절을 더했을 때의 표(전략 페이지) | `verdict/factory/exits.py`, 이름은 `verdict/site/catalog.py`의 `EXITS` | 비공개 시세가 있는 PC에서 `uv run va factory exits` 뒤에 `uv run va refresh --from export --to export` |
@@ -66,6 +67,8 @@ flowchart LR
 
 | 시각 (KST) | 작업 | 하는 일 |
 |---|---|---|
+| 거래일 08:35\~08:50 | `/api/cron/orders` | 시가 주문 알림: ETF 전략이 시가에 사고팔 것과 기준 가격, 두 전략이 그 시가에 사고팔 것 |
+| 거래일 15:00\~15:15 | `/api/cron/orders` | 종가 주문 알림: ETF 전략이 종가에 사고팔 것과 지정가 |
 | 평일 18:30 | `refresh-daily` | 새 리포트, 시세, 채점, 두 전략의 판단과 기록, ETF를 사고파는 전략의 다음 주문, 사이트 배포. 약 5분 |
 | 이어서 | `evening-message` | 저녁 알림: 두 전략이 사고팔 종목과 수량, 다음 리밸런싱일 |
 | 밤 21시~2시와 6시 | `refresh-market` | naver-stock이 그날 자료를 적재했으면 RS와 업종, 전략 순위를 새로 싣는다. 월말이면 전략마다 판단해 적는다. 없으면 바로 끝난다 |

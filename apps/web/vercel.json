@@ -3,7 +3,9 @@
   "regions": ["icn1"],
   "schedules": {
     "refresh": { "schedule": "30 18 * * 1-5", "timezone": "Asia/Seoul", "path": "/api/cron/refresh", "requestMethod": "GET" },
-    "market": { "schedule": "0 0-2,6,21-23 * * *", "timezone": "Asia/Seoul", "path": "/api/cron/market", "requestMethod": "GET" }
+    "market": { "schedule": "0 0-2,6,21-23 * * *", "timezone": "Asia/Seoul", "path": "/api/cron/market", "requestMethod": "GET" },
+    "open": { "schedule": "35 8 * * 1-5", "timezone": "Asia/Seoul", "path": "/api/cron/orders", "requestMethod": "GET" },
+    "close": { "schedule": "0 15 * * 1-5", "timezone": "Asia/Seoul", "path": "/api/cron/orders", "requestMethod": "GET" }
   },
   "ignoreCommand": "git log -1 --format=%s | grep -q '\\[prebuilt\\]$' || { [ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- . ../../packages ../../package.json ../../package-lock.json ../../turbo.json; } || exit 1"
 }

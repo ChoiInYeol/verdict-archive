@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { sessionAfter } from "../lib/prices/session.ts"
 import { BoardSchema, type FundTrading } from "../lib/schemas.ts"
-import { conditionOf, madeOf, madeOfAll, needsPrices, ordersOf, pastOf, pricedBy, standing, type Held, type Order, type Pasts } from "../lib/trade.ts"
+import { conditionOf, limitText, madeOf, madeOfAll, needsPrices, ordersOf, pastOf, pricedBy, standing, type Held, type Order, type Pasts } from "../lib/trade.ts"
 
 const board = BoardSchema.parse(JSON.parse(readFileSync(new URL("../data/strategies.json", import.meta.url), "utf8")))
 const at = (moment: string) => new Date(`${moment}:00+09:00`)
@@ -47,6 +47,9 @@ test("one that keeps what opens high gives the price it goes by before the open,
   const unseen = seen(night, "2026-12-28T09:05", before) // the first price of the day comes twenty minutes late
   assert.deepEqual([unseen.missing, unseen.orders], ["open", ["12-28 close buy A sold", "12-29 open sell A null"]])
   assert.deepEqual([seen(night, "2026-12-28T18:00").missing, seen(night, "2026-12-28T18:00").orders], ["close", []], "no prices, no orders")
+  // At 15:40 the price is still that of 15:20: the next open is measured by the close, not by that.
+  const early = pastsOf("2026-12-28T15:20", { A: [close, [4385, 4500, 4380, 4450]] }), closed = pastsOf("2026-12-28T15:30", { A: [close, [4385, 4500, 4380, 4460]] })
+  assert.deepEqual([["2026-12-28T15:40", early], ["2026-12-28T15:55", closed]].map(([moment, pasts]) => seen(night, moment as string, pasts as Pasts).orders[0]), ["12-29 open sell A null", "12-29 open sell A 4500"])
 })
 
 test("what is kept over a Friday's open is sold at its close", () => {
@@ -58,11 +61,12 @@ test("one that goes by the range of the day gives its price while the market is 
   const before = pastsOf("2026-12-24T15:30", { A: [[100, 110, 90, 95]], B: [[100, 110, 90, 95]] }), held = seen(weak, "2026-12-27T12:00", before), cash = seen({ ...weak, held: [] }, "2026-12-27T12:00", before)
   assert.deepEqual([held.orders, cash.orders], [["12-28 close sell A null"], ["12-28 close buy A null", "12-28 close buy B null"]])
   const during = pastsOf("2026-12-28T14:40", { A: [[100, 110, 90, 95], [5000, 5200, 5000, 5100]], B: [[100, 110, 90, 95], [3000, 3103, 3000, 3050]] })
-  assert.deepEqual(seen(weak, "2026-12-28T15:00", during).orders, ["12-28 close sell A 5160"])
-  assert.deepEqual(seen({ ...weak, held: [] }, "2026-12-28T15:00", during).orders, ["12-28 close buy A 5040", "12-28 close buy B 3020"])
+  // 5,160 and 5,040 are not past the edges themselves, the next steps are; 3,020 is the last one below 3,020.6. All of them can be sent as they are.
+  assert.deepEqual(seen(weak, "2026-12-28T15:00", during).orders, ["12-28 close sell A 5165"])
+  assert.deepEqual(seen({ ...weak, held: [] }, "2026-12-28T15:00", during).orders, ["12-28 close buy A 5035", "12-28 close buy B 3020"])
   // Over by the clock, but its last price is not here yet: the order may still be sent after hours. An hour later it is of no use.
   const waiting = seen(weak, "2026-12-28T15:40", during)
-  assert.deepEqual([waiting.missing, waiting.held, waiting.orders], ["close", weak.held, ["12-28 close sell A 5160"]])
+  assert.deepEqual([waiting.missing, waiting.held, waiting.orders], ["close", weak.held, ["12-28 close sell A 5165"]])
   assert.deepEqual([seen(weak, "2026-12-28T17:00", during).orders, seen(weak, "2026-12-28T17:00").orders], [[], []])
 })
 
@@ -120,14 +124,17 @@ test("parts are bought and sold on their own at prices that are known the day be
 test("when an order is sent is said in words that need no price until there is one", () => {
   const order = (when: Order["at"], only: Order["only"], more: Partial<Order> = {}): Order => ({ day: "2026-12-28", at: when, side: "buy", fund: "A", ...(only && { only }), ...more }), won = (value: number) => `${value}원`
   assert.deepEqual([null, "sold", "kept", "bought"].map((only) => conditionOf(order("close", only as Order["only"]), night, won)), [null, "시가에 매도했을 때", "시가에 매도하지 않았을 때", "시가에 매수했을 때"])
+  assert.deepEqual([conditionOf(order("close", "sold"), night, won, true), conditionOf(order("open", { over: false, price: null }), night, won, true)], ["시가 매도 시", "상승률 1% 이하"])
+  assert.deepEqual([order("close", null as unknown as Order["only"]), order("close", "sold"), order("open", { over: true, price: null }), order("open", { over: true, price: 4145 }), order("close", { over: false, price: 5035 })].map((o) => limitText(o, won)), [null, null, null, "4145원 이상", "5035원 이하"])
   assert.deepEqual([null, 4385].map((price) => conditionOf(order("open", { over: false, price }), night, won)), ["시가 상승률이 1% 이하일 때", "시가가 4385원 이하일 때"])
-  assert.deepEqual([null, 5040].map((price) => conditionOf(order("close", { over: false, price }), weak, won)), ["종가가 그날 저가와 고가 사이의 하위 20%일 때", "종가가 5040원 미만일 때"])
-  assert.deepEqual([conditionOf(order("close", { over: true, price: 5160 }), weak, won), conditionOf(order("close", { over: true, price: null }), weak, won, true)], ["종가가 5160원 초과일 때", "고가권(상위 20%) 마감 시"])
+  assert.deepEqual([null, 5035].map((price) => conditionOf(order("close", { over: false, price }), weak, won)), ["종가가 그날 저가와 고가 사이의 하위 20%일 때", "종가가 5035원 이하일 때"])
+  assert.deepEqual([conditionOf(order("close", { over: true, price: 5165 }), weak, won), conditionOf(order("close", { over: true, price: null }), weak, won, true)], ["종가가 5165원 이상일 때", "고가권(상위 20%) 마감 시"])
   assert.deepEqual([null, 4145].map((price) => conditionOf(order("open", { over: true, price }), morning, won)), ["시가 상승률이 밤사이 S&P 500 등락률 × 2.0 + 1.6%보다 높을 때", "시가가 4145원 이상일 때"])
   assert.equal(conditionOf(order("open", { over: true, price: null }, { fund: "B" }), morning, won, true), "상승률 > S&P × -1.0 + 0.8%")
   assert.deepEqual([null, 2100].map((price) => conditionOf(order("close", { over: false, price, by: 5 }), parts, won)), ["종가가 전일보다 5% 넘게 오르지 않았을 때", "종가가 2100원 이하일 때"])
   const sale = { side: "sell" as const, part: "2026-12-24" }
   assert.deepEqual([null, 2005].map((price) => conditionOf(order("close", { over: true, price, by: 0.2 }, sale), parts, won)), ["종가가 매수가보다 0.2% 이상 높을 때", "종가가 2005원 이상일 때"])
+  assert.deepEqual([conditionOf(order("close", { over: false, price: null, by: 5 }), parts, won, true), conditionOf(order("close", { over: true, price: null, by: 0.2 }, sale), parts, won, true)], ["전일 대비 +5.0% 이하", "매수가 대비 +0.2% 이상"])
   assert.equal(conditionOf(order("close", undefined, sale), parts, won), "매도 기한이라 가격과 관계없이")
 })
 

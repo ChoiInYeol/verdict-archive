@@ -10,7 +10,7 @@ export type Intent = { command: string; capital: number | null; query: string; t
 // The words on the buttons under the input box. Telegram sends a pressed one back as plain text, and phones may still show the older ones.
 const BUTTONS: Record<string, string> = {
   "오늘 매매": "/today", "포트폴리오": "/portfolio", "매매 내역": "/trades", "자산 변화": "/asset", "수익률 비교": "/return", "시총 순위": "/cap", "거래대금 순위": "/volume", "수익률 순위": "/gainers",
-  "시장 시총 변화": "/market", "종목 분석": "/stock", "목표 확률": "/odds", "전략 순위": "/rank", "지금 시장": "/regime", "도움말": "/help",
+  "시장 시총 변화": "/market", "종목 분석": "/stock", "다음 주문": "/orders", "목표 확률": "/odds", "전략 순위": "/rank", "지금 시장": "/regime", "도움말": "/help",
   ...Object.fromEntries(KEYS.flatMap((key) => [[TAG[key], `/${key}`], [STRATEGIES[key].short, `/${key}`], [STRATEGIES[key].name, `/${key}`]])),
   "오늘 할 일": "/today", "매매 대기": "/today", "현재 포트폴리오": "/portfolio", "포폴": "/portfolio", "내 보유": "/portfolio", "모델 보유": "/portfolio", "모델 비중": "/portfolio", "현황": "/portfolio",
   "보유 종목과 수량": "/buy", "보유와 수량": "/buy", "매수 후보": "/buy", "살 종목": "/buy", "추천 종목": "/buy", "따라 사기": "/buy", "체결 내역": "/trades", "목표 금액 확률": "/odds", "목표 금액": "/odds",
@@ -22,6 +22,7 @@ const MERGED: Record<string, string> = { "/holdings": "/portfolio", "/status": "
 const ENDS = /(은|는|이|가|을|를|좀)?(보여|알려|말해|해)?(줘|주세요|줄래)?(요|뭐야|뭐지|어때|얼마야|궁금해)?$/
 const TALK: [RegExp, string][] = [
   [/^(오늘|지금|내일)?(뭐|뭘|무엇을)(사|살까|사지|사면돼|사야해|사야돼|사야하지|팔까|팔지|팔아|팔아야해|해야해|해야돼|하지)$|^(오늘|지금)(은|할일|매매|종목|추천|신호)?$|^(신호|시그널|추천)$/, "/today"],
+  [/^(다음|오늘|내일|아침|시가|종가|etf)?주문(가격|표)?$/, "/orders"],
   [/^(내)?(보유)?(종목|주식|보유종목|보유)$/, "/portfolio"],
   [/^(내)?(매매|거래|체결|편입편출|편출편입|편입|편출)(내역|기록|일지)?$/, "/trades"],
   [/^(내)?(자산|계좌|잔고|평가금액|돈)(변화|추이|과정|현황|곡선)?$/, "/asset"],
@@ -104,7 +105,7 @@ export function argsOf(query: string): Args {
 
 /** The buttons that stay under the input box, in a chat of two. */
 export const KEYBOARD = {
-  keyboard: [["오늘 매매", "포트폴리오", "매매 내역"], ["자산 변화", "수익률 비교", "목표 확률"], ["전략 순위", "지금 시장", "종목 분석"], ["시총 순위", "거래대금 순위", "수익률 순위"], ["시장 시총 변화"]].map((row) => row.map((text) => ({ text }))),
+  keyboard: [["오늘 매매", "다음 주문", "포트폴리오"], ["매매 내역", "자산 변화", "수익률 비교"], ["전략 순위", "지금 시장", "종목 분석"], ["시총 순위", "거래대금 순위", "수익률 순위"], ["시장 시총 변화", "목표 확률"]].map((row) => row.map((text) => ({ text }))),
   is_persistent: true, resize_keyboard: true, input_field_placeholder: "삼성전자, NVDA, 3000만",
 }
 

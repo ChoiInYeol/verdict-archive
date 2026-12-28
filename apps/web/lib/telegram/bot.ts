@@ -25,7 +25,7 @@ export function secretMatches(actual: string, supplied: string | null): boolean 
 }
 
 /** What a button may ask: everything that only reads. What comes with a press can be forged. */
-const PRESSED = /^(~?)(\/(?:today|portfolio|trades|asset|return|rank|regime|strategy|cap|volume|gainers|market|stock|odds)(?: .*)?)$/;
+const PRESSED = /^(~?)(\/(?:today|orders|portfolio|trades|asset|return|rank|regime|strategy|cap|volume|gainers|market|stock|odds)(?: .*)?)$/;
 /** What was asked. A pressed button asks as if its words had been typed by the one who pressed it. `edits`: the picture above it whose place the answer takes. */
 export function messageOf({ message, callback_query: press }: TelegramUpdate): (TelegramMessage & { edits?: number }) | undefined {
   if (!press) return message;
@@ -43,7 +43,7 @@ export function roleFor(m: TelegramMessage, config: BotConfig): "admin" | "membe
 }
 
 const ASKS: [string, string][] = [
-  ["/today", "오늘 매매"], ["/portfolio", "보유 종목, 수익률"], ["/buy 3000만", "매수 수량"], ["/trades", "매매 내역"], ["/asset 3000만", "자산 변화"], ["/return", "수익률 비교"],
+  ["/today", "오늘 매매"], ["/orders", "다음 시가, 종가 주문"], ["/portfolio", "보유 종목, 수익률"], ["/buy 3000만", "매수 수량"], ["/trades", "매매 내역"], ["/asset 3000만", "자산 변화"], ["/return", "수익률 비교"],
   ["/rank", "전략 순위"], ["/regime", "지금 시장, 이럴 때 잘된 전략"], ["/strategy 한국 모멘텀", "전략의 수익률, 보유 종목"],
   ["/cap", "시가총액 순위"], ["/volume", "거래대금 순위"], ["/gainers", "상승률, 하락률 순위"], ["/market", "시장 시가총액 변화"], ["/stock 삼성전자", "종목 차트, 분석"], ["/odds 3000만 월 200만 10억 10년", "목표 확률"],
 ];

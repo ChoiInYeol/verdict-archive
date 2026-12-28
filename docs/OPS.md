@@ -9,12 +9,14 @@
 | `refresh-daily` | Vercel Schedules 평일 18:30 KST, GitHub 예약(예비), 수동, 텔레그램 `/refresh` | 수집, 시세, 채점, 두 전략의 판단과 기록, 상태 검사, 빌드, 커밋, 배포 |
 | `evening-message` | `refresh-daily`가 성공한 뒤, 수동 | 두 전략의 저녁 알림([STRATEGY.md](STRATEGY.md#저녁-알림)) |
 | `refresh-market` | Vercel Schedules 매일 21시~2시와 6시(KST), 수동 | naver-stock의 새 적재를 확인하고, 있으면 시장 자료와 전략 순위를 다시 계산해 배포 |
+| 주문 알림(워크플로가 아니라 `/api/cron/orders`) | Vercel Schedules 평일 8:35와 15:00 KST | ETF 전략의 시가 주문과 종가 주문을 저녁 알림과 같은 방으로 보낸다. 휴장일에는 보내지 않는다([TELEGRAM-COMMANDS.md](TELEGRAM-COMMANDS.md#주문-알림)) |
 | `tests` | `main` push, PR | `uv run va check`와 같은 검사: pytest, 웹 테스트, ruff와 ESLint, 타입, 빌드 |
 | `telegram-webhook-setup` | 수동. 봇의 명령을 바꾼 뒤에도 | 봇 주소, 명령 메뉴, Vercel 환경변수 등록 |
 | `prune-deployments` | Vercel 배포 성공, 수동 | 라이브 배포 하나만 남김 |
 
-- 예약은 `apps/web/vercel.json`의 `schedules`에 있다. 시각은 서울 기준이고 무료 요금제라 최대 15분 늦게 시작한다. 라우트 `/api/cron/[job]`이 워크플로를 시작하고,
-  이미 도는 중이면 건너뛴다. 확인과 수동 실행: `npx vercel schedules list`, `npx vercel schedules invoke market`.
+- 예약은 `apps/web/vercel.json`의 `schedules`에 있다. 시각은 서울 기준이고 무료 요금제라 최대 15분 늦게 시작한다. 라우트 `/api/cron/[job]`이 `refresh`와 `market`의 워크플로를 시작하고,
+  이미 도는 중이면 건너뛴다. `orders`는 그 자리에서 답을 만들어 보낸다. 확인과 수동 실행: `npx vercel schedules list`, `npx vercel schedules invoke market`.
+  `open`이나 `close`를 수동으로 실행하면 방으로 실제 알림이 간다.
 - 라우트는 Vercel 환경변수 `CRON_SECRET`이 있어야 동작한다. 없으면 503을 돌려주고 아무것도 시작하지 않는다. `telegram-webhook-setup`이 만들어 넣는다.
 - GitHub 자체 예약은 몇 시간씩 늦어(2026-12 중앙값 14시간) 예비로만 둔다. 최근 18시간 안에 실행이 있었으면 건너뛴다.
 - 러너는 `ubuntu-24.04`에 고정한다. `ubuntu-latest`가 바뀌면서 2026-11에 4주간 멈춘 적이 있다.
@@ -32,7 +34,7 @@ gh run list --limit 10
 
 | Secret | 용도 |
 |---|---|
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | 상태 경고, 실패 알림, 저녁 알림 |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | 상태 경고, 실패 알림, 저녁 알림, 주문 알림 |
 | `TELEGRAM_ALLOWED_CHAT_IDS`, `TELEGRAM_ALLOWED_USER_ID` | 봇 명령을 받을 대상 |
 | `TELEGRAM_ACTIONS_TOKEN` | 예약 라우트와 봇이 워크플로를 시작할 때 쓴다. 이 저장소의 Actions 쓰기 권한만 |
 | `NAVER_STOCK_TOKEN` | 비공개 naver-stock 릴리스를 읽는다. 그 저장소의 Contents 읽기 권한만. 만료되면 시장 화면이 옛 값으로 남고 전략은 새로 판단하지 못한다. 상태 검사가 알린다 |
@@ -83,6 +85,7 @@ uv run va health --dry-run     # 보내지 않고 기준선도 바꾸지 않는 
 | "다음 주문을 계산하지 못한 ETF 매매 전략" | 갱신 로그의 `strategies` 단계. `stays as it was on …: no prices of … on …`이면 Yahoo가 그 ETF의 하루를 아직 주지 않은 것이다 | 그 전략만 멈추고, 시세가 오면 다음 갱신이 따라잡는다. 그날 주문이 필요하면 `refresh-daily`를 다시 실행한다. 며칠 이어지면 상장폐지나 이름이 바뀌었는지 보고 `strategies/`의 `funds`를 고친다. 열 가지가 모두 늦으면 `strategies` 단계가 실패했거나 비공개 자료가 없는 것이다 |
 | "미국 재무 자료가 … 제출분까지만 있음" | `refresh-market` 로그의 `accounts:` | SEC가 거절하거나 답하지 않은 것이면 PC에서 `uv run va factory accounts america`를 돌려 `data/silver/accounts/us.parquet`를 커밋한다 |
 | "업종 ETF 순위 N거래일 지연" | 시세 배치 로그의 `sector fund` 줄 | Yahoo 제한이면 다음 저녁에 풀린다. 이름이 바뀌거나 상장폐지된 ETF가 여럿이면 `catalog.py`의 `SECTOR_FUNDS`를 고친다 |
+| "주문 알림을 보내지 못했습니다", 또는 거래일 아침이나 오후에 주문 알림이 없음 | `npx vercel schedules executions list open --since 1d`(오후는 `close`), Vercel 로그의 `telegram orders:` | 봇에 `/orders kr`을 보내면 같은 답이 온다. 그것도 안 되면 `telegram-webhook-setup`을 다시 실행한다 |
 | `marcap-…parquet is missing` | Actions 캐시가 지워짐 | 개발 PC에 백업을 복원하고 캐시를 다시 채운다 |
 | "… 감소" | `data/gold/ops/health.json`과 비교 | 중복 제거처럼 의도한 감소면 새 값으로 커밋 |
 | 수집기 경고가 며칠째 | 그 학회 사이트 | 수집기를 고치고 `full=true`로 한 번 실행 |
@@ -103,7 +106,7 @@ uv run va health --dry-run     # 보내지 않고 기준선도 바꾸지 않는 
 순서대로 한다. 사이트는 마지막 자료로 계속 열리고, 현재가와 종목 차트도 Yahoo가 막지 않는 동안 나온다.
 
 1. 저녁 갱신이 성공한 날에 멈춘다. 그날의 자료가 마지막 기록이 된다. 텔레그램의 명령 메뉴가 예전 것이면 `telegram-webhook-setup`을 먼저 한 번 돌린다. 저장소를 잠근 뒤에는 돌릴 수 없다.
-2. 예약을 끈다. `npx vercel link`로 폴더를 `verdict-archive`에 연결한 뒤 `npx vercel schedules disable refresh`, `npx vercel schedules disable market`.
+2. 예약을 끈다. `npx vercel link`로 폴더를 `verdict-archive`에 연결한 뒤 `npx vercel schedules disable`에 `refresh`, `market`, `open`, `close`를 하나씩.
 3. 워크플로를 끈다: `gh workflow disable`에 `refresh-daily.yml`, `refresh-market.yml`, `evening-message.yml`, `prune-deployments.yml`, `telegram-webhook-setup.yml`.
 4. 저장소를 읽기 전용으로 바꾼다: `gh repo archive ChoiInYeol/verdict-archive`. 다시 열려면 `gh repo unarchive`.
 5. 쓰지 않는 토큰을 없앤다: `TELEGRAM_ACTIONS_TOKEN`, `NAVER_STOCK_TOKEN`, `VERCEL_TOKEN`. 봇의 웹훅과 `TELEGRAM_BOT_TOKEN`은 두어도 된다.
