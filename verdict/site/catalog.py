@@ -112,7 +112,7 @@ POOLS: dict[str, str] = {**INDEXES, "REPORTS": "학회 리포트 종목", "POOL"
 
 # For a strategy that trades funds, by country: when an order for the open or the close is sent, on Korea's clock, and what tax there is.
 ORDERS: dict[str, dict[str, str]] = {
-    "KR": {"open": "시가는 08:30~09:00 동시호가에 주문합니다.", "if open": "시가가 조건인 주문은 09:00 직전의 예상 체결가를 보고 냅니다.", "close": "종가는 15:20~15:30 동시호가에 주문하거나, 종가가 정해진 뒤 15:40~16:00 시간외 종가로 주문합니다."},
+    "KR": {"open": "시가는 08:30~09:00 동시호가에 주문합니다.", "if open": "시가가 조건인 주문은 09:00 직전의 예상 체결가를 보고 냅니다. 09:00가 지나면 시가로 체결되지 않고, 시가보다 불리하게 체결된 만큼 수수료를 더 낸 것과 같습니다.", "close": "종가는 15:20~15:30 동시호가에 주문하거나, 종가가 정해진 뒤 15:40~16:00 시간외 종가로 주문합니다."},
     "US": {"open": "시가는 23:30(서머타임 22:30) 전에 주문합니다.", "close": "종가는 06:00(서머타임 05:00)에 정해집니다. 가격이 정해진 주문은 LOC로 미리 걸어 둘 수 있고, 마감 뒤 애프터마켓에서도 주문할 수 있습니다."},
 }
 TAXES: dict[str, str] = {
