@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-25",
+ "checked_at": "2026-12-28",
  "manifest_pdfs": 2492,
  "transcripts_md": 1718,
  "parsed_rows": 1716,
@@ -8,20 +8,31 @@
  "priced_rows": 1497,
  "doubtful_reports": [],
  "latest_bar": {
-  "KR": "2026-12-24",
+  "KR": "2026-12-28",
   "US": "2026-12-24"
  },
  "report_performance_json_valid": true,
  "aux_json_invalid": [],
  "shape_issues": [],
- "source_status_failures": [
-  "voera"
- ],
- "strategy_as_of": "2026-12-24",
+ "source_status_failures": [],
+ "strategy_as_of": "2026-12-28",
  "late_prices": [],
+ "without_price": [],
+ "undecided": [],
  "market_as_of": {
   "KR": "2026-12-24",
-  "US": "2026-12-23"
+  "US": "2026-12-24"
  },
+ "sector_funds_as_of": {
+  "KR": "2026-12-28",
+  "US": "2026-12-24"
+ },
+ "board_as_of": {
+  "KR": "2026-12-24",
+  "US": "2026-12-24"
+ },
+ "stopped": {},
+ "not_on_board": [],
+ "accounts_filed": "2026-12-22",
  "trend_due": "2026-12-30"
 }

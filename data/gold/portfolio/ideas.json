@@ -1,25 +1,25 @@
 {
- "as_of": "2026-12-24",
+ "as_of": "2026-12-28",
  "usdkrw": 1336.25,
  "indices": {
   "KOSPI": [
    {
-    "day": "2026-12-23",
-    "close": 5223.44
-   },
-   {
     "day": "2026-12-24",
     "close": 5246.43
+   },
+   {
+    "day": "2026-12-28",
+    "close": 5139.09
    }
   ],
   "KOSDAQ": [
    {
-    "day": "2026-12-23",
-    "close": 740.53
-   },
-   {
     "day": "2026-12-24",
     "close": 737.23
+   },
+   {
+    "day": "2026-12-28",
+    "close": 737.7
    }
   ],
   "SP500": [
@@ -389,7 +389,7 @@
       "day": "2026-01-02",
       "status": "sold",
       "entry_date": "2026-01-05",
-      "price": 293.6314,
+      "price": 293.6315,
       "exit_date": "2026-03-30",
       "last": 391.9589,
       "return_pct": 38.91,
@@ -463,14 +463,36 @@
      }
     ]
    },
-   "track": null,
+   "track": {
+    "since": "2026-12-24",
+    "dates": [
+     "2026-12-28"
+    ],
+    "values": [
+     0.01
+    ],
+    "indexes": [
+     {
+      "key": "NASDAQ100",
+      "values": [
+       0.0
+      ]
+     },
+     {
+      "key": "SP500",
+      "values": [
+       0.0
+      ]
+     }
+    ]
+   },
    "evidence": {
     "made": "2026-12-26",
     "low": 3.4
    }
   },
   "dual": {
-   "as_of": "2026-12-24",
+   "as_of": "2026-12-28",
    "next": "2026-12-30",
    "told": "2026-12-26",
    "trades": [],
@@ -500,8 +522,8 @@
       "market": "KR",
       "index": "KOSPI",
       "up": false,
-      "gap": -12.5,
-      "as_of": "2026-12-24"
+      "gap": -14.1,
+      "as_of": "2026-12-28"
      },
      {
       "market": "US",
@@ -624,13 +646,13 @@
      "market": "KR",
      "ticker": "053800",
      "name": "안랩",
-     "price": 358000.0,
-     "quote_date": "2026-12-24",
+     "price": 410000.0,
+     "quote_date": "2026-12-28",
      "reason": "코스닥 150",
      "weight_pct": 5.0,
      "rs": 99,
      "rank": 1,
-     "gain_pct": 465.2,
+     "gain_pct": 543.3,
      "traded_krw": 219453000000.0,
      "signal": null
     },
@@ -638,13 +660,13 @@
      "market": "KR",
      "ticker": "263860",
      "name": "지니언스",
-     "price": 75000.0,
-     "quote_date": "2026-12-24",
+     "price": 77600.0,
+     "quote_date": "2026-12-28",
      "reason": "성균관대 STAR 매수 리포트 2026.09.08",
      "weight_pct": 5.0,
      "rs": 99,
      "rank": 2,
-     "gain_pct": 373.1,
+     "gain_pct": 388.9,
      "traded_krw": 156066000000.0,
      "signal": null
     },
@@ -666,28 +688,42 @@
      "market": "KR",
      "ticker": "170790",
      "name": "파이오링크",
-     "price": 25150.0,
-     "quote_date": "2026-12-24",
+     "price": 28750.0,
+     "quote_date": "2026-12-28",
      "reason": "성균관대 STAR 매수 리포트 2026.09.08",
      "weight_pct": 5.0,
      "rs": 99,
      "rank": 4,
-     "gain_pct": 197.8,
-     "traded_krw": 6981000000.0,
+     "gain_pct": 240.6,
+     "traded_krw": 7433000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "092870",
      "name": "엑시콘",
-     "price": 64800.0,
-     "quote_date": "2026-12-24",
+     "price": 67500.0,
+     "quote_date": "2026-12-28",
      "reason": "성균관대 STAR 매수 리포트 2025.12.12",
      "weight_pct": 5.0,
-     "rs": 98,
+     "rs": 99,
      "rank": 5,
-     "gain_pct": 160.5,
+     "gain_pct": 164.3,
      "traded_krw": 22537000000.0,
+     "signal": null
+    },
+    {
+     "market": "KR",
+     "ticker": "468530",
+     "name": "프로티나",
+     "price": 108000.0,
+     "quote_date": "2026-12-28",
+     "reason": "고려대 KUVIC 매수 리포트 2025.11.17",
+     "weight_pct": 5.0,
+     "rs": 98,
+     "rank": 6,
+     "gain_pct": 115.9,
+     "traded_krw": 20107000000.0,
      "signal": null
     },
     {
@@ -699,23 +735,9 @@
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 5.0,
      "rs": 98,
-     "rank": 6,
+     "rank": 7,
      "gain_pct": 103.7,
      "traded_krw": 4329014000000.0,
-     "signal": null
-    },
-    {
-     "market": "KR",
-     "ticker": "281820",
-     "name": "케이씨텍",
-     "price": 115000.0,
-     "quote_date": "2026-12-24",
-     "reason": "성균관대 STAR 매수 리포트 2026.09.08",
-     "weight_pct": 5.0,
-     "rs": 97,
-     "rank": 7,
-     "gain_pct": 94.8,
-     "traded_krw": 20206000000.0,
      "signal": null
     },
     {
@@ -750,13 +772,13 @@
      "market": "KR",
      "ticker": "028050",
      "name": "삼성E&A",
-     "price": 71100.0,
-     "quote_date": "2026-12-24",
+     "price": 69300.0,
+     "quote_date": "2026-12-28",
      "reason": "코스피 200, 고려대 KUVIC 매수 리포트 2026.11.06",
      "weight_pct": 5.0,
      "rs": 96,
      "rank": 10,
-     "gain_pct": 83.5,
+     "gain_pct": 81.3,
      "traded_krw": 99740000000.0,
      "signal": null
     },
@@ -789,20 +811,6 @@
      "signal": null
     },
     {
-     "market": "KR",
-     "ticker": "192820",
-     "name": "코스맥스",
-     "price": 344000.0,
-     "quote_date": "2026-12-24",
-     "reason": "코스피 200",
-     "weight_pct": 5.0,
-     "rs": 95,
-     "rank": 13,
-     "gain_pct": 73.2,
-     "traded_krw": 26928000000.0,
-     "signal": null
-    },
-    {
      "market": "US",
      "ticker": "P",
      "name": "에버퓨어",
@@ -811,9 +819,23 @@
      "reason": "S&P 500",
      "weight_pct": 5.0,
      "rs": 97,
-     "rank": 14,
+     "rank": 13,
      "gain_pct": 72.5,
      "traded_krw": 394753000000.0,
+     "signal": null
+    },
+    {
+     "market": "KR",
+     "ticker": "192820",
+     "name": "코스맥스",
+     "price": 335500.0,
+     "quote_date": "2026-12-28",
+     "reason": "코스피 200",
+     "weight_pct": 5.0,
+     "rs": 95,
+     "rank": 14,
+     "gain_pct": 69.0,
+     "traded_krw": 25677000000.0,
      "signal": null
     },
     {
@@ -831,6 +853,34 @@
      "signal": null
     },
     {
+     "market": "KR",
+     "ticker": "437730",
+     "name": "삼현",
+     "price": 79700.0,
+     "quote_date": "2026-12-28",
+     "reason": "코스닥 150",
+     "weight_pct": 5.0,
+     "rs": 95,
+     "rank": 16,
+     "gain_pct": 64.6,
+     "traded_krw": 58813000000.0,
+     "signal": null
+    },
+    {
+     "market": "KR",
+     "ticker": "121600",
+     "name": "나노신소재",
+     "price": 89300.0,
+     "quote_date": "2026-12-28",
+     "reason": "코스닥 150",
+     "weight_pct": 5.0,
+     "rs": 95,
+     "rank": 17,
+     "gain_pct": 63.6,
+     "traded_krw": 11229000000.0,
+     "signal": null
+    },
+    {
      "market": "US",
      "ticker": "CRL",
      "name": "찰스 리버 래보라토리스 인터내셔널",
@@ -839,7 +889,7 @@
      "reason": "S&P 500",
      "weight_pct": 5.0,
      "rs": 96,
-     "rank": 16,
+     "rank": 18,
      "gain_pct": 61.8,
      "traded_krw": 358573000000.0,
      "signal": null
@@ -853,62 +903,34 @@
      "reason": "서울대 SMIC 매수 리포트 2026.12.02",
      "weight_pct": 5.0,
      "rs": 96,
-     "rank": 17,
+     "rank": 19,
      "gain_pct": 60.3,
      "traded_krw": 53925000000.0,
      "signal": null
     },
     {
      "market": "KR",
-     "ticker": "236200",
-     "name": "슈프리마",
-     "price": 71400.0,
-     "quote_date": "2026-12-24",
-     "reason": "성균관대 STAR 매수 리포트 2026.03.14",
-     "weight_pct": 5.0,
-     "rs": 94,
-     "rank": 18,
-     "gain_pct": 56.2,
-     "traded_krw": 3216000000.0,
-     "signal": null
-    },
-    {
-     "market": "KR",
      "ticker": "008930",
      "name": "한미사이언스",
-     "price": 59900.0,
-     "quote_date": "2026-12-24",
+     "price": 59700.0,
+     "quote_date": "2026-12-28",
      "reason": "코스피 200",
      "weight_pct": 5.0,
      "rs": 93,
-     "rank": 19,
-     "gain_pct": 53.7,
+     "rank": 20,
+     "gain_pct": 53.2,
      "traded_krw": 9816000000.0,
-     "signal": null
-    },
-    {
-     "market": "KR",
-     "ticker": "007700",
-     "name": "F&F홀딩스",
-     "price": 20950.0,
-     "quote_date": "2026-12-24",
-     "reason": "서울대 SMIC 매수 리포트 2026.06.10",
-     "weight_pct": 5.0,
-     "rs": 90,
-     "rank": 41,
-     "gain_pct": 32.4,
-     "traded_krw": 969000000.0,
      "signal": null
     }
    ],
    "signal": {
     "day": "2026-10-30",
     "entry_date": "2026-11-02",
-    "return_pct": -8.29,
+    "return_pct": -8.19,
     "indexes": [
      {
       "key": "KOSPI",
-      "return_pct": -6.61
+      "return_pct": -8.51
      },
      {
       "key": "SP500",
@@ -1216,10 +1238,32 @@
     "beat": 0,
     "picks": []
    },
-   "track": null,
+   "track": {
+    "since": "2026-12-24",
+    "dates": [
+     "2026-12-28"
+    ],
+    "values": [
+     0.11
+    ],
+    "indexes": [
+     {
+      "key": "KOSPI",
+      "values": [
+       -2.04
+      ]
+     },
+     {
+      "key": "SP500",
+      "values": [
+       0.0
+      ]
+     }
+    ]
+   },
    "evidence": {
     "made": "2026-12-25",
-    "low": -13.3
+    "low": -13.0
    }
   }
  }
