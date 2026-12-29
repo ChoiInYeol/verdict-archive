@@ -1,146 +1,128 @@
 {
- "as_of": "2026-12-28",
- "usdkrw": 1336.25,
+ "as_of": "2026-12-29",
+ "usdkrw": 1333.25,
  "indices": {
   "KOSPI": [
    {
-    "day": "2026-12-24",
-    "close": 5246.43
-   },
-   {
     "day": "2026-12-28",
     "close": 5139.09
+   },
+   {
+    "day": "2026-12-29",
+    "close": 5238.44
    }
   ],
   "KOSDAQ": [
    {
-    "day": "2026-12-24",
-    "close": 737.23
-   },
-   {
     "day": "2026-12-28",
     "close": 737.7
+   },
+   {
+    "day": "2026-12-29",
+    "close": 761.8
    }
   ],
   "SP500": [
    {
-    "day": "2026-12-23",
-    "close": 7378.44
-   },
-   {
     "day": "2026-12-24",
     "close": 7430.93
+   },
+   {
+    "day": "2026-12-28",
+    "close": 7418.97
    }
   ],
   "NASDAQ100": [
    {
-    "day": "2026-12-23",
-    "close": 27865.04
-   },
-   {
     "day": "2026-12-24",
     "close": 28003.51
+   },
+   {
+    "day": "2026-12-28",
+    "close": 27924.63
    }
   ],
   "USDKRW": [
    {
-    "day": "2026-12-23",
-    "close": 1336.33
-   },
-   {
     "day": "2026-12-24",
     "close": 1336.25
+   },
+   {
+    "day": "2026-12-28",
+    "close": 1333.25
    }
   ]
  },
  "strategies": {
   "top3": {
-   "as_of": "2026-12-24",
+   "as_of": "2026-12-28",
    "next": "2026-12-31",
    "told": "2026-12-26",
-   "trades": [
-    {
-     "market": "US",
-     "day": "2026-12-28",
-     "lines": [
-      "새로 살 종목: 모더나, 팔로 알토 네트웍스, 옥타"
-     ],
-     "sell": [],
-     "less": [],
-     "buy": [
-      "MRNA",
-      "PANW",
-      "OKTA"
-     ],
-     "more": [],
-     "keep": [],
-     "funds": null
-    }
-   ],
-   "news": "새로 알리기 시작한 전략입니다.",
+   "trades": [],
+   "news": null,
    "trend": null,
    "items": [
     {
      "market": "US",
      "ticker": "MRNA",
      "name": "모더나",
-     "price": 250.86,
-     "quote_date": "2026-12-24",
+     "price": 234.82,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 33.33,
      "rs": 99,
      "rank": 1,
-     "gain_pct": 336.1,
-     "traded_krw": 2286422000000.0,
+     "gain_pct": 311.7,
+     "traded_krw": 2544286000000.0,
      "signal": {
       "day": "2026-08-21",
       "entry_date": "2026-08-24",
       "price": 142.7,
-      "return_pct": 68.73,
+      "return_pct": 57.59,
       "index": "NASDAQ100",
-      "index_pct": -7.57
+      "index_pct": -8.07
      }
     },
     {
      "market": "US",
      "ticker": "PANW",
      "name": "팔로 알토 네트웍스",
-     "price": 500.95,
-     "quote_date": "2026-12-24",
+     "price": 500.11,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 33.33,
      "rs": 98,
      "rank": 2,
-     "gain_pct": 121.3,
-     "traded_krw": 4329014000000.0,
+     "gain_pct": 121.4,
+     "traded_krw": 4319295000000.0,
      "signal": {
       "day": "2026-12-24",
-      "entry_date": null,
-      "price": null,
-      "return_pct": null,
+      "entry_date": "2026-12-28",
+      "price": 500.06,
+      "return_pct": -0.31,
       "index": "NASDAQ100",
-      "index_pct": null
+      "index_pct": 0.14
      }
     },
     {
      "market": "US",
      "ticker": "OKTA",
      "name": "옥타",
-     "price": 230.47,
-     "quote_date": "2026-12-24",
+     "price": 230.97,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 33.33,
      "rs": 98,
      "rank": 3,
-     "gain_pct": 113.2,
-     "traded_krw": 953767000000.0,
+     "gain_pct": 116.7,
+     "traded_krw": 951626000000.0,
      "signal": {
       "day": "2026-11-06",
       "entry_date": "2026-11-09",
       "price": 169.34,
-      "return_pct": 33.95,
+      "return_pct": 33.94,
       "index": "NASDAQ100",
-      "index_pct": 1.4
+      "index_pct": 0.85
      }
     }
    ],
@@ -149,183 +131,182 @@
      "market": "US",
      "ticker": "SN",
      "name": "샤크닌자",
-     "price": 245.93,
-     "quote_date": "2026-12-24",
+     "price": 248.53,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 33.33,
-     "rs": 97,
+     "rs": 98,
      "rank": 4,
-     "gain_pct": 90.1,
-     "traded_krw": 568467000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "P",
-     "name": "에버퓨어",
-     "price": 140.69,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500",
-     "weight_pct": 33.33,
-     "rs": 97,
-     "rank": 5,
-     "gain_pct": 87.8,
-     "traded_krw": 394753000000.0,
+     "gain_pct": 92.5,
+     "traded_krw": 567191000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "FTNT",
      "name": "포티넷",
-     "price": 202.14,
-     "quote_date": "2026-12-24",
+     "price": 202.79,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 33.33,
      "rs": 97,
-     "rank": 6,
-     "gain_pct": 87.5,
-     "traded_krw": 1324788000000.0,
+     "rank": 5,
+     "gain_pct": 88.7,
+     "traded_krw": 1321813000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "CRWD",
      "name": "크라우드 스트라이크 홀딩스",
-     "price": 259.64,
-     "quote_date": "2026-12-24",
+     "price": 259.28,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 33.33,
      "rs": 96,
+     "rank": 6,
+     "gain_pct": 84.4,
+     "traded_krw": 3109797000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "P",
+     "name": "에버퓨어",
+     "price": 137.76,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500",
+     "weight_pct": 33.33,
+     "rs": 96,
      "rank": 7,
-     "gain_pct": 83.1,
-     "traded_krw": 3116794000000.0,
+     "gain_pct": 84.0,
+     "traded_krw": 393867000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "CRL",
      "name": "찰스 리버 래보라토리스 인터내셔널",
-     "price": 360.28,
-     "quote_date": "2026-12-24",
+     "price": 361.4,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 33.33,
      "rs": 96,
      "rank": 8,
-     "gain_pct": 71.4,
-     "traded_krw": 358573000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "DELL",
-     "name": "델테크놀로지",
-     "price": 369.71,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500",
-     "weight_pct": 33.33,
-     "rs": 94,
-     "rank": 9,
-     "gain_pct": 65.7,
-     "traded_krw": 3174939000000.0,
+     "gain_pct": 72.0,
+     "traded_krw": 357768000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "HUM",
      "name": "휴마나",
-     "price": 435.11,
-     "quote_date": "2026-12-24",
+     "price": 439.91,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 33.33,
-     "rs": 95,
+     "rs": 96,
+     "rank": 9,
+     "gain_pct": 65.3,
+     "traded_krw": 718742000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "DELL",
+     "name": "델테크놀로지",
+     "price": 357.63,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500",
+     "weight_pct": 33.33,
+     "rs": 94,
      "rank": 10,
-     "gain_pct": 61.7,
-     "traded_krw": 720359000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "ANET",
-     "name": "아리스타 네트웍스",
-     "price": 234.54,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500",
-     "weight_pct": 33.33,
-     "rs": 95,
-     "rank": 11,
-     "gain_pct": 58.1,
-     "traded_krw": 2002975000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "NTAP",
-     "name": "넷앱",
-     "price": 206.18,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500",
-     "weight_pct": 33.33,
-     "rs": 95,
-     "rank": 12,
-     "gain_pct": 57.2,
-     "traded_krw": 452241000000.0,
+     "gain_pct": 60.8,
+     "traded_krw": 3042484000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "AMD",
      "name": "AMD(어드밴스드 마이크로 디바이시스)",
-     "price": 481.1,
-     "quote_date": "2026-12-24",
+     "price": 484.13,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 33.33,
-     "rs": 93,
+     "rs": 94,
+     "rank": 11,
+     "gain_pct": 58.5,
+     "traded_krw": 14145660000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "ANET",
+     "name": "아리스타 네트웍스",
+     "price": 234.69,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500",
+     "weight_pct": 33.33,
+     "rs": 95,
+     "rank": 12,
+     "gain_pct": 57.8,
+     "traded_krw": 1998478000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "NTAP",
+     "name": "넷앱",
+     "price": 200.73,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500",
+     "weight_pct": 33.33,
+     "rs": 94,
      "rank": 13,
-     "gain_pct": 57.1,
-     "traded_krw": 14177490000000.0,
+     "gain_pct": 53.0,
+     "traded_krw": 451225000000.0,
      "signal": null
     }
    ],
    "signal": {
     "day": "2026-08-21",
     "entry_date": "2026-08-24",
-    "return_pct": 9.56,
+    "return_pct": 6.92,
     "indexes": [
      {
       "key": "NASDAQ100",
-      "return_pct": -7.57
+      "return_pct": -8.07
      },
      {
       "key": "SP500",
-      "return_pct": -6.47
+      "return_pct": -6.89
      }
     ]
    },
-   "leaving": [
-    {
-     "market": "US",
-     "ticker": "CRL",
-     "name": "찰스 리버 래보라토리스 인터내셔널",
-     "day": "2026-11-06",
-     "status": "held",
-     "entry_date": "2026-11-09",
-     "price": 343.44,
-     "exit_date": null,
-     "last": 360.28,
-     "return_pct": 3.25,
-     "index": "NASDAQ100",
-     "index_pct": 1.4
-    }
-   ],
+   "leaving": [],
    "sold": {
     "day": "2025-10-03",
-    "scored": 6,
-    "avg_return_pct": 34.47,
-    "avg_index_pct": 2.98,
-    "won": 4,
-    "avg_gain_pct": 65.09,
+    "scored": 7,
+    "avg_return_pct": 29.91,
+    "avg_index_pct": 2.66,
+    "won": 5,
+    "avg_gain_pct": 52.59,
     "avg_loss_pct": -26.77,
     "picks": [
+     {
+      "market": "US",
+      "ticker": "CRL",
+      "name": "찰스 리버 래보라토리스 인터내셔널",
+      "day": "2026-11-06",
+      "status": "sold",
+      "entry_date": "2026-11-09",
+      "price": 343.44,
+      "exit_date": "2026-12-28",
+      "last": 359.01,
+      "return_pct": 2.57,
+      "index": "NASDAQ100",
+      "index_pct": 0.71
+     },
      {
       "market": "US",
       "ticker": "LITE",
@@ -414,9 +395,9 @@
    },
    "record": {
     "since": "2026-12-24",
-    "scored": 0,
-    "avg_return_pct": null,
-    "avg_index_pct": null,
+    "scored": 3,
+    "avg_return_pct": -1.27,
+    "avg_index_pct": 0.14,
     "beat": 0,
     "picks": [
      {
@@ -424,79 +405,83 @@
       "ticker": "OKTA",
       "name": "옥타",
       "day": "2026-12-24",
-      "status": "waiting",
-      "entry_date": null,
-      "price": null,
+      "status": "held",
+      "entry_date": "2026-12-28",
+      "price": 230.47,
       "exit_date": null,
-      "last": null,
-      "return_pct": null,
+      "last": 230.97,
+      "return_pct": -0.11,
       "index": "NASDAQ100",
-      "index_pct": null
+      "index_pct": 0.14
      },
      {
       "market": "US",
       "ticker": "PANW",
       "name": "팔로 알토 네트웍스",
       "day": "2026-12-24",
-      "status": "waiting",
-      "entry_date": null,
-      "price": null,
+      "status": "held",
+      "entry_date": "2026-12-28",
+      "price": 500.06,
       "exit_date": null,
-      "last": null,
-      "return_pct": null,
+      "last": 500.11,
+      "return_pct": -0.31,
       "index": "NASDAQ100",
-      "index_pct": null
+      "index_pct": 0.14
      },
      {
       "market": "US",
       "ticker": "MRNA",
       "name": "모더나",
       "day": "2026-12-24",
-      "status": "waiting",
-      "entry_date": null,
-      "price": null,
+      "status": "held",
+      "entry_date": "2026-12-28",
+      "price": 242.25,
       "exit_date": null,
-      "last": null,
-      "return_pct": null,
+      "last": 234.82,
+      "return_pct": -3.38,
       "index": "NASDAQ100",
-      "index_pct": null
+      "index_pct": 0.14
      }
     ]
    },
    "track": {
     "since": "2026-12-24",
     "dates": [
-     "2026-12-28"
+     "2026-12-28",
+     "2026-12-29"
     ],
     "values": [
-     0.01
+     -1.26,
+     -1.26
     ],
     "indexes": [
      {
       "key": "NASDAQ100",
       "values": [
-       0.0
+       -0.54,
+       -0.54
       ]
      },
      {
       "key": "SP500",
       "values": [
-       0.0
+       -0.45,
+       -0.45
       ]
      }
     ]
    },
    "evidence": {
     "made": "2026-12-26",
-    "low": 3.4
+    "low": 3.1
    }
   },
   "dual": {
-   "as_of": "2026-12-28",
+   "as_of": "2026-12-29",
    "next": "2026-12-30",
    "told": "2026-12-26",
    "trades": [],
-   "news": "전략이 '리포트 듀얼 모멘텀'에서 '듀얼 모멘텀'으로 바뀌었습니다. 이제 학회 리포트 종목뿐 아니라 S&P 500, 나스닥 100, 코스피 200, 코스닥 150 구성 종목도 삽니다. 국내 종목은 코스피가, 미국 종목은 S&P 500이 100일선보다 높을 때만 보유합니다.",
+   "news": null,
    "trend": {
     "average": 100,
     "parts": [
@@ -522,15 +507,15 @@
       "market": "KR",
       "index": "KOSPI",
       "up": false,
-      "gap": -14.1,
-      "as_of": "2026-12-28"
+      "gap": -12.3,
+      "as_of": "2026-12-29"
      },
      {
       "market": "US",
       "index": "SP500",
       "up": false,
-      "gap": -1.7,
-      "as_of": "2026-12-24"
+      "gap": -1.8,
+      "as_of": "2026-12-28"
      }
     ]
    },
@@ -539,21 +524,21 @@
      "market": "US",
      "ticker": "SPYM",
      "name": "SPYM",
-     "price": 87.07,
-     "quote_date": "2026-12-24",
+     "price": 86.89,
+     "quote_date": "2026-12-28",
      "reason": "미국 주식",
      "weight_pct": 30.0,
      "rs": null,
      "rank": null,
      "gain_pct": null,
-     "traded_krw": 2223082000000.0,
+     "traded_krw": 2218091000000.0,
      "signal": {
       "day": "2026-10-30",
       "entry_date": "2026-11-02",
       "price": 89.0388,
-      "return_pct": -2.44,
+      "return_pct": -2.86,
       "index": "SP500",
-      "index_pct": -2.34
+      "index_pct": -2.78
      }
     },
     {
@@ -561,83 +546,83 @@
      "ticker": "TLT",
      "name": "TLT",
      "price": 79.67,
-     "quote_date": "2026-12-24",
+     "quote_date": "2026-12-28",
      "reason": "미국 장기채",
      "weight_pct": 40.0,
      "rs": null,
      "rank": null,
      "gain_pct": null,
-     "traded_krw": 3661126000000.0,
+     "traded_krw": 3452259000000.0,
      "signal": {
       "day": "2026-10-30",
       "entry_date": "2026-11-02",
       "price": 81.174,
-      "return_pct": -2.08,
+      "return_pct": -2.3,
       "index": "SP500",
-      "index_pct": -2.34
+      "index_pct": -2.78
      }
     },
     {
      "market": "US",
      "ticker": "IEF",
      "name": "IEF",
-     "price": 90.73,
-     "quote_date": "2026-12-24",
+     "price": 90.72,
+     "quote_date": "2026-12-28",
      "reason": "미국 중기채",
      "weight_pct": 15.0,
      "rs": null,
      "rank": null,
      "gain_pct": null,
-     "traded_krw": 1189739000000.0,
+     "traded_krw": 1187068000000.0,
      "signal": {
       "day": "2026-10-30",
       "entry_date": "2026-11-02",
       "price": 90.8802,
-      "return_pct": -0.39,
+      "return_pct": -0.63,
       "index": "SP500",
-      "index_pct": -2.34
+      "index_pct": -2.78
      }
     },
     {
      "market": "US",
      "ticker": "GLDM",
      "name": "GLDM",
-     "price": 71.79,
-     "quote_date": "2026-12-24",
+     "price": 71.05,
+     "quote_date": "2026-12-28",
      "reason": "금",
      "weight_pct": 7.5,
      "rs": null,
      "rank": null,
      "gain_pct": null,
-     "traded_krw": 412227000000.0,
+     "traded_krw": 411301000000.0,
      "signal": {
       "day": "2026-10-30",
       "entry_date": "2026-11-02",
       "price": 78.06,
-      "return_pct": -8.24,
+      "return_pct": -9.39,
       "index": "SP500",
-      "index_pct": -2.34
+      "index_pct": -2.78
      }
     },
     {
      "market": "US",
      "ticker": "DBC",
      "name": "DBC",
-     "price": 28.3,
-     "quote_date": "2026-12-24",
+     "price": 28.07,
+     "quote_date": "2026-12-28",
      "reason": "원자재",
      "weight_pct": 7.5,
      "rs": null,
      "rank": null,
      "gain_pct": null,
-     "traded_krw": 26378000000.0,
+     "traded_krw": 28863000000.0,
      "signal": {
       "day": "2026-10-30",
       "entry_date": "2026-11-02",
       "price": 32.78,
-      "return_pct": -13.86,
+      "return_pct": -14.76,
       "index": "SP500",
-      "index_pct": -2.34
+      "index_pct": -2.78
      }
     }
    ],
@@ -646,69 +631,55 @@
      "market": "KR",
      "ticker": "053800",
      "name": "안랩",
-     "price": 410000.0,
-     "quote_date": "2026-12-28",
+     "price": 379500.0,
+     "quote_date": "2026-12-29",
      "reason": "코스닥 150",
      "weight_pct": 5.0,
      "rs": 99,
      "rank": 1,
-     "gain_pct": 543.3,
-     "traded_krw": 219453000000.0,
+     "gain_pct": 493.6,
+     "traded_krw": 233382000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "263860",
      "name": "지니언스",
-     "price": 77600.0,
-     "quote_date": "2026-12-28",
+     "price": 77500.0,
+     "quote_date": "2026-12-29",
      "reason": "성균관대 STAR 매수 리포트 2026.09.08",
      "weight_pct": 5.0,
      "rs": 99,
      "rank": 2,
-     "gain_pct": 388.9,
-     "traded_krw": 156066000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "MRNA",
-     "name": "모더나",
-     "price": 250.86,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500, 나스닥 100",
-     "weight_pct": 5.0,
-     "rs": 99,
-     "rank": 3,
-     "gain_pct": 274.1,
-     "traded_krw": 2286422000000.0,
+     "gain_pct": 386.5,
+     "traded_krw": 134509000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "170790",
      "name": "파이오링크",
-     "price": 28750.0,
-     "quote_date": "2026-12-28",
+     "price": 27250.0,
+     "quote_date": "2026-12-29",
      "reason": "성균관대 STAR 매수 리포트 2026.09.08",
      "weight_pct": 5.0,
      "rs": 99,
-     "rank": 4,
-     "gain_pct": 240.6,
-     "traded_krw": 7433000000.0,
+     "rank": 3,
+     "gain_pct": 217.8,
+     "traded_krw": 8053000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "092870",
      "name": "엑시콘",
-     "price": 67500.0,
-     "quote_date": "2026-12-28",
+     "price": 70000.0,
+     "quote_date": "2026-12-29",
      "reason": "성균관대 STAR 매수 리포트 2025.12.12",
      "weight_pct": 5.0,
      "rs": 99,
-     "rank": 5,
-     "gain_pct": 164.3,
+     "rank": 4,
+     "gain_pct": 173.8,
      "traded_krw": 22537000000.0,
      "signal": null
     },
@@ -717,166 +688,166 @@
      "ticker": "468530",
      "name": "프로티나",
      "price": 108000.0,
-     "quote_date": "2026-12-28",
+     "quote_date": "2026-12-29",
      "reason": "고려대 KUVIC 매수 리포트 2025.11.17",
      "weight_pct": 5.0,
-     "rs": 98,
-     "rank": 6,
-     "gain_pct": 115.9,
-     "traded_krw": 20107000000.0,
+     "rs": 97,
+     "rank": 5,
+     "gain_pct": 106.3,
+     "traded_krw": 20308000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "PANW",
      "name": "팔로 알토 네트웍스",
-     "price": 500.95,
-     "quote_date": "2026-12-24",
+     "price": 500.11,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 5.0,
      "rs": 98,
-     "rank": 7,
-     "gain_pct": 103.7,
-     "traded_krw": 4329014000000.0,
+     "rank": 6,
+     "gain_pct": 102.6,
+     "traded_krw": 4319295000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "OKTA",
      "name": "옥타",
-     "price": 230.47,
-     "quote_date": "2026-12-24",
+     "price": 230.97,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 5.0,
      "rs": 98,
-     "rank": 8,
-     "gain_pct": 94.1,
-     "traded_krw": 953767000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "RBRK",
-     "name": "루브릭",
-     "price": 142.82,
-     "quote_date": "2026-12-24",
-     "reason": "서울대 SMIC 매수 리포트 2026.12.02",
-     "weight_pct": 5.0,
-     "rs": 98,
-     "rank": 9,
-     "gain_pct": 87.9,
-     "traded_krw": 655424000000.0,
+     "rank": 7,
+     "gain_pct": 96.2,
+     "traded_krw": 951626000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "028050",
      "name": "삼성E&A",
-     "price": 69300.0,
-     "quote_date": "2026-12-28",
+     "price": 71600.0,
+     "quote_date": "2026-12-29",
      "reason": "코스피 200, 고려대 KUVIC 매수 리포트 2026.11.06",
      "weight_pct": 5.0,
      "rs": 96,
-     "rank": 10,
-     "gain_pct": 81.3,
+     "rank": 8,
+     "gain_pct": 90.3,
      "traded_krw": 99740000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "RBRK",
+     "name": "루브릭",
+     "price": 143.73,
+     "quote_date": "2026-12-28",
+     "reason": "서울대 SMIC 매수 리포트 2026.12.02",
+     "weight_pct": 5.0,
+     "rs": 98,
+     "rank": 9,
+     "gain_pct": 87.7,
+     "traded_krw": 653953000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "SN",
      "name": "샤크닌자",
-     "price": 245.93,
-     "quote_date": "2026-12-24",
+     "price": 248.53,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 5.0,
-     "rs": 97,
-     "rank": 11,
-     "gain_pct": 79.7,
-     "traded_krw": 568467000000.0,
+     "rs": 98,
+     "rank": 10,
+     "gain_pct": 81.3,
+     "traded_krw": 567191000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "FTNT",
      "name": "포티넷",
-     "price": 202.14,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500, 나스닥 100",
-     "weight_pct": 5.0,
-     "rs": 97,
-     "rank": 12,
-     "gain_pct": 73.3,
-     "traded_krw": 1324788000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "P",
-     "name": "에버퓨어",
-     "price": 140.69,
-     "quote_date": "2026-12-24",
-     "reason": "S&P 500",
-     "weight_pct": 5.0,
-     "rs": 97,
-     "rank": 13,
-     "gain_pct": 72.5,
-     "traded_krw": 394753000000.0,
-     "signal": null
-    },
-    {
-     "market": "KR",
-     "ticker": "192820",
-     "name": "코스맥스",
-     "price": 335500.0,
+     "price": 202.79,
      "quote_date": "2026-12-28",
-     "reason": "코스피 200",
-     "weight_pct": 5.0,
-     "rs": 95,
-     "rank": 14,
-     "gain_pct": 69.0,
-     "traded_krw": 25677000000.0,
-     "signal": null
-    },
-    {
-     "market": "US",
-     "ticker": "CRWD",
-     "name": "크라우드 스트라이크 홀딩스",
-     "price": 259.64,
-     "quote_date": "2026-12-24",
      "reason": "S&P 500, 나스닥 100",
      "weight_pct": 5.0,
-     "rs": 96,
-     "rank": 15,
-     "gain_pct": 67.1,
-     "traded_krw": 3116794000000.0,
+     "rs": 97,
+     "rank": 11,
+     "gain_pct": 73.9,
+     "traded_krw": 1321813000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "437730",
      "name": "삼현",
-     "price": 79700.0,
-     "quote_date": "2026-12-28",
+     "price": 80200.0,
+     "quote_date": "2026-12-29",
      "reason": "코스닥 150",
      "weight_pct": 5.0,
      "rs": 95,
-     "rank": 16,
-     "gain_pct": 64.6,
-     "traded_krw": 58813000000.0,
+     "rank": 12,
+     "gain_pct": 72.6,
+     "traded_krw": 55781000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "P",
+     "name": "에버퓨어",
+     "price": 137.76,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500",
+     "weight_pct": 5.0,
+     "rs": 96,
+     "rank": 13,
+     "gain_pct": 68.5,
+     "traded_krw": 393867000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "CRWD",
+     "name": "크라우드 스트라이크 홀딩스",
+     "price": 259.28,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500, 나스닥 100",
+     "weight_pct": 5.0,
+     "rs": 96,
+     "rank": 14,
+     "gain_pct": 67.5,
+     "traded_krw": 3109797000000.0,
+     "signal": null
+    },
+    {
+     "market": "KR",
+     "ticker": "192820",
+     "name": "코스맥스",
+     "price": 330500.0,
+     "quote_date": "2026-12-29",
+     "reason": "코스피 200",
+     "weight_pct": 5.0,
+     "rs": 95,
+     "rank": 15,
+     "gain_pct": 66.5,
+     "traded_krw": 24493000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "121600",
      "name": "나노신소재",
-     "price": 89300.0,
-     "quote_date": "2026-12-28",
+     "price": 91000.0,
+     "quote_date": "2026-12-29",
      "reason": "코스닥 150",
      "weight_pct": 5.0,
-     "rs": 95,
-     "rank": 17,
-     "gain_pct": 63.6,
+     "rs": 94,
+     "rank": 16,
+     "gain_pct": 63.9,
      "traded_krw": 11229000000.0,
      "signal": null
     },
@@ -884,57 +855,71 @@
      "market": "US",
      "ticker": "CRL",
      "name": "찰스 리버 래보라토리스 인터내셔널",
-     "price": 360.28,
-     "quote_date": "2026-12-24",
+     "price": 361.4,
+     "quote_date": "2026-12-28",
      "reason": "S&P 500",
      "weight_pct": 5.0,
      "rs": 96,
-     "rank": 18,
-     "gain_pct": 61.8,
-     "traded_krw": 358573000000.0,
+     "rank": 17,
+     "gain_pct": 62.1,
+     "traded_krw": 357768000000.0,
      "signal": null
     },
     {
      "market": "US",
      "ticker": "PGNY",
      "name": "PGNY",
-     "price": 38.34,
-     "quote_date": "2026-12-24",
+     "price": 38.32,
+     "quote_date": "2026-12-28",
      "reason": "서울대 SMIC 매수 리포트 2026.12.02",
      "weight_pct": 5.0,
      "rs": 96,
+     "rank": 18,
+     "gain_pct": 61.0,
+     "traded_krw": 53804000000.0,
+     "signal": null
+    },
+    {
+     "market": "US",
+     "ticker": "HUM",
+     "name": "휴마나",
+     "price": 439.91,
+     "quote_date": "2026-12-28",
+     "reason": "S&P 500",
+     "weight_pct": 5.0,
+     "rs": 96,
      "rank": 19,
-     "gain_pct": 60.3,
-     "traded_krw": 53925000000.0,
+     "gain_pct": 54.9,
+     "traded_krw": 718742000000.0,
      "signal": null
     },
     {
      "market": "KR",
      "ticker": "008930",
      "name": "한미사이언스",
-     "price": 59700.0,
-     "quote_date": "2026-12-28",
+     "price": 59300.0,
+     "quote_date": "2026-12-29",
      "reason": "코스피 200",
      "weight_pct": 5.0,
      "rs": 93,
-     "rank": 20,
-     "gain_pct": 53.2,
-     "traded_krw": 9816000000.0,
+     "rank": 21,
+     "gain_pct": 52.7,
+     "traded_krw": 8577000000.0,
      "signal": null
     }
    ],
    "signal": {
     "day": "2026-10-30",
     "entry_date": "2026-11-02",
-    "return_pct": -8.19,
+    "return_pct": -8.58,
     "indexes": [
      {
       "key": "KOSPI",
-      "return_pct": -8.51
+      "return_pct": -6.05
      },
      {
       "key": "SP500",
-      "return_pct": -2.34
+      "return_pct": -2.78
      }
     ]
    },
@@ -1241,29 +1226,33 @@
    "track": {
     "since": "2026-12-24",
     "dates": [
-     "2026-12-28"
+     "2026-12-28",
+     "2026-12-29"
     ],
     "values": [
-     0.11
+     0.11,
+     -0.32
     ],
     "indexes": [
      {
       "key": "KOSPI",
       "values": [
-       -2.04
+       -2.04,
+       0.6
       ]
      },
      {
       "key": "SP500",
       "values": [
-       0.0
+       -0.45,
+       -0.45
       ]
      }
     ]
    },
    "evidence": {
     "made": "2026-12-25",
-    "low": -13.0
+    "low": -13.4
    }
   }
  }
