@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-31",
+ "checked_at": "2027-01-01",
  "manifest_pdfs": 2492,
  "transcripts_md": 1718,
  "parsed_rows": 1716,
@@ -9,27 +9,29 @@
  "doubtful_reports": [],
  "latest_bar": {
   "KR": "2026-12-30",
-  "US": "2026-12-30"
+  "US": "2026-12-31"
  },
  "report_performance_json_valid": true,
  "aux_json_invalid": [],
  "shape_issues": [],
- "source_status_failures": [],
- "strategy_as_of": "2026-12-30",
+ "source_status_failures": [
+  "voera"
+ ],
+ "strategy_as_of": "2026-12-31",
  "late_prices": [],
  "without_price": [],
  "undecided": [],
  "market_as_of": {
   "KR": "2026-12-30",
-  "US": "2026-12-29"
+  "US": "2026-12-30"
  },
  "sector_funds_as_of": {
   "KR": "2026-12-30",
-  "US": "2026-12-30"
+  "US": "2026-12-31"
  },
  "board_as_of": {
   "KR": "2026-12-30",
-  "US": "2026-12-29"
+  "US": "2026-12-30"
  },
  "orders_after": {
   "leverage-trend-kr": "2026-12-30",
@@ -37,11 +39,11 @@
   "overnight-gap-kr": "2026-12-30",
   "overnight-kr": "2026-12-30",
   "weak-close-kr": "2026-12-30",
-  "leverage-trend-us": "2026-12-30",
-  "month-end-us": "2026-12-30",
-  "soxl-split-us": "2026-12-30",
-  "tqqq-switch-us": "2026-12-30",
-  "weak-close-us": "2026-12-30"
+  "leverage-trend-us": "2026-12-31",
+  "month-end-us": "2026-12-31",
+  "soxl-split-us": "2026-12-31",
+  "tqqq-switch-us": "2026-12-31",
+  "weak-close-us": "2026-12-31"
  },
  "not_on_board": [],
  "accounts_filed": "2026-12-22",
